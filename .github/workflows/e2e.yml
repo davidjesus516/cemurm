@@ -25,6 +25,13 @@ env:
   # where every image/tag the CLI needs is published and pulls are authenticated
   # with the automatic GITHUB_TOKEN.
   SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
+  # The local stack signs with a fixed JWT secret, so the anon key is a constant. It
+  # is workflow-level `env` rather than a `setup` job output because an output that
+  # fails to resolve arrives as an empty string, not as an error: run 44844497351
+  # emitted it in a passing step and still handed all three jobs an empty value, so
+  # `src/lib/supabase.js` threw, no page mounted, and every spec failed with
+  # "element(s) not found". Workflow `env` has no output plumbing to go missing.
+  VITE_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0
 
 jobs:
   e2e-chromium:
