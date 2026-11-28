@@ -57,12 +57,15 @@ pnpm install --frozen-lockfile
 → bash scripts/check-test-integrity.sh
 → bash scripts/check-table-privileges.test.sh
 → node scripts/hooks/pre-tool-guard.selftest.mjs
+→ node scripts/check-stack-diff.selftest.mjs
+→ node scripts/check-supabase-config.selftest.mjs
 → pnpm test
 → pnpm test:gherkin
 → pnpm build
 → bash scripts/check-migrations-unique.sh
 → node scripts/check-migrations-destructive.mjs
 → bash scripts/check-doc-counts.sh
+→ node scripts/check-supabase-config.mjs
 → bash scripts/check-visual-contract.sh
 ```
 
@@ -80,7 +83,7 @@ by #287 — a separate Vitest tier over `src/test/gherkin/`, not part of `pnpm t
 not a failing run, they are a green run that tested less, so nothing inside the suite could see
 them. Bash + grep only, same as the visual gate.
 
-**Three gates guard the guards.** `pre-tool-guard.selftest.mjs` asserts the agent rules themselves
+**Gates guard the guards.** `pre-tool-guard.selftest.mjs` asserts the agent rules themselves
 (destructive SQL blocked, `supabase db reset` still allowed, exit 2 on a block, `size:exception`
 clearing only the size verdict), `check-migrations-destructive.mjs` applies the destructive-SQL
 rule to the migration files rather than to the tool call that wrote them — the same rule from the
@@ -103,8 +106,19 @@ file have been wrong every time anybody re-counted them — five times, most rec
 and each drift was found by hand. Fixing a number is a PR's work; this stops the next drift. If it
 fails, fix the document: the tree is the fact and the prose is a copy.
 
+**`supabase/config.toml` has its own gate, and it takes two layers.** `supabase config validate`
+(CLI 3.2.0, the devDependency) exits 1 on syntax errors, unknown keys and removed keys — but a
+*deprecation* is only a warning with exit 0, so the gate treats any warning as a failure. It is
+also blind to a removed key holding an empty value: `[experimental] orioledb_version = ""`
+reported `✓ … is valid · 0 warnings` on 2026-11-25, which is exactly how that key survived
+the audit before it. So the gate also diffs the key set against the template `supabase init`
+generates with the same binary — generated, never committed, so it cannot drift from the pin.
+`[functions.<name>]` is exempt because function names are per project. It is local only: no
+Docker, no stack, no network. `check-supabase-config.selftest.mjs` asserts all of it, including
+the empty-value case that layer 1 calls valid.
+
 **`supabase/functions/**` is now inside a gate.** It was outside every one of them until #314:
-no `tsc` (its `include` has no `supabase` path) and no ESLint (`.eslintrc.cjs` ignores `supabase/`,
+no `tsc` (its `include` has no `supabase` path) and no ESLint (`eslint.config.js` ignores `supabase/`,
 whose functions target Deno rather than Node) still hold, but CI added `deno check 'supabase/functions/**/*.ts'`.
 The glob is **quoted** on purpose — unquoted, bash expands `**` as `*` (globstar is off in Actions)
 and silently omits nested files. Still nothing in the JS gates reaches that path.
@@ -200,7 +214,7 @@ TypeScript is **6.0.3** (downgraded from 7.0.2 for typescript-eslint compatibili
 
 ## SQL smoke tests (manual only)
 
-`scripts/smoke/*.sql` — **23 files**, `0021-plan-freeze.sql` through `0049-audience-view.sql`
+`scripts/smoke/*.sql` — **26 files**, from `0021-identity-account-lifecycle.sql` and `0021-plan-freeze.sql` through `0051-onboarding-org-creation.sql`
 (earlier versions of this line said "6 files, `0023`–`0028`", then "16 files … through `0039`";
 re-count rather than trusting it).
 **The smoke filenames do not track the migration numbers.** `0021-plan-freeze.sql` covers
@@ -209,8 +223,8 @@ renumbered after their smokes were written, and the smokes were not renamed with
 name is not a migration number, and `scripts/smoke/` sitting at `0021`/`0022` is **not** evidence
 that those migration slots are taken.
 
-What has a smoke: `0023`–`0033`, `0034`/`0035` (through the `0021`/`0022` files above),
-`0037`–`0039`, `0041`–`0046` and `0049`. What does not: `0001`–`0020`,
+What has a smoke: `0021` (both `0021-identity-account-lifecycle.sql` and `0021-plan-freeze.sql`), `0023`–`0033`, `0034`/`0035` (through the `0021`/`0022` files above),
+`0037`–`0039`, `0041`–`0046`, `0049`, `0050` and `0051`. What does not: `0001`–`0020`,
 `0036_guardian_approve_public_sharing.sql` and `0040_fix_migration_chain_rls.sql`. They are **not**
 in CI and **not** wired to any pnpm script. The invocation
 exists in exactly one place in the repo, `odd/tasks/hito5-substitutions-and-coverage.md`:
@@ -231,16 +245,19 @@ docker exec -i supabase_db_cemurm psql -U postgres -d postgres -X -f - < scripts
 
 **Local, not hosted.** `docs/local-dev.md` is authoritative: this project is NOT linked to a hosted Supabase project. `README.md` and `docs/technical-spec.md` still name a hosted project URL — that text is stale, ignore it.
 
-Migrations: **47 files on `main`**, numbered `0001`–`0049`, with **`0022` a deliberate free gap**;
-`0048` is absent because open PR #460 claims it. `0021` is occupied by
-`0021_identity_account_lifecycle.sql`, `0047` by `0047_public_table_privileges.sql` and `0049` by
-`0049_audience_view.sql`. The `0020`–`0022` window closed when `0034_plan_freeze`
+Migrations: **49 files on this branch**, numbered `0001`–`0051`, with **`0022` a deliberate free
+gap** and **`0048` absent because open PR #460 claims it**. `main` today is 48 files through
+`0051`; this tree adds `0047_public_table_privileges.sql`, which `main` does not carry yet. `0021`
+is occupied by `0021_identity_account_lifecycle.sql`, `0049` by `0049_audience_view.sql`, and
+`0050_onboarding_invite_redemption.sql` / `0051_onboarding_org_creation.sql` sit on top. The
+`0020`–`0022` window closed when `0034_plan_freeze`
 (#192/#193) and `0035_projection` (#353) landed; `0036_guardian_approve_public_sharing.sql`
 (#360) is followed by `0037_offline_tie_break.sql`, `0038_offboarding_cascade.sql`,
 `0039_leave_handoff_guard.sql`, `0040_fix_migration_chain_rls.sql`, `0041_gig_shared_read.sql`,
 `0042_account_export.sql`, `0043_account_erasure.sql`, `0044_account_import.sql`,
 `0045_respond_member_guard.sql`, `0046_feedback_triage_and_github_link.sql`,
-`0047_public_table_privileges.sql` and `0049_audience_view.sql`.
+`0047_public_table_privileges.sql`, `0049_audience_view.sql`,
+`0050_onboarding_invite_redemption.sql` and `0051_onboarding_org_creation.sql`.
 **The next free number is `0048`** — claimed, not available: open PR #460
 (`fix/setlist-collaborator-read`) carries `0048_setlist_collaborator_read.sql`. `0022` stays a
 deliberate free gap and the gate skips it, so `0048` is the slot it reports. This is the "free on
@@ -275,8 +292,9 @@ creates what an earlier one references must sort **before** it.
   fix, and the lowest free slot `0046` landed with #430. `0033_feedback.sql` is the precedent for
   renumbering when the natural slot is gone; it is self-contained, so `0033` cost nothing.
 - **Must sort before an existing migration** → you cannot simply take `0048`. Land it in a genuinely
-  free earlier slot, or renumber what it depends on. **The only free slots left are `0021` and
-  `0022`**, and they were kept deliberately, so claim one only knowing why the two are reserved.
+  free earlier slot, or renumber what it depends on. **`0022` is the only reserved slot left**
+  (`0021` was claimed by #523, which is self-contained and so did not need the position), and it is
+  kept deliberately, so claim it only knowing why it is reserved.
   Otherwise this case needs a decision (renumber the dependency, or reorder the filenames) rather
   than a free number to drop into.
 
