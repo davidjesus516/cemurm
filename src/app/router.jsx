@@ -136,7 +136,6 @@ const router = createBrowserRouter([
               { path: '/profile/:userId', element: defer(<Profile />) },
               { path: '/setlists', element: defer(<Setlists />) },
               { path: '/setlists/:id', element: defer(<SetlistDetail />) },
-              { path: '/setlists/:id/stage', element: defer(<StageMode />) },
               { path: '/exports', element: defer(<ExportHistory />) },
               { path: '/gigs', element: defer(<Gigs />) },
               { path: '/gigs/:id', element: defer(<GigDetail />) },
@@ -181,6 +180,20 @@ const router = createBrowserRouter([
       // signed-out page that happens to carry a one-shot capability.
       { path: '/guardian/confirm', element: defer(<GuardianConfirm />) },
       { path: '*', element: defer(<NotFound />) },
+    ],
+  },
+  // Stage mode (Hito performance surface). OUTSIDE AppLayout so the nav chrome
+  // (CardNav + footer) never overlays the performance controls. Auth + guardian
+  // consent are preserved; only the app shell chrome is dropped.
+  {
+    element: defer(<RequireAuth />),
+    children: [
+      {
+        element: defer(<RequireGuardianConsent />),
+        children: [
+          { path: '/setlists/:id/stage', element: defer(<StageMode />) },
+        ],
+      },
     ],
   },
   // Login-less clean view for a second screen or projector (Hito 5 #65).

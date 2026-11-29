@@ -27,22 +27,24 @@ function LyricLine({ line, substitutions, semitones, baseKey, degreeView, degree
   if (!segments.length) return <div className="h-3" />
 
   return (
-    <div className="flex flex-wrap items-baseline whitespace-pre-wrap">
+    <div className="relative whitespace-pre-wrap leading-relaxed pt-5">
       {segments.map((segment, i) => (
-        <span key={i} className="inline-flex flex-col items-start">
-          {segment.chord && degreeView && degreeMap && degreeMap[segment.chord] && (
-            <span className="mb-0.5 text-xs font-semibold text-cem-secondary italic">
-              {degreeMap[segment.chord]}
-            </span>
-          )}
+        <span key={i} className="relative inline">
           {segment.chord && (
-            <span className={`text-sm font-bold ${degreeView ? 'text-cem-secondary opacity-60' : 'text-cem-amber'}`}>
-              {degreeView
-                ? segment.chord
-                : applySubstitution(segment.chord, semitones, substitutions, baseKey)}
+            <span className="absolute -top-4 left-0 flex flex-col items-start leading-none">
+              {degreeView && degreeMap && degreeMap[segment.chord] && (
+                <span className="mb-0.5 text-xs font-semibold italic text-cem-secondary">
+                  {degreeMap[segment.chord]}
+                </span>
+              )}
+              <span className={`text-sm font-bold ${degreeView ? 'text-cem-secondary opacity-60' : 'text-cem-amber'}`}>
+                {degreeView
+                  ? segment.chord
+                  : applySubstitution(segment.chord, semitones, substitutions, baseKey)}
+              </span>
             </span>
           )}
-          {segment.text && <span className="text-cem-text">{segment.text}</span>}
+          <span className="text-cem-text">{segment.text}</span>
         </span>
       ))}
     </div>
