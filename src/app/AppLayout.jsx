@@ -223,7 +223,7 @@ function AppLayout() {
   // the copy in the collapsed bar, so the two cannot drift apart.
 
   return (
-    <div className="min-h-screen flex flex-col bg-cem-base">
+    <div className="flex min-h-dvh flex-col bg-cem-base">
       {/* The bar is `position: absolute` (`.app-nav` in cardNav.css), so it
           floats over the page and expanding it never moves the content — that
           is the whole point. This reserves the space the CLOSED bar occupies,
@@ -239,8 +239,13 @@ function AppLayout() {
 
           Total clearance below the bar is therefore 4rem: this spacer's last
           term, plus `<main>`'s own `pt-10`. Measured 72px. Both terms must track
-          `.app-nav`'s padding-top; change one, change the other. */}
-      <div className="h-[calc(4rem+60px)] shrink-0" aria-hidden="true" />
+          `.app-nav`'s padding-top; change one, change the other.
+
+          A THIRD TERM, THE DEVICE'S OWN. With `viewport-fit=cover` the bar is
+          pushed down by --cem-safe-top (notch / status bar in the installed
+          app), so the spacer has to grow by the same amount or the page starts
+          under a floating bar. */}
+      <div className="h-[calc(4rem+60px+var(--cem-safe-top))] shrink-0" aria-hidden="true" />
 
       <CardNav
         logo={
@@ -339,12 +344,19 @@ function AppLayout() {
         }
       />
 
-      <main className="flex-1 max-w-7xl mx-auto w-full px-4 pt-10 pb-8">
+      {/* The inline padding is the gutter, or the landscape cutout inset when
+          that is larger — same rule as `.app-nav`, so bar and page still share
+          one measure with the page in landscape. */}
+      <main className="mx-auto w-full max-w-7xl flex-1 pt-10 pb-8 pl-[max(1rem,var(--cem-safe-left))] pr-[max(1rem,var(--cem-safe-right))]">
         <Outlet />
       </main>
 
+      {/* The footer is the last thing that touches the screen edge, so it pays
+          the home-indicator inset. Without it the line sits under the white
+          indicator in the installed app — the text is the only content there,
+          so the fix is padding rather than a new fill. */}
       <footer className="bg-cem-surface border-t border-cem-elevated">
-        <div className="max-w-7xl mx-auto px-4 py-4 text-center text-xs text-cem-secondary">
+        <div className="mx-auto max-w-7xl pt-4 pb-[calc(1rem+var(--cem-safe-bottom))] pl-[max(1rem,var(--cem-safe-left))] pr-[max(1rem,var(--cem-safe-right))] text-center text-xs text-cem-secondary">
           CEMURM &mdash; Community-Centered Musical Repertories Manager
         </div>
       </footer>
