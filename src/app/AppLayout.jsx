@@ -4,6 +4,7 @@ import {
   ArrowUpRight01Icon,
   Building03Icon,
   Chat01Icon,
+  LockKeyIcon,
   Logout01Icon,
   User02Icon,
 } from '@hugeicons/core-free-icons'
@@ -122,6 +123,9 @@ function AppLayout() {
   // Feedback dialog). Passed to CardNav as `closeSignal`; it is a counter rather
   // than a boolean so two opens in a row are two distinct changes.
   const [closeSignal, setCloseSignal] = useState(0)
+  // `routeKey` closes the panel on a pathname change; pressing the gate's CTA
+  // while already on /auth is not a change, so that path needs this explicitly.
+  const closeMenu = () => setCloseSignal((n) => n + 1)
   const orgName = useActiveOrgName()
 
   async function handleSignOut() {
@@ -211,10 +215,12 @@ function AppLayout() {
         <HugeiconsIcon icon={Chat01Icon} size={16} className="nav-user-icon" aria-hidden="true" />
         Feedback
       </button>
-
-      <SessionControl onSignOut={handleSignOut} />
     </>
   )
+
+  // Log Out is not part of the strip: it renders as a bare row under the card
+  // (`.nav-user-actions`), right-aligned on Feedback's edge. Same component as
+  // the copy in the collapsed bar, so the two cannot drift apart.
 
   return (
     <div className="min-h-screen flex flex-col bg-cem-base">
@@ -267,9 +273,9 @@ function AppLayout() {
         // action: every user of this app is already signed in, and the old
         // flat nav had Log Out on the right of the bar. Symmetric with the
         // hamburger on the left. `.card-nav.open` fades it away while the
-        // panel is open — the strip already has a copy — and the media query
-        // in cardNav.css hides it under 768px, so phones keep just the
-        // hamburger.
+        // panel is open — the panel has its own copy under the user card — and
+        // the media query in cardNav.css hides it under 768px, so phones keep
+        // just the hamburger.
         ctaSlot={
           <div className="card-nav-cta-slot">
             <SessionControl onSignOut={handleSignOut} />
@@ -277,11 +283,12 @@ function AppLayout() {
         }
         renderLink={renderNavLink}
         footerSlot={userStrip}
+        footerActionSlot={<SessionControl onSignOut={handleSignOut} />}
         // `surface`, matching the three cards rather than the component's `base`
         // default. The strip is a peer of the cards here, not a recessive
-        // footer: it holds the controls, and a darker fill would sink the
-        // Log Out that is the one control a user may need urgently. Separation
-        // from the cards is the 12px gap, same as between the cards.
+        // footer: it holds the identity and the Feedback control, and it should
+        // read as part of the set. Separation from the cards is the 12px gap,
+        // same as between the cards.
         footerBgColor="surface"
         footerTextColor="text"
         // An SPA navigation does not reload the page, so nothing else would
@@ -292,6 +299,44 @@ function AppLayout() {
         routeKey={pathname}
         // Opens the Feedback dialog, which is not a navigation.
         closeSignal={closeSignal}
+        /* The panel's cards are real navigation, and every one of them is
+           behind ProtectedRoute. For a visitor, opening the menu and tapping a
+           card only bounces to /auth, so the panel is covered by an
+           explanation instead. The nav's own shape stays visible underneath. */
+        contentOverlay={
+          user ? null : (
+            /* Its own plate: the gradient clears the top third and goes almost
+               opaque below it, so whatever shows through is dim enough that
+               the message needs a surface of its own rather than competing
+               with the labels it is covering. */
+            <div className="flex w-full max-w-[320px] flex-col items-center gap-2.5 rounded-cem-xl bg-cem-base/95 px-5 py-6 shadow-lg shadow-cem-base/40">
+              <span className="flex size-11 items-center justify-center rounded-full bg-cem-amber/15 text-cem-amber">
+                <HugeiconsIcon icon={LockKeyIcon} size={20} aria-hidden="true" />
+              </span>
+              <p className="text-[17px] font-semibold leading-tight text-cem-text">
+                Sign in to continue
+              </p>
+              <p className="max-w-[30ch] text-[13px] leading-snug text-cem-secondary">
+                Your songs, setlists and stage views stay private until you sign in.
+              </p>
+              <NavLink
+                to="/auth"
+                onClick={closeMenu}
+                className="mt-1 flex h-11 items-center justify-center rounded-full bg-cem-amber px-6 text-[15px] font-semibold text-cem-base outline-none transition-opacity duration-150 hover:opacity-90 focus-visible:ring-2 focus-visible:ring-cem-amber/60 focus-visible:ring-offset-2 focus-visible:ring-offset-cem-base"
+              >
+                Sign in
+              </NavLink>
+              <NavLink
+                to="/auth"
+                state={{ mode: 'signup' }}
+                onClick={closeMenu}
+                className="rounded-sm text-[13px] font-medium text-cem-amber outline-none transition-opacity duration-150 hover:opacity-80 focus-visible:ring-2 focus-visible:ring-cem-amber/60 focus-visible:ring-offset-2 focus-visible:ring-offset-cem-base"
+              >
+                Create an account
+              </NavLink>
+            </div>
+          )
+        }
       />
 
       <main className="flex-1 max-w-7xl mx-auto w-full px-4 pt-10 pb-8">
