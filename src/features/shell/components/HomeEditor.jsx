@@ -1,8 +1,10 @@
 /* eslint-disable react/prop-types */
 import { useEffect, useRef, useState } from 'react'
-import { GripVertical, Pin, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpToLine, GripVertical, Pin, X } from 'lucide-react'
 import {
   DEFAULT_HOME_LAYOUT,
+  canMoveWidget,
+  canMoveWidgetToTop,
   moveWidget,
   normalizeHomeLayout,
   pinWidget,
@@ -21,6 +23,12 @@ import {
 const ROW_BUTTON =
   'flex size-11 shrink-0 items-center justify-center rounded-cem-sm text-cem-secondary-elevated outline-none transition-colors duration-150 hover:bg-cem-elevated hover:text-cem-text focus-visible:ring-2 focus-visible:ring-cem-amber/60 active:scale-[0.97]'
 
+// The same weight and hit area as ROW_BUTTON, but a disabled move greys out
+// instead of disappearing: the control keeps its place, so the row's layout
+// does not shift as an element reaches the top or the bottom.
+const MOVE_BUTTON =
+  'flex size-11 shrink-0 items-center justify-center rounded-cem-sm text-cem-secondary-elevated outline-none transition-colors duration-150 hover:bg-cem-elevated hover:text-cem-text focus-visible:ring-2 focus-visible:ring-cem-amber/60 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40'
+
 // Everything inside the panel that can hold focus. The scrim is deliberately
 // outside it and tabIndex -1, so Tab never lands on "close" twice.
 const FOCUSABLE =
@@ -30,6 +38,7 @@ function EditorRow({
   layout,
   keyName,
   onChange,
+  onHide,
   onDragStart,
   onDragMove,
   onDragEnd,
@@ -46,7 +55,7 @@ function EditorRow({
       data-editor-key={keyName}
       data-editor-pinned={pinned}
       data-editor-hidden={hidden}
-      className={`relative flex items-center gap-0.5 border-b border-cem-elevated py-0.5 last:border-0 ${
+      className={`relative border-b border-cem-elevated py-1 last:border-0 ${
         dragging ? 'opacity-50' : ''
       }`}
     >
@@ -62,89 +71,136 @@ function EditorRow({
           className="pointer-events-none absolute inset-x-2 -bottom-px z-10 h-0.5 rounded-full bg-cem-amber"
         />
       )}
-      {!hidden && (
+      <div className="flex items-center gap-0.5">
+        {!hidden && (
+          <button
+            type="button"
+            aria-label={`Reorder ${widget.label}. Drag it, or use the arrow keys.`}
+            onPointerDown={(event) => onDragStart(event, keyName)}
+            onPointerMove={onDragMove}
+            onPointerUp={onDragEnd}
+            onPointerCancel={onDragEnd}
+            onKeyDown={(event) => {
+              if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+              event.preventDefault()
+              onChange(moveWidget(layout, keyName, event.key === 'ArrowUp' ? -1 : 1))
+            }}
+            className={`${ROW_BUTTON} cursor-grab touch-none active:cursor-grabbing ${
+              dragging ? 'text-cem-amber' : ''
+            }`}
+          >
+            <GripVertical size={16} aria-hidden="true" />
+          </button>
+        )}
+        <span className="min-w-0 flex-1 pl-1">
+          <span
+            className={`block truncate text-[15px] leading-6 ${
+              hidden ? 'text-cem-secondary' : 'font-medium text-cem-text'
+            }`}
+          >
+            {widget.label}
+          </span>
+          <span className="mt-0.5 flex h-4 items-center gap-1 text-[11px] font-medium uppercase tracking-[0.06em] text-cem-amber">
+            {pinned && (
+              <>
+                <Pin size={10} aria-hidden="true" />
+                Pinned
+              </>
+            )}
+          </span>
+        </span>
+
         <button
           type="button"
-          aria-label={`Reorder ${widget.label}. Drag it, or use the arrow keys.`}
-          onPointerDown={(event) => onDragStart(event, keyName)}
-          onPointerMove={onDragMove}
-          onPointerUp={onDragEnd}
-          onPointerCancel={onDragEnd}
-          onKeyDown={(event) => {
-            if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
-            event.preventDefault()
-            onChange(moveWidget(layout, keyName, event.key === 'ArrowUp' ? -1 : 1))
-          }}
-          className={`${ROW_BUTTON} cursor-grab touch-none active:cursor-grabbing ${
-            dragging ? 'text-cem-amber' : ''
-          }`}
+          aria-label={pinned ? `Unpin ${widget.label}` : `Pin ${widget.label}`}
+          aria-pressed={pinned}
+          onClick={() => onChange(pinWidget(layout, keyName))}
+          className={`${ROW_BUTTON} ${pinned ? 'text-cem-amber hover:text-cem-amber' : ''}`}
         >
-          <GripVertical size={16} aria-hidden="true" />
+          <Pin size={16} aria-hidden="true" />
         </button>
-      )}
-      <span className="min-w-0 flex-1 pl-1">
-        <span
-          className={`block truncate text-[15px] leading-6 ${
-            hidden ? 'text-cem-secondary' : 'font-medium text-cem-text'
-          }`}
+        {/* A switch, not a checkbox: the row reads as one element being on or off,
+            and aria-checked carries that to a screen reader. */}
+        <button
+          type="button"
+          role="switch"
+          aria-checked={!hidden}
+          aria-label={`Show ${widget.label}`}
+          data-editor-switch={keyName}
+          onClick={() => {
+            // Turning an element off is the destructive half — the row leaves
+            // this section — so it goes through the sheet, which can offer it
+            // back. Turning one on is its own undo.
+            if (hidden) onChange(toggleWidget(layout, keyName))
+            else onHide(keyName)
+            // Hiding moves the row into the other section, which unmounts the
+            // switch that was just used. Put focus back on its new instance so a
+            // keyboard user does not fall out to <body> and lose their place.
+            requestAnimationFrame(() => {
+              document.querySelector(`[data-editor-switch="${keyName}"]`)?.focus()
+            })
+          }}
+          className="flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-cem-amber/60"
         >
-          {widget.label}
-        </span>
-        <span className="mt-0.5 flex h-4 items-center gap-1 text-[11px] font-medium uppercase tracking-[0.06em] text-cem-amber">
-          {pinned && (
-            <>
-              <Pin size={10} aria-hidden="true" />
-              Pinned
-            </>
-          )}
-        </span>
-      </span>
-
-      <button
-        type="button"
-        aria-label={pinned ? `Unpin ${widget.label}` : `Pin ${widget.label}`}
-        aria-pressed={pinned}
-        onClick={() => onChange(pinWidget(layout, keyName))}
-        className={`${ROW_BUTTON} ${pinned ? 'text-cem-amber hover:text-cem-amber' : ''}`}
-      >
-        <Pin size={16} aria-hidden="true" />
-      </button>
-      {/* A switch, not a checkbox: the row reads as one element being on or off,
-          and aria-checked carries that to a screen reader. */}
-      <button
-        type="button"
-        role="switch"
-        aria-checked={!hidden}
-        aria-label={`Show ${widget.label}`}
-        data-editor-switch={keyName}
-        onClick={() => {
-          onChange(toggleWidget(layout, keyName))
-          // Hiding moves the row into the other section, which unmounts the
-          // switch that was just used. Put focus back on its new instance so a
-          // keyboard user does not fall out to <body> and lose their place.
-          requestAnimationFrame(() => {
-            document.querySelector(`[data-editor-switch="${keyName}"]`)?.focus()
-          })
-        }}
-        className="flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-cem-amber/60"
-      >
-        <span
-          aria-hidden="true"
-          className={`relative h-6 w-10 rounded-full transition-colors duration-200 motion-reduce:transition-none ${
-            hidden ? 'bg-cem-elevated' : 'bg-cem-amber'
-          }`}
-        >
-          {/* `left-0.5` and a 16px travel, not an 18px one: the track is 40px
-              and the knob 20, so 2 + 16 + 20 = 38 leaves the same 2px inset it
-              started with. Relying on the static position put the knob off the
-              end of the track. */}
           <span
-            className={`absolute left-0.5 top-0.5 size-5 rounded-full transition-transform duration-200 motion-reduce:transition-none ${
-              hidden ? 'translate-x-0 bg-cem-secondary-elevated' : 'translate-x-4 bg-cem-base'
+            aria-hidden="true"
+            className={`relative h-6 w-10 rounded-full transition-colors duration-200 motion-reduce:transition-none ${
+              hidden ? 'bg-cem-elevated' : 'bg-cem-amber'
             }`}
-          />
-        </span>
-      </button>
+          >
+            {/* `left-0.5` and a 16px travel, not an 18px one: the track is 40px
+                and the knob 20, so 2 + 16 + 20 = 38 leaves the same 2px inset it
+                started with. Relying on the static position put the knob off the
+                end of the track. */}
+            <span
+              className={`absolute left-0.5 top-0.5 size-5 rounded-full transition-transform duration-200 motion-reduce:transition-none ${
+                hidden ? 'translate-x-0 bg-cem-secondary-elevated' : 'translate-x-4 bg-cem-base'
+              }`}
+            />
+          </span>
+        </button>
+      </div>
+
+      {/* A drag is precise with a mouse and fiddly with a thumb, so the same
+          moves are buttons as well: up, down, and straight to the top of the
+          element's own block. The handle above stays the pointer shortcut. */}
+      {!hidden && (
+        <div
+          role="group"
+          aria-label={`Move ${widget.label}`}
+          className="flex items-center gap-1 pb-0.5 pl-11"
+        >
+          <button
+            type="button"
+            aria-label={`Move ${widget.label} up`}
+            disabled={!canMoveWidget(layout, keyName, -1)}
+            onClick={() => onChange(moveWidget(layout, keyName, -1))}
+            className={MOVE_BUTTON}
+          >
+            <ArrowUp size={16} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            aria-label={`Move ${widget.label} down`}
+            disabled={!canMoveWidget(layout, keyName, 1)}
+            onClick={() => onChange(moveWidget(layout, keyName, 1))}
+            className={MOVE_BUTTON}
+          >
+            <ArrowDown size={16} aria-hidden="true" />
+          </button>
+          {/* The same operation as a drag dropped at the block's first slot, so
+              there is one reorder path and one set of rules for pins. */}
+          <button
+            type="button"
+            aria-label={`Move ${widget.label} to the top`}
+            disabled={!canMoveWidgetToTop(layout, keyName)}
+            onClick={() => onChange(reorderWidget(layout, keyName, 0))}
+            className={MOVE_BUTTON}
+          >
+            <ArrowUpToLine size={16} aria-hidden="true" />
+          </button>
+        </div>
+      )}
     </li>
   )
 }
@@ -158,6 +214,35 @@ function HomeEditor({ layout, onChange, onClose }) {
   const [drag, setDrag] = useState(null)
   const shown = visibleKeys(layout)
   const hidden = layout.order.filter((key) => layout.hidden.includes(key))
+
+  // Undo for the two changes that replace the arrangement in one tap: hiding
+  // an element and resetting the dashboard. Both leave no control pointing
+  // back, and both are easy to hit by accident with a thumb, so the previous
+  // layout is kept for a few seconds behind a status bar.
+  const [undo, setUndo] = useState(null)
+
+  useEffect(() => {
+    if (!undo) return
+    const timer = setTimeout(() => setUndo(null), 8000)
+    return () => clearTimeout(timer)
+  }, [undo])
+
+  function hideWidget(key) {
+    const widget = widgetByKey(key)
+    setUndo({ message: `${widget?.label ?? 'Element'} hidden`, layout })
+    onChange(toggleWidget(layout, key))
+  }
+
+  function resetLayout() {
+    setUndo({ message: 'Home reset to default', layout })
+    onChange(normalizeHomeLayout(DEFAULT_HOME_LAYOUT))
+  }
+
+  function applyUndo() {
+    if (!undo) return
+    onChange(undo.layout)
+    setUndo(null)
+  }
 
   // The visible rows of the dragged element's own block, in render order. The
   // DOM is the measurement source because the rows can be scrolled.
@@ -309,6 +394,7 @@ function HomeEditor({ layout, onChange, onClose }) {
                 layout={layout}
                 keyName={key}
                 onChange={onChange}
+                onHide={hideWidget}
                 onDragStart={startDrag}
                 onDragMove={moveDrag}
                 onDragEnd={endDrag}
@@ -332,10 +418,25 @@ function HomeEditor({ layout, onChange, onClose }) {
           )}
         </div>
 
+        {undo && (
+          <div className="mt-2 flex items-center justify-between gap-3 border-t border-cem-elevated px-4 pt-1.5">
+            <p role="status" className="min-w-0 truncate text-[13px] text-cem-secondary">
+              {undo.message}
+            </p>
+            <button
+              type="button"
+              onClick={applyUndo}
+              className="flex h-11 shrink-0 items-center rounded-cem-sm px-3 text-[13px] font-semibold text-cem-amber outline-none transition-colors duration-150 hover:text-cem-amber/80 focus-visible:ring-2 focus-visible:ring-cem-amber/60"
+            >
+              Undo
+            </button>
+          </div>
+        )}
+
         <div className="mt-2 flex items-center justify-between gap-3 border-t border-cem-elevated px-4 pt-2">
           <button
             type="button"
-            onClick={() => onChange(normalizeHomeLayout(DEFAULT_HOME_LAYOUT))}
+            onClick={resetLayout}
             className="flex h-11 items-center rounded-cem-sm px-2 text-[13px] font-medium text-cem-secondary outline-none transition-colors duration-150 hover:text-cem-text focus-visible:ring-2 focus-visible:ring-cem-amber/60"
           >
             Reset to default
