@@ -1,5 +1,5 @@
 /* eslint-disable react/prop-types */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpToLine, GripVertical, Pin, X } from 'lucide-react'
 import {
   DEFAULT_HOME_LAYOUT,
@@ -43,7 +43,8 @@ function EditorRow({
   onDragMove,
   onDragEnd,
   dragging,
-  dropLine,
+  shift,
+  settling,
 }) {
   const widget = widgetByKey(keyName)
   if (!widget) return null
@@ -55,22 +56,20 @@ function EditorRow({
       data-editor-key={keyName}
       data-editor-pinned={pinned}
       data-editor-hidden={hidden}
-      className={`relative border-b border-cem-elevated py-1 last:border-0 ${
-        dragging ? 'opacity-50' : ''
-      }`}
+      // The shift is the gap opening: while a card is lifted, the rows between
+      // its old slot and the drop slot slide by exactly one row height. The
+      // motion itself is played by the sheet (see FLIP below), so the value
+      // here is just the final position.
+      style={shift ? { transform: `translateY(${shift}px)` } : undefined}
+      className={`relative border-b border-cem-elevated py-1.5 transition-opacity duration-200 motion-reduce:transition-none last:border-0 ${
+        // The gap slides open with a CSS transition, but only while a drag is
+        // live: on the drop the row is reordered instead, and a transition on
+        // the transform would fight the new slot and jump by a row height.
+        settling
+          ? 'transition-transform duration-300 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none'
+          : ''
+      } ${dragging ? 'opacity-0' : ''}`}
     >
-      {dropLine === 'before' && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-2 -top-px z-10 h-0.5 rounded-full bg-cem-amber"
-        />
-      )}
-      {dropLine === 'after' && (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-2 -bottom-px z-10 h-0.5 rounded-full bg-cem-amber"
-        />
-      )}
       <div className="flex items-center gap-0.5">
         {!hidden && (
           <button
@@ -165,11 +164,12 @@ function EditorRow({
           moves are buttons as well: up, down, and straight to the top of the
           element's own block. The handle above stays the pointer shortcut. */}
       {!hidden && (
-        <div
-          role="group"
-          aria-label={`Move ${widget.label}`}
-          className="flex items-center gap-1 pb-0.5 pl-11"
-        >
+        <div className="mt-0.5 flex justify-center">
+          <div
+            role="group"
+            aria-label={`Move ${widget.label}`}
+            className="flex items-center gap-0.5 rounded-cem-sm bg-cem-surface p-0.5 ring-1 ring-inset ring-cem-elevated"
+          >
           <button
             type="button"
             aria-label={`Move ${widget.label} up`}
@@ -199,6 +199,7 @@ function EditorRow({
           >
             <ArrowUpToLine size={16} aria-hidden="true" />
           </button>
+          </div>
         </div>
       )}
     </li>
@@ -256,11 +257,26 @@ function HomeEditor({ layout, onChange, onClose }) {
 
   function startDrag(event, key) {
     if (event.pointerType === 'mouse' && event.button !== 0) return
-    const from = blockRows(key).findIndex((row) => row.dataset.editorKey === key)
-    if (from < 0) return
+    const rows = blockRows(key)
+    const row = rows.find((entry) => entry.dataset.editorKey === key)
+    if (!row) return
     event.currentTarget.setPointerCapture(event.pointerId)
-    dragRef.current = { key, insertAt: from }
-    setDrag({ key, insertAt: from })
+    // The row that stays behind only fades; the lifted copy keeps the row's
+    // width but drops the controls, so it reads as the element being carried
+    // rather than as a second sheet row. It is held by its centre, 24px below
+    // the finger.
+    const rect = row.getBoundingClientRect()
+    dragRef.current = {
+      key,
+      insertAt: rows.indexOf(row),
+      pointerY: event.clientY,
+      x: rect.left,
+      width: rect.width,
+      // The row's height is the distance every row in between slides by, so the
+      // gap that opens is exactly the space the card will occupy.
+      height: rect.height,
+    }
+    setDrag({ ...dragRef.current })
   }
 
   function moveDrag(event) {
@@ -274,10 +290,9 @@ function HomeEditor({ layout, onChange, onClose }) {
     })
     let insertAt = centers.findIndex((center) => event.clientY < center)
     if (insertAt === -1) insertAt = rows.length
-    if (insertAt !== state.insertAt) {
-      state.insertAt = insertAt
-      setDrag({ key: state.key, insertAt })
-    }
+    state.insertAt = insertAt
+    state.pointerY = event.clientY
+    setDrag({ ...state })
   }
 
   function endDrag() {
@@ -292,15 +307,63 @@ function HomeEditor({ layout, onChange, onClose }) {
     if (to !== from) onChange(reorderWidget(layout, state.key, to))
   }
 
-  /** Whether the drop line sits above or below this row, or nowhere. */
-  function dropLineFor(key) {
-    if (!drag) return null
+  /**
+   * How far this row travels to open the space the lifted card will drop into.
+   * Rows between the old slot and the new one move by one row height in the
+   * direction the card is going; everything else stays put. Pinned elements
+   * and the rest are separate blocks, exactly as they are for the buttons.
+   */
+  function dragShiftFor(key) {
+    if (!drag) return 0
     const pinned = layout.pinned.includes(drag.key)
     const block = shown.filter((entry) => layout.pinned.includes(entry) === pinned)
-    if (block[drag.insertAt] === key) return 'before'
-    if (drag.insertAt === block.length && block[block.length - 1] === key) return 'after'
-    return null
+    const from = block.indexOf(drag.key)
+    const to = drag.insertAt > from ? drag.insertAt - 1 : drag.insertAt
+    const index = block.indexOf(key)
+    if (from < 0 || index < 0 || key === drag.key || from === to) return 0
+    if (from < index && index <= to) return -drag.height
+    if (to <= index && index < from) return drag.height
+    return 0
   }
+
+  // Rows are laid out by the browser, so swapping their DOM order is instant and
+  // invisible. Recording each row's top and replaying the difference as a
+  // transform gives both a drag (the gap opening row by row) and a reorder (a
+  // row travelling to its new slot, or the dropped row settling in) a visible
+  // path, and it is the only place that animates position: the rows carry no
+  // transform transition of their own, which would fight this one on a drop.
+  const rowTopsRef = useRef(new Map())
+  const rowAnimationsRef = useRef(new Map())
+  useLayoutEffect(() => {
+    const list = listRef.current
+    if (!list) return
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+    const tops = new Map()
+    for (const row of list.querySelectorAll('[data-editor-key]')) {
+      const key = row.dataset.editorKey
+      const top = row.getBoundingClientRect().top
+      tops.set(key, top)
+      const previous = rowTopsRef.current.get(key)
+      // A live drag opens the gap with the CSS transition on the rows; this
+      // effect only plays the settle that follows a reorder, so it records the
+      // positions during the drag and animates the frame after the drop.
+      if (drag || reduced || previous === undefined || Math.abs(previous - top) < 0.5) continue
+      if (typeof row.animate !== 'function') continue
+      // A new frame replaces the animation still running from the last one, so
+      // a quick drag does not stack half-finished travels on one row.
+      rowAnimationsRef.current.get(key)?.cancel()
+      rowAnimationsRef.current.set(
+        key,
+        row.animate(
+          [{ transform: `translateY(${previous - top}px)` }, { transform: 'translateY(0)' }],
+          { duration: 300, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },
+        ),
+      )
+    }
+    rowTopsRef.current = tops
+  })
 
   // A sheet is modal for real: focus starts inside it, Tab cycles inside it,
   // the page behind cannot scroll, and closing returns focus to the button that
@@ -399,7 +462,8 @@ function HomeEditor({ layout, onChange, onClose }) {
                 onDragMove={moveDrag}
                 onDragEnd={endDrag}
                 dragging={drag?.key === key}
-                dropLine={dropLineFor(key)}
+                shift={dragShiftFor(key)}
+                settling={Boolean(drag)}
               />
             ))}
           </ul>
@@ -450,6 +514,27 @@ function HomeEditor({ layout, onChange, onClose }) {
           </button>
         </div>
       </div>
+
+      {/* The lifted row. It is a sibling of the panel, not a child, because the
+          panel is transformed on wide screens and a fixed child of a
+          transformed ancestor would be positioned against the panel instead of
+          the viewport. It follows the finger, the row it came from fades in
+          place, and the amber line between rows keeps the drop target honest. */}
+      {drag && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed left-0 top-0 z-[60] flex h-12 items-center gap-1 rounded-cem-md border border-cem-amber/50 bg-cem-elevated px-2 shadow-lg shadow-cem-base/60 will-change-transform"
+          style={{
+            width: drag.width,
+            transform: `translate3d(${drag.x}px, ${drag.pointerY - 24}px, 0) scale(1.02)`,
+          }}
+        >
+          <GripVertical size={16} className="shrink-0 text-cem-amber" aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-cem-text">
+            {widgetByKey(drag.key)?.label}
+          </span>
+        </div>
+      )}
     </div>
   )
 }
