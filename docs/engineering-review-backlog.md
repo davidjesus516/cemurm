@@ -428,6 +428,11 @@ tamaño.** No confundir una con la otra al releer este registro.
 > redescubrirlo en el lanzamiento público; sigue sujeto a la regla de entrada del encabezado
 > (YAGNI), salvo que el lanzamiento o una obligación legal lo conviertan en requisito.
 
+**Issues de seguimiento:** #568 (documentos y enlaces), #569 (registro de aceptación),
+#570 (exportar/borrar desde ajustes), #571 (inventario de almacenamiento y consentimiento),
+#572 (retención, encargados y brechas). #569 y #571 dependen de #568 para tener texto que
+aceptar y una página donde publicar el aviso.
+
 **Estado verificado en el árbol:**
 
 - No existen `/privacy` ni `/terms` ni ningún enlace legal en auth, shell o footer
