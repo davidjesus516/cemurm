@@ -1,7 +1,13 @@
 /* eslint-disable react/prop-types */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpToLine, GripVertical, Pin, X } from 'lucide-react'
-import { projectMomentum, releaseVelocity, slotForPosition } from '../dragGesture.js'
+import {
+  projectMomentum,
+  releaseVelocity,
+  rubberBand,
+  shouldDismissSheet,
+  slotForPosition,
+} from '../dragGesture.js'
 import {
   DEFAULT_HOME_LAYOUT,
   canMoveWidget,
@@ -52,6 +58,19 @@ const DRAG_SLOP = 10
 // settles back a hair instead of dropping.
 const EXIT_MS = 170
 const EXIT_EASING = 'cubic-bezier(0.32, 0, 0.67, 0)'
+
+// How far the sheet will follow a downward pull before the band tightens: past
+// this much finger travel the panel has visibly moved, but it can never be
+// dragged off the top of the screen the way a hard 1:1 mapping would allow.
+const SHEET_BAND = 0.6
+
+// How much of the page shows through the scrim while the sheet is pulled down.
+// The dimming lifts as the sheet leaves, which is what makes the drag read as a
+// dismissal and not as a sheet being nudged.
+function scrimOpacity(offset, height) {
+  if (!(height > 0)) return 1
+  return Math.max(0.12, 1 - offset / (height * 1.1))
+}
 
 /** @param {number} fromY @param {number} velocity @returns {[Keyframe[], KeyframeAnimationOptions]} */
 function settleAnimation(fromY, velocity) {
@@ -229,9 +248,12 @@ function EditorRow({
             }`}
           >
             {/* `left-0.5` and a 16px travel: the track is 36px and the knob 16,
-                so 2 + 16 + 16 = 34 leaves the same 2px inset it started with. */}
+                so 2 + 16 + 16 = 34 leaves the same 2px inset it started with.
+                The knob overshoots the last pixel and settles back, which is
+                the only motion an iOS switch has; 300ms because a spring needs
+                room to land, against the 200ms the colour takes. */}
             <span
-              className={`absolute left-0.5 top-0.5 size-4 rounded-full transition-transform duration-200 motion-reduce:transition-none ${
+              className={`absolute left-0.5 top-0.5 size-4 rounded-full transition-transform duration-300 ease-[cubic-bezier(0.34,1.36,0.64,1)] motion-reduce:transition-none ${
                 hidden ? 'translate-x-0 bg-cem-secondary-elevated' : 'translate-x-4 bg-cem-base'
               }`}
             />
@@ -249,6 +271,10 @@ function HomeEditor({ layout, onChange, onClose }) {
   const dragRef = useRef(null)
   // A drag that has been pressed but has not yet travelled far enough to lift.
   const pendingRef = useRef(null)
+  // The sheet's own dismissal drag from its handle: pointer state in the ref,
+  // the offset to paint in React state.
+  const sheetDragRef = useRef(null)
+  const [sheetDrag, setSheetDrag] = useState(null)
   // Guards against a second close while the exit animation is still playing.
   const closingRef = useRef(false)
   const [closing, setClosing] = useState(false)
@@ -397,6 +423,77 @@ function HomeEditor({ layout, onChange, onClose }) {
     onChange(reorderWidget(layout, state.key, to))
   }
 
+  // Dragging the sheet by its handle is the gesture iOS users expect from a
+  // bottom sheet, and it is the same direct manipulation the rows use: the
+  // panel follows the finger, resisted, while the scrim lifts to show the page
+  // it is leaving. It exists only on a phone-sized window, where the sheet has
+  // a bottom edge to drag it off; on a wider screen it is a centred dialog.
+  function startSheetDrag(event) {
+    if (event.pointerType === 'mouse' && event.button !== 0) return
+    if (closingRef.current) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    sheetDragRef.current = {
+      startY: event.clientY,
+      height: panelRef.current?.getBoundingClientRect().height ?? 0,
+      samples: [{ y: event.clientY, t: performance.now() }],
+    }
+  }
+
+  function moveSheetDrag(event) {
+    const state = sheetDragRef.current
+    if (!state) return
+    // Upward travel would lift the sheet's top edge off the page and expose
+    // whatever is behind it; the dismissal gesture only goes down.
+    const distance = Math.max(0, event.clientY - state.startY)
+    state.samples.push({ y: event.clientY, t: performance.now() })
+    // The same dozen-sample window the rows keep: the release reads only the
+    // last 100ms, so a pause before letting go counts as no flick.
+    if (state.samples.length > 12) state.samples.shift()
+    setSheetDrag({
+      distance,
+      height: state.height,
+      offset: rubberBand(distance, state.height * SHEET_BAND),
+    })
+  }
+
+  function endSheetDrag() {
+    const state = sheetDragRef.current
+    sheetDragRef.current = null
+    setSheetDrag(null)
+    if (!state) return
+    // Read from the pointer history rather than from the painted state: the
+    // last move and the release can land in the same frame, and the ref is the
+    // record of what the finger actually did.
+    const last = state.samples[state.samples.length - 1]
+    const distance = Math.max(0, (last?.y ?? state.startY) - state.startY)
+    const offset = rubberBand(distance, state.height * SHEET_BAND)
+    if (offset === 0) return
+    const velocity = releaseVelocity(state.samples)
+    // A pull past a third of the panel closes, and so does a short flick that
+    // was thrown hard enough to project past it.
+    if (shouldDismissSheet(distance, velocity, state.height)) {
+      requestClose(offset, velocity)
+      return
+    }
+    const panel = panelRef.current
+    const scrim = scrimRef.current
+    const reduce =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+    if (reduce || typeof panel?.animate !== 'function') return
+    // Not far enough: the sheet springs back from where the hand left it, at the
+    // speed the hand left it, so the return reads as the same motion continuing
+    // rather than as a second, unrelated animation.
+    const [frames, timing] = settleAnimation(offset, velocity)
+    panel.animate(frames, timing)
+    // The scrim follows the sheet home over the same span, from the dimming the
+    // pull had left it at.
+    scrim?.animate?.(
+      [{ opacity: scrimOpacity(offset, state.height) }, { opacity: 1 }],
+      { duration: timing.duration, easing: 'linear' },
+    )
+  }
+
   /**
    * How far this row travels to open the space the lifted card will drop into.
    * Rows between the old slot and the new one move by one row height in the
@@ -469,11 +566,16 @@ function HomeEditor({ layout, onChange, onClose }) {
   // there is no frame where a whole dialog disappears at once. It is a
   // useCallback because the keydown effect below calls it, and a new identity
   // every render would re-run that effect — and refocus the dialog — mid-exit.
-  const requestClose = useCallback(() => {
+  // `fromY` and `velocity` are the handle drag's handoff: a dismissed sheet
+  // leaves from where the finger left it, at the speed the finger left it, so
+  // there is no seam between the drag and the exit. Both are zero for every
+  // other close (Escape, the scrim, Done), which is the full exit from rest.
+  const requestClose = useCallback((fromY = 0, velocity = 0) => {
     if (closingRef.current) return
     closingRef.current = true
     const panel = panelRef.current
     const scrim = scrimRef.current
+    const startY = Number.isFinite(fromY) && fromY > 0 ? fromY : 0
     const reduce =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
@@ -484,7 +586,17 @@ function HomeEditor({ layout, onChange, onClose }) {
       return
     }
     setClosing(true)
-    const timing = { duration: EXIT_MS, easing: EXIT_EASING, fill: 'forwards' }
+    const height = panel.getBoundingClientRect().height || 0
+    // A flick that has already travelled most of the way home should not be
+    // given the full exit to play; the remaining distance over the release
+    // speed is how long it would still take. A button close (no velocity) keeps
+    // the plain EXIT_MS.
+    const remaining = Math.max(0, height - startY)
+    const duration =
+      Math.abs(velocity) > 0
+        ? Math.round(Math.max(90, Math.min(EXIT_MS, (remaining / Math.abs(velocity)) * 1000)))
+        : EXIT_MS
+    const timing = { duration, easing: EXIT_EASING, fill: 'forwards' }
     const wide = window.matchMedia?.('(min-width: 640px)').matches === true
     const leaving = [
       panel.animate(
@@ -494,14 +606,15 @@ function HomeEditor({ layout, onChange, onClose }) {
               { opacity: 0, transform: 'scale(0.98)' },
             ]
           : [
-              { opacity: 1, transform: 'translateY(0)' },
-              { opacity: 0, transform: 'translateY(100%)' },
+              { opacity: 1, transform: `translateY(${startY}px)` },
+              { opacity: 0, transform: `translateY(${height + startY}px)` },
             ],
         timing,
       ),
     ]
     if (typeof scrim?.animate === 'function') {
-      leaving.push(scrim.animate([{ opacity: 1 }, { opacity: 0 }], timing))
+      const from = startY > 0 ? scrimOpacity(startY, height) : 1
+      leaving.push(scrim.animate([{ opacity: from }, { opacity: 0 }], timing))
     }
     // `finished` rejects if the animation is cancelled (a fast remount, for
     // one), and the sheet must still close in that case.
@@ -524,6 +637,13 @@ function HomeEditor({ layout, onChange, onClose }) {
           pendingRef.current = null
           dragRef.current = null
           setDrag(null)
+          return
+        }
+        // The same courtesy for the sheet's own handle: Escape puts a pulled
+        // sheet back instead of confirming the dismissal the hand started.
+        if (sheetDragRef.current) {
+          sheetDragRef.current = null
+          setSheetDrag(null)
           return
         }
         requestClose()
@@ -553,22 +673,59 @@ function HomeEditor({ layout, onChange, onClose }) {
 
   return (
     <div className={`fixed inset-0 z-50 ${closing ? 'pointer-events-none' : ''}`}>
+      {/* While the sheet is being pulled down the scrim's dimming is driven frame
+          by frame from the drag, so its entry animation has to step aside: a CSS
+          animation outranks an inline style, and the scrim would otherwise sit
+          at full opacity all the way through the gesture. */}
       <button
         ref={scrimRef}
         type="button"
         tabIndex={-1}
         aria-label="Close editor"
-        onClick={requestClose}
-        className="absolute inset-0 bg-cem-base/80 motion-safe:animate-in motion-safe:fade-in duration-200"
+        onClick={() => requestClose()}
+        style={
+          sheetDrag ? { opacity: scrimOpacity(sheetDrag.offset, sheetDrag.height) } : undefined
+        }
+        className={`absolute inset-0 bg-cem-base/80 ${
+          sheetDrag ? '' : 'motion-safe:animate-in motion-safe:fade-in duration-200'
+        }`}
       />
+      {/* The drag offset is painted on the panel rather than carried by a
+          transitioned class: the sheet must track the finger exactly, and a
+          transition would lag one frame behind it for the whole gesture.
+
+          The panel is also a Tier 1 material: a translucent surface that blurs
+          the page behind it, with the fill and the blur both withdrawn under
+          reduced transparency and increased contrast by `.cem-sheet-material`.
+          The scrim beside it stays a plain fill, as the visual system requires. */}
       <div
         ref={panelRef}
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby="home-editor-title"
-        className="absolute inset-x-0 bottom-0 flex max-h-[85dvh] select-none flex-col rounded-t-cem-xl border-t border-cem-elevated bg-cem-surface pb-[max(0.5rem,var(--cem-safe-bottom))] outline-none motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-3 duration-200 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[26rem] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-cem-xl sm:border"
+        style={sheetDrag ? { transform: `translateY(${sheetDrag.offset}px)` } : undefined}
+        className="cem-sheet-material absolute inset-x-0 bottom-0 flex max-h-[85dvh] select-none flex-col rounded-t-cem-xl border-t border-cem-elevated bg-cem-surface/85 backdrop-blur-2xl backdrop-saturate-150 pb-[max(0.5rem,var(--cem-safe-bottom))] outline-none motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-3 duration-200 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[26rem] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-cem-xl sm:border"
       >
+        {/* The grab handle: a pointer shortcut for closing, the way a row's
+            handle is a pointer shortcut for reordering. Thumbs only, hidden on a
+            wider screen where the sheet is a centred dialog. aria-hidden because
+            Escape, the scrim, Close and Done already close it from the keyboard;
+            duplicating that in the tab order would only add a dead stop. */}
+        <div
+          aria-hidden="true"
+          onPointerDown={startSheetDrag}
+          onPointerMove={moveSheetDrag}
+          onPointerUp={endSheetDrag}
+          onPointerCancel={endSheetDrag}
+          className="flex h-9 shrink-0 touch-none items-center justify-center sm:hidden"
+        >
+          <span
+            className={`h-1 w-9 rounded-full transition-colors duration-150 motion-reduce:transition-none ${
+              sheetDrag ? 'bg-cem-amber' : 'bg-cem-secondary/40'
+            }`}
+          />
+        </div>
         <div className="flex items-center justify-between gap-3 px-4 pt-3">
           <div className="min-w-0">
             <h2 id="home-editor-title" className="text-[17px] font-semibold text-cem-text">
@@ -580,7 +737,7 @@ function HomeEditor({ layout, onChange, onClose }) {
           </div>
           <button
             type="button"
-            onClick={requestClose}
+            onClick={() => requestClose()}
             aria-label="Close"
             className="flex size-11 shrink-0 items-center justify-center rounded-full text-cem-secondary-elevated outline-none transition-colors duration-150 hover:bg-cem-elevated hover:text-cem-text focus-visible:ring-2 focus-visible:ring-cem-amber/60"
           >
@@ -649,7 +806,7 @@ function HomeEditor({ layout, onChange, onClose }) {
           </button>
           <button
             type="button"
-            onClick={requestClose}
+            onClick={() => requestClose()}
             className="flex h-11 items-center rounded-cem-md bg-cem-amber px-5 text-[13px] font-semibold text-cem-base outline-none transition-[transform,background-color] duration-150 hover:bg-cem-amber/90 focus-visible:ring-2 focus-visible:ring-cem-amber/60 focus-visible:ring-offset-2 focus-visible:ring-offset-cem-surface active:scale-[0.98]"
           >
             Done
