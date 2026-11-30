@@ -421,6 +421,75 @@ tamaño.** No confundir una con la otra al releer este registro.
   comparar el bundle construido antes/después. Los minor necesitan un disparador nombrado; los
   majors, un proyecto cada uno.
 
+## 17. Cumplimiento: privacidad, cookies, consentimiento y términos de uso
+
+> **Anotado 2026-11-29 — no planificado.** No es un defecto medido: es el conjunto de
+> superficies legales y de privacidad que la app todavía no tiene. Se registra aquí para no
+> redescubrirlo en el lanzamiento público; sigue sujeto a la regla de entrada del encabezado
+> (YAGNI), salvo que el lanzamiento o una obligación legal lo conviertan en requisito.
+
+**Estado verificado en el árbol:**
+
+- No existen `/privacy` ni `/terms` ni ningún enlace legal en auth, shell o footer
+  (`src/app/router.jsx`, `src/app/AppLayout.jsx`).
+- El alta ya recoge identidad y edad, y el consentimiento de tutor para menores vive en el
+  servidor (`0017`/`0031`, `public.my_age_status`); no es una casilla de cliente.
+- Exportación y borrado de cuenta existen **solo en servidor** (`0042_account_export.sql`,
+  `0043_account_erasure.sql`); `AccountSettings` es de solo lectura, así que el usuario no
+  tiene dónde ejercer esos derechos.
+- No hay cookies propias ni analítica de terceros (ningún SDK de analytics en `package.json`
+  ni en `src`). El estado vive en `localStorage` — sesión de Supabase, preferencias, estado de
+  conexión de integraciones (`src/data/repositories/auth.js`, `enrichments.js`) —, que la UE
+  trata como almacenamiento del dispositivo cuando no es estrictamente necesario.
+- Terceros que reciben datos: Supabase (auth, base, storage), el proveedor de email de
+  invitaciones y consentimiento, y las APIs de metadatos (Spotify/MusicBrainz/Lrclib), que
+  reciben búsquedas y no identidad.
+- `docs/copyright-policy.md` §9–§10 ya pedía una política de privacidad GDPR/CCPA y revisión
+  legal; sigue sin dueño ni fecha.
+
+**Qué falta, por bloques:**
+
+1. **Documentos y aceptación.** Política de privacidad, términos de uso, política de cookies y
+   aviso de menores; versionados y fechados; enlazados en auth, footer y ajustes; aceptación de
+   los términos registrada con versión y timestamp, no solo un enlace.
+2. **Cookies y almacenamiento.** Inventario real de lo que se guarda (sesión, preferencias,
+   caché offline), categoría necesaria/no necesaria y su gestión. Sin analítica, la conclusión
+   puede ser "solo necesarias + aviso", sin banner; el banner se justifica cuando exista algo
+   no necesario.
+3. **Consentimiento de datos.** Base legal por tratamiento, consentimiento explícito para
+   marketing/analítica y su retirada; registro del consentimiento del usuario (el del tutor ya
+   existe), no una casilla que se pierde.
+4. **Derechos del usuario.** Exportar y borrar desde la UI (los RPC existen), rectificación,
+   portabilidad y oposición; estado y plazo visibles.
+5. **Retención y encargados.** Retención por tabla (auditoría, notificaciones, feedback,
+   exportaciones), lista de encargados/subencargados, transferencias y DPA.
+6. **Seguridad y brechas.** RLS ya es la puerta; faltan la declaración de cifrado en reposo, la
+   gestión de secretos y el procedimiento de notificación de brechas.
+
+**Decisiones que hay que tomar antes de implementar:**
+
+- **Mercado objetivo** (España/UE, LATAM, EE. UU.): decide GDPR/CCPA y el alcance del banner.
+  Recomendación: GDPR como base, banner solo si hay tratamiento no necesario.
+- **Analítica de producto**: hoy no hay. Si se añade, entra con consentimiento y con el bloque 2;
+  si no, no hace falta banner.
+- **Aceptación de términos**: explícita en el alta (versión + timestamp) frente a solo enlace.
+  Recomendación: explícita y versionada.
+- **Menores**: el consentimiento de tutor existe; falta la política específica y el flujo de
+  retirada.
+- **Quién redacta y revisa**: legal externo; el repo aloja, versiona y enlaza.
+
+**Slices candidatos (cuando el lanzamiento lo exija):**
+
+- S1: documentos + rutas + enlaces + versión (sin banner).
+- S2: registro de aceptación (tabla/RPC + superficie en ajustes).
+- S3: exportar/borrar cuenta desde `AccountSettings` sobre los RPC existentes.
+- S4: consentimiento y gestión de cookies, solo si aparece tratamiento no necesario.
+- S5: retención programada y procedimiento de brechas.
+
+**Archivos de referencia:** `src/app/router.jsx`, `src/app/AppLayout.jsx`,
+`src/features/settings/pages/AccountSettings.jsx`, `supabase/migrations/0042_account_export.sql`,
+`supabase/migrations/0043_account_erasure.sql`, `docs/copyright-policy.md` §9–§10.
+
 ## Estado de entrada
 
 Este backlog se creó a partir de hallazgos de revisión de ingeniería post-Hito 2 (2026-09-15, tras merge de PR #88–#99). Ningún ítem bloquea el desarrollo actual; todos son candidatos a planificarse en su hito correspondiente según `docs/mvp-scope.md`. Prioridad sugerida: #5 (solo si entra CI), #4 (Hito 4), #3 (Hito 4/5), #1 (post-Hito 3), #2 y #6 (no hacer — re-evaluar con datos).
