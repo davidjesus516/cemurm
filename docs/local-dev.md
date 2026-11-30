@@ -44,10 +44,12 @@ Run `supabase status` and copy into a gitignored `.env.local` at the repo root:
 
 ```env
 VITE_SUPABASE_URL=http://127.0.0.1:54321
-VITE_SUPABASE_ANON_KEY=<anon key from supabase status>
+VITE_SUPABASE_PUBLISHABLE_KEY=<publishable key from supabase status>
 ```
 
-`src/data/supabase.js` throws if either variable is missing.
+Take the **Publishable** key (`sb_publishable_…`), not the legacy `anon` JWT from the same
+output — Supabase deprecates `anon`/`service_role` in 2027, and `src/data/supabase.js` no longer
+reads them. `src/data/supabase.js` throws if either variable is missing.
 
 ## Spotify enrichment provider (mock vs real API)
 
