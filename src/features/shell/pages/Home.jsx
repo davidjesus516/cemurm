@@ -375,33 +375,43 @@ function MemberDashboard() {
       <div className="mt-6 flex items-center justify-between gap-3">
         <button
           type="button"
+          aria-label="Edit home"
+          title="Edit home"
           onClick={() => setEditorOpen(true)}
-          className="flex h-11 items-center gap-2 rounded-cem-md border border-cem-elevated px-3 text-[13px] font-medium text-cem-secondary-elevated outline-none transition-[transform,border-color,color] duration-150 hover:border-cem-hover hover:text-cem-text focus-visible:ring-2 focus-visible:ring-cem-amber/60 focus-visible:ring-offset-2 focus-visible:ring-offset-cem-base active:scale-[0.98]"
+          className="flex size-11 shrink-0 items-center justify-center rounded-cem-md border border-cem-elevated text-cem-secondary-elevated outline-none transition-[transform,border-color,color] duration-150 hover:border-cem-hover hover:text-cem-text focus-visible:ring-2 focus-visible:ring-cem-amber/60 focus-visible:ring-offset-2 focus-visible:ring-offset-cem-base active:scale-[0.98]"
         >
-          <SlidersHorizontal size={16} aria-hidden="true" />
-          Edit home
+          <SlidersHorizontal size={18} aria-hidden="true" />
         </button>
+        {/* iOS segmented control: the selected segment is a sliding thumb, not
+            a repainted button, and the segments are icons only so the control
+            stays the same width as the edit button beside it. */}
         <div
           role="group"
           aria-label="Dashboard view"
-          className="flex items-center rounded-cem-md border border-cem-elevated bg-cem-surface"
+          className="relative flex items-center rounded-cem-md bg-cem-surface ring-1 ring-inset ring-cem-elevated"
         >
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute bottom-0.5 left-0.5 top-0.5 w-10 rounded-cem-sm bg-cem-elevated transition-transform duration-200 ease-out motion-reduce:transition-none ${
+              layout.view === 'list' ? 'translate-x-11' : 'translate-x-0'
+            }`}
+          />
           {VIEWS.map(({ value, label, Icon }) => {
             const active = layout.view === value
             return (
               <button
                 key={value}
                 type="button"
+                aria-label={label}
                 aria-pressed={active}
                 onClick={() => applyLayout(setHomeView(layout, value))}
-                className={`flex h-11 items-center gap-1.5 rounded-cem-md px-2.5 text-[13px] font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-cem-amber/60 ${
+                className={`relative z-10 flex size-11 items-center justify-center rounded-cem-sm outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-cem-amber/60 ${
                   active
-                    ? 'bg-cem-elevated text-cem-text'
+                    ? 'text-cem-text'
                     : 'text-cem-secondary hover:text-cem-text'
                 }`}
               >
-                <Icon size={15} aria-hidden="true" />
-                <span className="sr-only sm:not-sr-only">{label}</span>
+                <Icon size={18} aria-hidden="true" />
               </button>
             )
           })}
