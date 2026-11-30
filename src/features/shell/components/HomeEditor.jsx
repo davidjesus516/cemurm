@@ -156,9 +156,10 @@ function EditorRow({
           <Pin size={15} aria-hidden="true" />
         </button>
         {/* A switch, not a checkbox: the row reads as one element being on or off,
-            and aria-checked carries that to a screen reader. It also keeps a
-            little more air from the pin than the other controls: next to it the
-            two read as one wide hit area. */}
+            and aria-checked carries that to a screen reader. It is separated
+            from the pin by 12px on top of the 2px the other controls get: the
+            two are different kinds of action, and side by side they read as
+            one wide hit area. */}
         <button
           type="button"
           role="switch"
@@ -178,7 +179,7 @@ function EditorRow({
               document.querySelector(`[data-editor-switch="${keyName}"]`)?.focus()
             })
           }}
-          className="ml-1.5 flex h-11 w-9 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-cem-amber/60"
+          className="ml-3 flex h-11 w-9 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-cem-amber/60"
         >
           <span
             aria-hidden="true"
