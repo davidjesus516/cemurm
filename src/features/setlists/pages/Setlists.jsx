@@ -1,12 +1,22 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useSetlists } from '../../../hooks/shared/useSetlists.js'
 import { usePlanningCenter } from '../../../hooks/shared/usePlanningCenter.js'
 
 export default function Setlists() {
   const { setlists, loading, createSetlist, deleteSetlist, duplicateSetlist } = useSetlists()
   const navigate = useNavigate()
-  const [showForm, setShowForm] = useState(false)
+  const [searchParams, setSearchParams] = useSearchParams()
+  // `/setlists?new=1` comes from the home's quick actions. Open once, then
+  // clear the parameter so cancelling and going back does not reopen the form.
+  const [showForm, setShowForm] = useState(() => searchParams.get('new') === '1')
+  useEffect(() => {
+    if (searchParams.get('new') !== '1') return
+    setShowForm(true)
+    const next = new URLSearchParams(searchParams)
+    next.delete('new')
+    setSearchParams(next, { replace: true })
+  }, [searchParams, setSearchParams])
   const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)

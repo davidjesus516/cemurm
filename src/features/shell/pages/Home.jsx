@@ -11,6 +11,7 @@ import { walkthroughDone } from '../../onboarding/localFlags.js'
 import { useOnboarding } from '../../onboarding/useOnboarding.js'
 import NextGigCard from '../../gigs/components/NextGigCard.jsx'
 import HomeEditor from '../components/HomeEditor.jsx'
+import QuickActions from '../components/QuickActions.jsx'
 import { loadHomeLayout, saveHomeLayout } from '../homePreferences.js'
 import { setHomeView, visibleWidgets } from '../homeWidgets.js'
 
@@ -419,6 +420,7 @@ function MemberDashboard() {
         </div>
       </div>
 
+      <QuickActions />
       <NextGigCard />
 
       {widgets.length === 0 && (
