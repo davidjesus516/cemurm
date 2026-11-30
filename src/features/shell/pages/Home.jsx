@@ -9,6 +9,7 @@ import { CompletionScreen, IncompleteBanner } from '../../onboarding/components/
 import WelcomeWalkthrough from '../../onboarding/components/WelcomeWalkthrough.jsx'
 import { walkthroughDone } from '../../onboarding/localFlags.js'
 import { useOnboarding } from '../../onboarding/useOnboarding.js'
+import NextGigCard from '../../gigs/components/NextGigCard.jsx'
 import HomeEditor from '../components/HomeEditor.jsx'
 import { loadHomeLayout, saveHomeLayout } from '../homePreferences.js'
 import { setHomeView, visibleWidgets } from '../homeWidgets.js'
@@ -417,6 +418,8 @@ function MemberDashboard() {
           })}
         </div>
       </div>
+
+      <NextGigCard />
 
       {widgets.length === 0 && (
         <div className="mt-4 max-w-2xl rounded-cem-lg border border-dashed border-cem-elevated p-8 text-center">

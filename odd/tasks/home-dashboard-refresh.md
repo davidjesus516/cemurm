@@ -9,7 +9,7 @@ grid and a photographic list.
 
 ## Slices
 
-This unit ships as two dependent PRs on the `docs/visual-window-workflow`
+This unit ships as three dependent PRs on the `docs/visual-window-workflow`
 branch (PR #566):
 
 1. **Grid and editor** — `homeWidgets.js` (catalog + pure layout operations),
@@ -22,6 +22,11 @@ branch (PR #566):
    a modest height expansion on pointer hover and on the row crossing the
    viewport centre on touch, with the secondary line revealed only when the row
    is expanded on touch.
+3. **Next gig** — a mobile-first strip above the grid: countdown, gig name,
+   local date/time and venue, with 44 px Setlist and Stage actions. No cover
+   image: the first screen should be readable and actionable without waiting
+   for a photograph. Without an upcoming gig or setlist the card hides or
+   offers the one honest action (open the gig).
 
 The split is by deliverable, not by file: the first PR leaves a working,
 reviewable dashboard; the second adds the alternative reading.
@@ -57,6 +62,18 @@ Slice 2:
   and reveals the hint. Verified at two scroll positions and with
   `prefers-reduced-motion: reduce`, where the height never changes.
 - 320 px viewport: no horizontal overflow in either view.
+
+Slice 3:
+
+- Unit tests cover the pure selection and countdown (`51 files / 660 tests`).
+  The seeded "Friday Gig" (+2 days, planned, with a setlist and venue) renders
+  at 390 with the card bottom at y≈572, i.e. above the fold; the Stage action
+  opens `/setlists/:id/stage` and Setlist opens `/setlists/:id`.
+- At 320 the venue truncates but nothing overflows; at 1440 the card turns
+  horizontal (89 px tall) with a 19 rem action group instead of two
+  half-card-wide buttons.
+- No upcoming gig, a gig without a setlist and a failed read all degrade: the
+  card hides or shows a single "Open gig" action.
 
 ## Known limits
 
