@@ -73,7 +73,7 @@ The setup wizard MUST persist a primary instrument to `profiles.instrument` and 
 
 ### Requirement: Tutorial hints and guided tour
 
-A first-visit setlist hint and a performance-mode hint MUST be mounted as route-level decorators (the target pages are not edited) and MUST NOT reappear once dismissed. A 4-step dashboard tour with step 1–4 instructions MUST be available on first login and re-openable from a help control. The setlist hint is a page-level banner rather than an element-anchored pointer, the performance hint is not version-gated, and tour step 4's "Performance mode" target has no route — all three are declared gaps of this build.
+A first-visit setlist hint and a performance-mode hint MUST be mounted as route-level decorators (the target pages are not edited) and MUST NOT reappear once dismissed. A 4-step dashboard tour with step 1–4 instructions MUST be available on first login and re-openable from a help control. Each step targets its own real route — `/songs`, `/setlists`, `/bandmates` and `/library` — so the tour never rings a card twice. The setlist hint is a page-level banner rather than an element-anchored pointer, and the performance hint is not version-gated; both are declared gaps of this build.
 
 #### Scenario: Contextual tooltip is shown on first visit to setlists
 - GIVEN a first-time logged-in user
