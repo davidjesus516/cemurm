@@ -20,14 +20,17 @@ import {
 
 // `secondary-elevated`, not `secondary`: these buttons paint `hover:bg-cem-elevated`
 // behind the icon, and secondary only reaches 4.04:1 on that fill.
+// One line per element, so every control is narrow and the hit area comes from
+// the row's height rather than from width the label cannot spare on a 320 px
+// phone. 44px tall, the same target the rest of the sheet uses.
 const ROW_BUTTON =
-  'flex size-11 shrink-0 items-center justify-center rounded-cem-sm text-cem-secondary-elevated outline-none transition-colors duration-150 hover:bg-cem-elevated hover:text-cem-text focus-visible:ring-2 focus-visible:ring-cem-amber/60 active:scale-[0.97]'
+  'flex h-11 w-7 shrink-0 items-center justify-center rounded-cem-sm text-cem-secondary-elevated outline-none transition-colors duration-150 hover:bg-cem-elevated hover:text-cem-text focus-visible:ring-2 focus-visible:ring-cem-amber/60 active:scale-[0.97]'
 
-// The same weight and hit area as ROW_BUTTON, but a disabled move greys out
-// instead of disappearing: the control keeps its place, so the row's layout
-// does not shift as an element reaches the top or the bottom.
+// The same weight as ROW_BUTTON inside the segmented move control, but a
+// disabled arrow greys out instead of disappearing: the control keeps its
+// place, so the row's layout does not shift at the ends of the list.
 const MOVE_BUTTON =
-  'flex size-11 shrink-0 items-center justify-center rounded-cem-sm text-cem-secondary-elevated outline-none transition-colors duration-150 hover:bg-cem-elevated hover:text-cem-text focus-visible:ring-2 focus-visible:ring-cem-amber/60 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40'
+  'flex h-10 w-7 shrink-0 items-center justify-center rounded-cem-xs text-cem-secondary-elevated outline-none transition-colors duration-150 hover:bg-cem-elevated hover:text-cem-text focus-visible:ring-2 focus-visible:ring-cem-amber/60 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40'
 
 // Everything inside the panel that can hold focus. The scrim is deliberately
 // outside it and tabIndex -1, so Tab never lands on "close" twice.
@@ -61,7 +64,7 @@ function EditorRow({
       // motion itself is played by the sheet (see FLIP below), so the value
       // here is just the final position.
       style={shift ? { transform: `translateY(${shift}px)` } : undefined}
-      className={`relative border-b border-cem-elevated py-1.5 transition-opacity duration-200 motion-reduce:transition-none last:border-0 ${
+      className={`relative rounded-cem-md bg-cem-base px-1 py-0.5 transition-opacity duration-200 motion-reduce:transition-none ${
         // The gap slides open with a CSS transition, but only while a drag is
         // live: on the drop the row is reordered instead, and a transition on
         // the transform would fight the new slot and jump by a row height.
@@ -70,6 +73,9 @@ function EditorRow({
           : ''
       } ${dragging ? 'opacity-0' : ''}`}
     >
+      {/* One line, in the order the list reads: drag, name, move, pin, show.
+          The row is its own darker block, not a band separated by hairlines, so
+          the group holds together and the sheet's surface shows between rows. */}
       <div className="flex items-center gap-0.5">
         {!hidden && (
           <button
@@ -84,30 +90,61 @@ function EditorRow({
               event.preventDefault()
               onChange(moveWidget(layout, keyName, event.key === 'ArrowUp' ? -1 : 1))
             }}
-            className={`${ROW_BUTTON} cursor-grab touch-none active:cursor-grabbing ${
+            className={`${ROW_BUTTON} w-6 cursor-grab touch-none active:cursor-grabbing ${
               dragging ? 'text-cem-amber' : ''
             }`}
           >
             <GripVertical size={16} aria-hidden="true" />
           </button>
         )}
-        <span className="min-w-0 flex-1 pl-1">
-          <span
-            className={`block truncate text-[15px] leading-6 ${
-              hidden ? 'text-cem-secondary' : 'font-medium text-cem-text'
-            }`}
-          >
-            {widget.label}
-          </span>
-          <span className="mt-0.5 flex h-4 items-center gap-1 text-[11px] font-medium uppercase tracking-[0.06em] text-cem-amber">
-            {pinned && (
-              <>
-                <Pin size={10} aria-hidden="true" />
-                Pinned
-              </>
-            )}
-          </span>
+        <span
+          className={`min-w-0 flex-1 truncate pl-1 text-[14px] leading-5 ${
+            hidden ? 'text-cem-secondary' : 'font-medium text-cem-text'
+          }`}
+        >
+          {widget.label}
         </span>
+
+        {/* A drag is precise with a mouse and fiddly with a thumb, so the same
+            moves are buttons as well: up, down, and straight to the top of the
+            element's own block. The handle stays the pointer shortcut. */}
+        {!hidden && (
+          <div
+            role="group"
+            aria-label={`Move ${widget.label}`}
+            className="flex shrink-0 items-center rounded-cem-sm bg-cem-surface p-0.5"
+          >
+            <button
+              type="button"
+              aria-label={`Move ${widget.label} up`}
+              disabled={!canMoveWidget(layout, keyName, -1)}
+              onClick={() => onChange(moveWidget(layout, keyName, -1))}
+              className={MOVE_BUTTON}
+            >
+              <ArrowUp size={15} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              aria-label={`Move ${widget.label} down`}
+              disabled={!canMoveWidget(layout, keyName, 1)}
+              onClick={() => onChange(moveWidget(layout, keyName, 1))}
+              className={MOVE_BUTTON}
+            >
+              <ArrowDown size={15} aria-hidden="true" />
+            </button>
+            {/* The same operation as a drag dropped at the block's first slot,
+                so there is one reorder path and one set of rules for pins. */}
+            <button
+              type="button"
+              aria-label={`Move ${widget.label} to the top`}
+              disabled={!canMoveWidgetToTop(layout, keyName)}
+              onClick={() => onChange(reorderWidget(layout, keyName, 0))}
+              className={MOVE_BUTTON}
+            >
+              <ArrowUpToLine size={15} aria-hidden="true" />
+            </button>
+          </div>
+        )}
 
         <button
           type="button"
@@ -116,10 +153,12 @@ function EditorRow({
           onClick={() => onChange(pinWidget(layout, keyName))}
           className={`${ROW_BUTTON} ${pinned ? 'text-cem-amber hover:text-cem-amber' : ''}`}
         >
-          <Pin size={16} aria-hidden="true" />
+          <Pin size={15} aria-hidden="true" />
         </button>
         {/* A switch, not a checkbox: the row reads as one element being on or off,
-            and aria-checked carries that to a screen reader. */}
+            and aria-checked carries that to a screen reader. It also keeps a
+            little more air from the pin than the other controls: next to it the
+            two read as one wide hit area. */}
         <button
           type="button"
           role="switch"
@@ -127,8 +166,8 @@ function EditorRow({
           aria-label={`Show ${widget.label}`}
           data-editor-switch={keyName}
           onClick={() => {
-            // Turning an element off is the destructive half — the row leaves
-            // this section — so it goes through the sheet, which can offer it
+            // Turning an element off is the destructive half, the row leaves
+            // this section, so it goes through the sheet, which can offer it
             // back. Turning one on is its own undo.
             if (hidden) onChange(toggleWidget(layout, keyName))
             else onHide(keyName)
@@ -139,69 +178,24 @@ function EditorRow({
               document.querySelector(`[data-editor-switch="${keyName}"]`)?.focus()
             })
           }}
-          className="flex size-11 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-cem-amber/60"
+          className="ml-1.5 flex h-11 w-9 shrink-0 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-cem-amber/60"
         >
           <span
             aria-hidden="true"
-            className={`relative h-6 w-10 rounded-full transition-colors duration-200 motion-reduce:transition-none ${
+            className={`relative h-5 w-9 rounded-full transition-colors duration-200 motion-reduce:transition-none ${
               hidden ? 'bg-cem-elevated' : 'bg-cem-amber'
             }`}
           >
-            {/* `left-0.5` and a 16px travel, not an 18px one: the track is 40px
-                and the knob 20, so 2 + 16 + 20 = 38 leaves the same 2px inset it
-                started with. Relying on the static position put the knob off the
-                end of the track. */}
+            {/* `left-0.5` and a 16px travel: the track is 36px and the knob 16,
+                so 2 + 16 + 16 = 34 leaves the same 2px inset it started with. */}
             <span
-              className={`absolute left-0.5 top-0.5 size-5 rounded-full transition-transform duration-200 motion-reduce:transition-none ${
+              className={`absolute left-0.5 top-0.5 size-4 rounded-full transition-transform duration-200 motion-reduce:transition-none ${
                 hidden ? 'translate-x-0 bg-cem-secondary-elevated' : 'translate-x-4 bg-cem-base'
               }`}
             />
           </span>
         </button>
       </div>
-
-      {/* A drag is precise with a mouse and fiddly with a thumb, so the same
-          moves are buttons as well: up, down, and straight to the top of the
-          element's own block. The handle above stays the pointer shortcut. */}
-      {!hidden && (
-        <div className="mt-0.5 flex justify-center">
-          <div
-            role="group"
-            aria-label={`Move ${widget.label}`}
-            className="flex items-center gap-0.5 rounded-cem-sm bg-cem-surface p-0.5 ring-1 ring-inset ring-cem-elevated"
-          >
-          <button
-            type="button"
-            aria-label={`Move ${widget.label} up`}
-            disabled={!canMoveWidget(layout, keyName, -1)}
-            onClick={() => onChange(moveWidget(layout, keyName, -1))}
-            className={MOVE_BUTTON}
-          >
-            <ArrowUp size={16} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            aria-label={`Move ${widget.label} down`}
-            disabled={!canMoveWidget(layout, keyName, 1)}
-            onClick={() => onChange(moveWidget(layout, keyName, 1))}
-            className={MOVE_BUTTON}
-          >
-            <ArrowDown size={16} aria-hidden="true" />
-          </button>
-          {/* The same operation as a drag dropped at the block's first slot, so
-              there is one reorder path and one set of rules for pins. */}
-          <button
-            type="button"
-            aria-label={`Move ${widget.label} to the top`}
-            disabled={!canMoveWidgetToTop(layout, keyName)}
-            onClick={() => onChange(reorderWidget(layout, keyName, 0))}
-            className={MOVE_BUTTON}
-          >
-            <ArrowUpToLine size={16} aria-hidden="true" />
-          </button>
-          </div>
-        </div>
-      )}
     </li>
   )
 }
@@ -272,8 +266,13 @@ function HomeEditor({ layout, onChange, onClose }) {
       pointerY: event.clientY,
       x: rect.left,
       width: rect.width,
-      // The row's height is the distance every row in between slides by, so the
-      // gap that opens is exactly the space the card will occupy.
+      // The distance between two row tops, not the row's own height: the rows
+      // are separated by a gap now, and sliding by the height alone would leave
+      // that gap doubled where the card lands. Adjacent tops include it.
+      stride:
+        rows.length > 1
+          ? Math.abs(rows[1].getBoundingClientRect().top - rows[0].getBoundingClientRect().top)
+          : rect.height + 6,
       height: rect.height,
     }
     setDrag({ ...dragRef.current })
@@ -321,8 +320,8 @@ function HomeEditor({ layout, onChange, onClose }) {
     const to = drag.insertAt > from ? drag.insertAt - 1 : drag.insertAt
     const index = block.indexOf(key)
     if (from < 0 || index < 0 || key === drag.key || from === to) return 0
-    if (from < index && index <= to) return -drag.height
-    if (to <= index && index < from) return drag.height
+    if (from < index && index <= to) return -drag.stride
+    if (to <= index && index < from) return drag.stride
     return 0
   }
 
@@ -450,7 +449,7 @@ function HomeEditor({ layout, onChange, onClose }) {
           <p className="pt-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-cem-secondary">
             On your dashboard
           </p>
-          <ul className="mt-1">
+          <ul className="mt-1.5 space-y-1.5">
             {shown.map((key) => (
               <EditorRow
                 key={key}
@@ -473,7 +472,7 @@ function HomeEditor({ layout, onChange, onClose }) {
               <p className="pt-4 text-[11px] font-semibold uppercase tracking-[0.08em] text-cem-secondary">
                 Hidden
               </p>
-              <ul className="mt-1">
+              <ul className="mt-1.5 space-y-1.5">
                 {hidden.map((key) => (
                   <EditorRow key={key} layout={layout} keyName={key} onChange={onChange} />
                 ))}
