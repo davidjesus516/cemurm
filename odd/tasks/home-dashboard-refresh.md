@@ -9,7 +9,7 @@ grid and a photographic list.
 
 ## Slices
 
-This unit ships as four dependent PRs on the `docs/visual-window-workflow`
+This unit ships as five dependent PRs on the `docs/visual-window-workflow`
 branch (PR #566):
 
 1. **Grid and editor** — `homeWidgets.js` (catalog + pure layout operations),
@@ -28,9 +28,14 @@ branch (PR #566):
    It is a catalog element (`nextgig`), first in the first-run layout, renders
    full-width wherever it is ordered, and falls back to "Nothing on the
    calendar / Plan one" so hiding is a choice rather than an empty slot.
+4. **Catalog + live updates** — the strip becomes the `nextgig` widget with
+   hide/pin/reorder, an empty state, realtime publication and visibility-based
+   refresh fallbacks.
+5. **Quick actions** — four labelled, thumb-sized shortcuts (Setlist, Song,
+   Gig, Invite); the first three open their create form through `?new=1`.
 
-The split is by deliverable, not by file: the first PR leaves a working,
-reviewable dashboard; the second adds the alternative reading.
+The split is by deliverable, not by file: each PR leaves a working, reviewable
+dashboard and can be rolled back on its own.
 
 ## Size exception
 
@@ -88,6 +93,14 @@ Slice 4 (catalog + live updates):
   notifications channel), so the realtime path could not be verified here;
   the visibility/interval path was (a DB update followed by a
   `visibilitychange` event updates the card without a reload).
+
+Slice 5:
+
+- iPhone 13: each of Setlist, Song and Gig opens its form and clears `?new=1`;
+  Invite lands on Bandmates. The row is 69 px tall and fits at 320 px with no
+  horizontal overflow.
+- `pnpm lint`, `pnpm typecheck`, `pnpm test` (51 files / 660 tests), `pnpm build`
+  and the visual contract are green.
 
 ## Known limits
 
