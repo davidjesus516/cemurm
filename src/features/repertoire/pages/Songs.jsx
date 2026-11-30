@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../../app/providers/useAuth.jsx'
 import { useSongs } from '../../../hooks/shared/useSongs.js'
 import { useSongImports } from '../hooks/useSongImports.js'
@@ -31,7 +31,18 @@ export default function Songs() {
   const { user } = useAuth()
   const [retiredView, setRetiredView] = useState(false)
   const { songs, loading, addSong, updateSong, deleteSong, retireSong, reactivateSong, refresh } = useSongs({ retired: retiredView })
-  const [showForm, setShowForm] = useState(false)
+  const [searchParams, setSearchParams] = useSearchParams()
+  // `/songs?new=1` comes from the home's quick actions; the parameter is
+  // consumed once so cancelling and returning does not reopen the form.
+  const [showForm, setShowForm] = useState(() => searchParams.get('new') === '1')
+  useEffect(() => {
+    if (searchParams.get('new') !== '1') return
+    setShowForm(true)
+    setError('')
+    const next = new URLSearchParams(searchParams)
+    next.delete('new')
+    setSearchParams(next, { replace: true })
+  }, [searchParams, setSearchParams])
   const [editing, setEditing] = useState(null)
   const [search, setSearch] = useState('')
   const [keyFilter, setKeyFilter] = useState('')

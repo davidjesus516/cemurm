@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useGigs } from '../../../hooks/shared/useGigs.js'
 import { useSetlists } from '../../../hooks/shared/useSetlists.js'
 import GigCard from '../components/GigCard.jsx'
@@ -8,7 +8,17 @@ import GigForm from '../components/GigForm.jsx'
 export default function Gigs() {
   const { gigs, venues, loading, createGig, createVenue } = useGigs()
   const { setlists } = useSetlists()
-  const [showForm, setShowForm] = useState(false)
+  const [searchParams, setSearchParams] = useSearchParams()
+  // `/gigs?new=1` comes from the home's quick actions; clear it after opening
+  // so a later back-navigation does not resurrect the form.
+  const [showForm, setShowForm] = useState(() => searchParams.get('new') === '1')
+  useEffect(() => {
+    if (searchParams.get('new') !== '1') return
+    setShowForm(true)
+    const next = new URLSearchParams(searchParams)
+    next.delete('new')
+    setSearchParams(next, { replace: true })
+  }, [searchParams, setSearchParams])
   const [error, setError] = useState('')
   const venueById = new Map(venues.map((v) => [v.id, v]))
 
