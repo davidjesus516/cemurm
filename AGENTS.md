@@ -199,10 +199,11 @@ docker exec -i supabase_db_cemurm psql -U postgres -d postgres -X -f - < scripts
 
 **Local, not hosted.** `docs/local-dev.md` is authoritative: this project is NOT linked to a hosted Supabase project. `README.md` and `docs/technical-spec.md` still name a hosted project URL — that text is stale, ignore it.
 
-Migrations: **48 files on this branch**, numbered `0001`–`0051`, with **`0022` a
-deliberate free gap** and **`0047`/`0048` absent because open PRs claim them**. `main` today is 46
-files through `0049`; this tree adds `0050_onboarding_invite_redemption.sql` and
-`0051_onboarding_org_creation.sql` on top of main's `0049_audience_view.sql`. The `0020`–`0022` window closed when
+Migrations: **49 files on this branch**, numbered `0001`–`0053`, with **`0022` a
+deliberate free gap**, **`0047`/`0048` absent because open PRs claim them**, and `0052`
+absent (claimed by PR #544). `main` today is 48 files through `0051`; this tree adds
+`0053_gig_realtime.sql` on top of it (and carries `0050_onboarding_invite_redemption.sql`
+and `0051_onboarding_org_creation.sql` from the merged onboarding work). The `0020`–`0022` window closed when
 `0034_plan_freeze`
 (#192/#193) and `0035_projection` (#353) landed; `0036_guardian_approve_public_sharing.sql`
 (#360) is followed by `0037_offline_tie_break.sql`, `0038_offboarding_cascade.sql`,

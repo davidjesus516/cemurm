@@ -9,7 +9,7 @@ grid and a photographic list.
 
 ## Slices
 
-This unit ships as three dependent PRs on the `docs/visual-window-workflow`
+This unit ships as four dependent PRs on the `docs/visual-window-workflow`
 branch (PR #566):
 
 1. **Grid and editor** — `homeWidgets.js` (catalog + pure layout operations),
@@ -22,11 +22,12 @@ branch (PR #566):
    a modest height expansion on pointer hover and on the row crossing the
    viewport centre on touch, with the secondary line revealed only when the row
    is expanded on touch.
-3. **Next gig** — a mobile-first strip above the grid: countdown, gig name,
-   local date/time and venue, with 44 px Setlist and Stage actions. No cover
-   image: the first screen should be readable and actionable without waiting
-   for a photograph. Without an upcoming gig or setlist the card hides or
-   offers the one honest action (open the gig).
+3. **Next gig** — a mobile-first strip: countdown, gig name, local date/time
+   and venue, with 44 px Setlist and Stage actions. No cover image: the first
+   screen should be readable and actionable without waiting for a photograph.
+   It is a catalog element (`nextgig`), first in the first-run layout, renders
+   full-width wherever it is ordered, and falls back to "Nothing on the
+   calendar / Plan one" so hiding is a choice rather than an empty slot.
 
 The split is by deliverable, not by file: the first PR leaves a working,
 reviewable dashboard; the second adds the alternative reading.
@@ -73,7 +74,20 @@ Slice 3:
   horizontal (89 px tall) with a 19 rem action group instead of two
   half-card-wide buttons.
 - No upcoming gig, a gig without a setlist and a failed read all degrade: the
-  card hides or shows a single "Open gig" action.
+  empty card offers "Plan one", a setlist-less gig offers only "Open gig", and
+  a failed read leaves the empty state.
+
+Slice 4 (catalog + live updates):
+
+- The editor lists **Next gig** with handle, pin and switch; hiding it removes
+  the strip, and the switch reads on by default. Verified at iPhone 13 size.
+- `0053_gig_realtime.sql` adds `public.gigs` to `supabase_realtime`; the hook
+  subscribes filtered by `owner_id` and also refreshes on visibility, on
+  `online` and once a minute. **Limitation:** local `postgres_changes`
+  subscriptions fail with `42P10` (the same error hits the existing
+  notifications channel), so the realtime path could not be verified here;
+  the visibility/interval path was (a DB update followed by a
+  `visibilitychange` event updates the card without a reload).
 
 ## Known limits
 

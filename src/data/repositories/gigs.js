@@ -402,6 +402,28 @@ export function listGigs(userId) {
 }
 
 /**
+ * Realtime changes to one owner's gigs. Returns a teardown function; the
+ * caller owns the channel and must call it on unmount.
+ * @param {string} userId
+ * @param {() => void} onChange
+ * @returns {Promise<() => void>}
+ */
+export async function subscribeGigs(userId, onChange) {
+  const supabase = await getSupabase()
+  const channel = supabase
+    .channel(`gigs:${userId}`)
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'gigs', filter: `owner_id=eq.${userId}` },
+      onChange,
+    )
+    .subscribe()
+  return () => {
+    supabase.removeChannel(channel)
+  }
+}
+
+/**
  * @param {string} userId
  * @param {string} id
  * @returns {Promise<Gig>}

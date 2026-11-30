@@ -38,9 +38,37 @@ export function useNextGig() {
       }
     }
 
+    let unsubscribe = null
+    const refreshIfVisible = () => {
+      if (document.visibilityState === 'visible') load()
+    }
     load()
+    // Realtime: the table is in the `supabase_realtime` publication
+    // (0053_gig_realtime.sql), so a gig created or changed on another device
+    // re-reads this card without a manual refresh.
+    gigsRepo
+      .subscribeGigs(user.id, () => {
+        if (active) load()
+      })
+      .then((stop) => {
+        if (active) unsubscribe = stop
+        else stop()
+      })
+      .catch(() => {})
+
+    // Realtime is the fast path; these are the ones that survive a locked
+    // phone, a reconnect, or a project where realtime is unavailable. A minute
+    // is enough for a countdown card and costs one small read.
+    const timer = setInterval(refreshIfVisible, 60000)
+    document.addEventListener('visibilitychange', refreshIfVisible)
+    window.addEventListener('online', refreshIfVisible)
+
     return () => {
       active = false
+      unsubscribe?.()
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', refreshIfVisible)
+      window.removeEventListener('online', refreshIfVisible)
     }
   }, [user])
 

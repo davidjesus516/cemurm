@@ -419,8 +419,6 @@ function MemberDashboard() {
         </div>
       </div>
 
-      <NextGigCard />
-
       {widgets.length === 0 && (
         <div className="mt-4 max-w-2xl rounded-cem-lg border border-dashed border-cem-elevated p-8 text-center">
           <p className="text-[15px] font-semibold text-cem-text">Nothing on your dashboard</p>
@@ -439,27 +437,41 @@ function MemberDashboard() {
 
       {widgets.length > 0 && layout.view === 'list' && (
         <ul data-home-list className="mt-4 space-y-2">
-          {widgets.map((widget) => (
-            <ListRow
-              key={widget.key}
-              widget={widget}
-              active={centeredKey === widget.key}
-              pulsing={tourKey === widget.key}
-            />
-          ))}
+          {widgets.map((widget) =>
+            widget.key === 'nextgig' ? (
+              <li key={widget.key}>
+                <NextGigCard />
+              </li>
+            ) : (
+              <ListRow
+                key={widget.key}
+                widget={widget}
+                active={centeredKey === widget.key}
+                pulsing={tourKey === widget.key}
+              />
+            ),
+          )}
         </ul>
       )}
 
       {widgets.length > 0 && layout.view !== 'list' && (
         <div className="mt-4 grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
-          {widgets.map((widget, index) => (
-            <CoverCard
-              key={widget.key}
-              widget={widget}
-              eager={index === 0}
-              pulsing={tourKey === widget.key}
-            />
-          ))}
+          {widgets.map((widget, index) =>
+            widget.key === 'nextgig' ? (
+              // The strip is contextual, not a cover: it takes a full grid row
+              // wherever the user has placed it.
+              <div key={widget.key} className="sm:col-span-2 lg:col-span-4">
+                <NextGigCard />
+              </div>
+            ) : (
+              <CoverCard
+                key={widget.key}
+                widget={widget}
+                eager={index === 0}
+                pulsing={tourKey === widget.key}
+              />
+            ),
+          )}
         </div>
       )}
 

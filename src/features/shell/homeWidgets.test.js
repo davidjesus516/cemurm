@@ -16,8 +16,9 @@ import {
 const keysOf = (layout) => visibleKeys(layout)
 
 describe('the catalog', () => {
-  it('offers the four first-run elements in the shipped order, Library fourth', () => {
+  it('leads with the next gig, then the four shipped elements, Library fourth', () => {
     expect(visibleKeys(DEFAULT_HOME_LAYOUT)).toEqual([
+      'nextgig',
       'repertoire',
       'setlists',
       'bandmates',
@@ -62,6 +63,7 @@ describe('normalizeHomeLayout', () => {
     expect(layout.order).toEqual([
       'library',
       'repertoire',
+      'nextgig',
       'setlists',
       'bandmates',
       'gigs',
@@ -89,8 +91,8 @@ describe('normalizeHomeLayout', () => {
 describe('pinning', () => {
   it('hoists a pinned element without touching the stored order', () => {
     const layout = pinWidget(DEFAULT_HOME_LAYOUT, 'library')
-    expect(keysOf(layout)).toEqual(['library', 'repertoire', 'setlists', 'bandmates'])
-    expect(layout.order.slice(0, 2)).toEqual(['repertoire', 'setlists'])
+    expect(keysOf(layout)).toEqual(['library', 'nextgig', 'repertoire', 'setlists', 'bandmates'])
+    expect(layout.order.slice(0, 2)).toEqual(['nextgig', 'repertoire'])
   })
 
   it('keeps several pins in their relative order', () => {
@@ -98,7 +100,7 @@ describe('pinning', () => {
       ...DEFAULT_HOME_LAYOUT,
       pinned: ['bandmates', 'repertoire'],
     })
-    expect(keysOf(layout)).toEqual(['repertoire', 'bandmates', 'setlists', 'library'])
+    expect(keysOf(layout)).toEqual(['repertoire', 'bandmates', 'nextgig', 'setlists', 'library'])
   })
 
   it('unpins on a second toggle', () => {
@@ -110,18 +112,18 @@ describe('pinning', () => {
 describe('showing and hiding', () => {
   it('hides an element and brings it back in its old place', () => {
     const hidden = toggleWidget(DEFAULT_HOME_LAYOUT, 'setlists')
-    expect(keysOf(hidden)).toEqual(['repertoire', 'bandmates', 'library'])
+    expect(keysOf(hidden)).toEqual(['nextgig', 'repertoire', 'bandmates', 'library'])
     expect(keysOf(toggleWidget(hidden, 'setlists'))).toEqual(keysOf(DEFAULT_HOME_LAYOUT))
   })
 
   it('can reveal an element that starts hidden', () => {
     const layout = toggleWidget(DEFAULT_HOME_LAYOUT, 'gigs')
-    expect(keysOf(layout)).toEqual(['repertoire', 'setlists', 'bandmates', 'library', 'gigs'])
+    expect(keysOf(layout)).toEqual(['nextgig', 'repertoire', 'setlists', 'bandmates', 'library', 'gigs'])
   })
 
   it('allows an empty dashboard, and a hidden element keeps its pin', () => {
     let layout = DEFAULT_HOME_LAYOUT
-    for (const key of ['repertoire', 'setlists', 'bandmates', 'library']) {
+    for (const key of ['nextgig', 'repertoire', 'setlists', 'bandmates', 'library']) {
       layout = toggleWidget(layout, key)
     }
     expect(visibleWidgets(layout)).toEqual([])
@@ -135,7 +137,7 @@ describe('showing and hiding', () => {
 describe('reordering', () => {
   it('moves an element within the unpinned block', () => {
     const layout = moveWidget(DEFAULT_HOME_LAYOUT, 'library', -1)
-    expect(keysOf(layout)).toEqual(['repertoire', 'setlists', 'library', 'bandmates'])
+    expect(keysOf(layout)).toEqual(['nextgig', 'repertoire', 'setlists', 'library', 'bandmates'])
   })
 
   it('moves a pinned element only among pinned ones', () => {
@@ -147,8 +149,8 @@ describe('reordering', () => {
   it('refuses to cross the pin boundary, in either direction', () => {
     const layout = pinWidget(DEFAULT_HOME_LAYOUT, 'library')
     expect(canMoveWidget(layout, 'library', 1)).toBe(false)
-    expect(canMoveWidget(layout, 'repertoire', -1)).toBe(false)
-    expect(keysOf(moveWidget(layout, 'repertoire', -1))).toEqual(keysOf(layout))
+    expect(canMoveWidget(layout, 'nextgig', -1)).toBe(false)
+    expect(keysOf(moveWidget(layout, 'nextgig', -1))).toEqual(keysOf(layout))
   })
 
   it('is a no-op for hidden keys and at the ends of the list', () => {
@@ -156,7 +158,7 @@ describe('reordering', () => {
     expect(keysOf(moveWidget(DEFAULT_HOME_LAYOUT, 'rehearsals', -1))).toEqual(
       keysOf(DEFAULT_HOME_LAYOUT),
     )
-    expect(keysOf(moveWidget(DEFAULT_HOME_LAYOUT, 'repertoire', -1))).toEqual(
+    expect(keysOf(moveWidget(DEFAULT_HOME_LAYOUT, 'nextgig', -1))).toEqual(
       keysOf(DEFAULT_HOME_LAYOUT),
     )
     expect(keysOf(moveWidget(DEFAULT_HOME_LAYOUT, 'library', 1))).toEqual(
@@ -165,9 +167,10 @@ describe('reordering', () => {
   })
 
   it('reports where a move is possible so the editor can disable the arrow', () => {
-    expect(canMoveWidget(DEFAULT_HOME_LAYOUT, 'repertoire', 1)).toBe(true)
+    expect(canMoveWidget(DEFAULT_HOME_LAYOUT, 'nextgig', 1)).toBe(true)
     expect(canMoveWidget(DEFAULT_HOME_LAYOUT, 'library', -1)).toBe(true)
     expect(canMoveWidget(DEFAULT_HOME_LAYOUT, 'library', 1)).toBe(false)
+    expect(canMoveWidget(DEFAULT_HOME_LAYOUT, 'nextgig', -1)).toBe(false)
   })
 })
 
@@ -176,15 +179,17 @@ describe('dragging to an index', () => {
     // Moving Library to the front is the drag equivalent of three arrow taps.
     expect(keysOf(reorderWidget(DEFAULT_HOME_LAYOUT, 'library', 0))).toEqual([
       'library',
+      'nextgig',
       'repertoire',
       'setlists',
       'bandmates',
     ])
     expect(keysOf(reorderWidget(DEFAULT_HOME_LAYOUT, 'repertoire', 3))).toEqual([
+      'nextgig',
       'setlists',
       'bandmates',
-      'library',
       'repertoire',
+      'library',
     ])
   })
 
@@ -193,10 +198,11 @@ describe('dragging to an index', () => {
       ...DEFAULT_HOME_LAYOUT,
       pinned: ['bandmates', 'repertoire'],
     })
-    expect(keysOf(layout)).toEqual(['repertoire', 'bandmates', 'setlists', 'library'])
+    expect(keysOf(layout)).toEqual(['repertoire', 'bandmates', 'nextgig', 'setlists', 'library'])
     expect(keysOf(reorderWidget(layout, 'bandmates', 0))).toEqual([
       'bandmates',
       'repertoire',
+      'nextgig',
       'setlists',
       'library',
     ])
@@ -205,6 +211,7 @@ describe('dragging to an index', () => {
     expect(keysOf(reorderWidget(layout, 'bandmates', 3))).toEqual([
       'repertoire',
       'bandmates',
+      'nextgig',
       'setlists',
       'library',
     ])
@@ -212,14 +219,14 @@ describe('dragging to an index', () => {
 
   it('clamps to the ends and leaves the non-block slots untouched', () => {
     const layout = reorderWidget(DEFAULT_HOME_LAYOUT, 'setlists', 99)
-    expect(keysOf(layout)).toEqual(['repertoire', 'bandmates', 'library', 'setlists'])
+    expect(keysOf(layout)).toEqual(['nextgig', 'repertoire', 'bandmates', 'library', 'setlists'])
     // gigs/rehearsals are hidden but must keep their stored positions.
-    expect(layout.order.slice(4)).toEqual(['gigs', 'rehearsals'])
+    expect(layout.order.slice(5)).toEqual(['gigs', 'rehearsals'])
   })
 
   it('is a no-op for the same index, hidden keys, unknown keys and bad input', () => {
     for (const [layout, key, index] of [
-      [DEFAULT_HOME_LAYOUT, 'repertoire', 0],
+      [DEFAULT_HOME_LAYOUT, 'nextgig', 0],
       [DEFAULT_HOME_LAYOUT, 'gigs', 0],
       [DEFAULT_HOME_LAYOUT, 'ghost', 0],
       [DEFAULT_HOME_LAYOUT, 'library', 1.5],

@@ -18,7 +18,28 @@ function NextGigCard() {
     return () => clearInterval(timer)
   }, [])
 
-  if (loading || !gig) return null
+  if (loading) return null
+  if (!gig) {
+    return (
+      <section
+        aria-label="Next gig"
+        className="flex items-center justify-between gap-3 rounded-cem-lg border border-dashed border-cem-elevated px-4 py-3"
+      >
+        <span>
+          <span className="block text-[11px] font-semibold uppercase tracking-[0.08em] text-cem-secondary">
+            Next gig
+          </span>
+          <span className="mt-0.5 block text-[14px] text-cem-text">Nothing on the calendar</span>
+        </span>
+        <Link
+          to="/gigs?new=1"
+          className="inline-flex h-11 shrink-0 items-center rounded-cem-md border border-cem-elevated px-3 text-[13px] font-medium text-cem-text outline-none transition-colors duration-150 hover:border-cem-hover hover:bg-cem-elevated focus-visible:ring-2 focus-visible:ring-cem-amber/60"
+        >
+          Plan one
+        </Link>
+      </section>
+    )
+  }
   const countdown = gigCountdown(gig.scheduledAt, now)
   // A gig whose start time passed while the card was open stops being "next".
   if (!countdown) return null
@@ -27,7 +48,7 @@ function NextGigCard() {
   return (
     <section
       aria-labelledby="next-gig-title"
-      className="mt-5 overflow-hidden rounded-cem-lg border border-cem-elevated bg-cem-surface sm:flex sm:items-center sm:gap-2 sm:py-2 sm:pr-2"
+      className="overflow-hidden rounded-cem-lg border border-cem-elevated bg-cem-surface sm:flex sm:items-center sm:gap-2 sm:py-2 sm:pr-2"
     >
       <Link
         to={`/gigs/${gig.id}`}

@@ -12,6 +12,13 @@
 
 export const HOME_WIDGETS = Object.freeze([
   {
+    key: 'nextgig',
+    label: 'Next gig',
+    hint: 'Countdown and Stage shortcut',
+    to: '/gigs?upcoming=1',
+    image: '/images/home/gigs.webp',
+  },
+  {
     key: 'repertoire',
     label: 'Repertoire',
     hint: 'Charts, lyrics and chords',
@@ -61,12 +68,13 @@ export const HOME_VIEWS = Object.freeze(['grid', 'list'])
 
 const KEYS = HOME_WIDGETS.map((widget) => widget.key)
 
-// The first-run arrangement: the four elements the dashboard shipped with,
-// with Library in the fourth slot. Gigs and Rehearsals are offered in the
-// editor but start hidden — a new account has one setlist at most, and an
-// empty Gigs page is a worse first impression than no Gigs card.
+// The first-run arrangement: the next gig leads because it is the most
+// time-sensitive thing on the dashboard, then the four elements the dashboard
+// shipped with, Library fourth. Gigs and Rehearsals are offered in the editor
+// but start hidden — a new account has one setlist at most, and an empty Gigs
+// page is a worse first impression than no Gigs card.
 export const DEFAULT_HOME_LAYOUT = Object.freeze({
-  order: Object.freeze(['repertoire', 'setlists', 'bandmates', 'library', 'gigs', 'rehearsals']),
+  order: Object.freeze(['nextgig', 'repertoire', 'setlists', 'bandmates', 'library', 'gigs', 'rehearsals']),
   hidden: Object.freeze(['gigs', 'rehearsals']),
   pinned: Object.freeze([]),
   view: 'grid',
