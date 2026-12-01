@@ -1,7 +1,7 @@
 /* eslint-disable react/prop-types */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, CircleHelp, SlidersHorizontal } from 'lucide-react'
+import { ArrowUpRight, CircleHelp, LayoutGrid, Rows3, SlidersHorizontal } from 'lucide-react'
 import { useAuth } from '../../../app/providers/useAuth.jsx'
 import { DASHBOARD_TOUR_STEPS } from '../../../domain/onboarding/content.js'
 import DashboardTour from '../../onboarding/components/DashboardTour.jsx'
@@ -11,7 +11,7 @@ import { walkthroughDone } from '../../onboarding/localFlags.js'
 import { useOnboarding } from '../../onboarding/useOnboarding.js'
 import HomeEditor from '../components/HomeEditor.jsx'
 import { loadHomeLayout, saveHomeLayout } from '../homePreferences.js'
-import { visibleWidgets } from '../homeWidgets.js'
+import { setHomeView, visibleWidgets } from '../homeWidgets.js'
 
 // The photograph is the card. On a pointer that can hover it rests in
 // monochrome, a touch dimmed, under a gradient rising from the page colour;
@@ -30,12 +30,73 @@ const COVER_SCRIM =
   '[@media(hover:hover)]:opacity-100 [@media(hover:hover)]:group-hover:opacity-0 ' +
   '[@media(hover:hover)]:group-focus-visible:opacity-0'
 
+// The list view is photographic, not a thumbnail table: the cover is the row,
+// kept in colour and only a little darker so the label stays legible on it.
+const LIST_TONE =
+  'absolute inset-0 size-full object-cover brightness-[0.82] ' +
+  'transition-[filter,transform] duration-500 ease-out motion-reduce:transition-none ' +
+  '[@media(hover:hover)]:group-hover:brightness-100 motion-safe:group-hover:scale-[1.03]'
+
+// Touch has no hover, so the list expands the row crossing the middle of the
+// viewport instead: the same cinematic reveal, driven by scrolling.
+function useTouchDevice() {
+  const [touch, setTouch] = useState(false)
+  useEffect(() => {
+    const query = window.matchMedia('(hover: none)')
+    const update = () => setTouch(query.matches)
+    update()
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
+  return touch
+}
+
+function useCenteredRow(enabled, view, widgets) {
+  const [key, setKey] = useState(null)
+  const keys = widgets.map((widget) => widget.key).join(',')
+  useEffect(() => {
+    if (!enabled || view !== 'list') {
+      setKey(null)
+      return
+    }
+    // One row should win. The observer reports only changed entries, so keep
+    // the latest ratio per key and pick the largest inside the centre band.
+    const ratios = new Map()
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          ratios.set(entry.target.dataset.tourKey, entry.isIntersecting ? entry.intersectionRatio : 0)
+        }
+        let best = null
+        let bestRatio = 0
+        for (const [entryKey, ratio] of ratios) {
+          if (ratio > bestRatio) {
+            best = entryKey
+            bestRatio = ratio
+          }
+        }
+        setKey(best)
+      },
+      { rootMargin: '-38% 0px -38% 0px', threshold: [0, 0.25, 0.5, 1] },
+    )
+    const rows = document.querySelectorAll('[data-home-list] [data-tour-key]')
+    rows.forEach((row) => observer.observe(row))
+    return () => observer.disconnect()
+  }, [enabled, view, keys])
+  return key
+}
+
 function userInitials(user) {
   const named = [user?.firstName, user?.lastName].filter(Boolean).join(' ').trim()
   const source = named || user?.displayName || user?.email || ''
   const parts = source.split(/\s+/).filter(Boolean).slice(0, 2)
   return parts.map((part) => part[0]).join('').toUpperCase() || '?'
 }
+
+const VIEWS = [
+  { value: 'grid', label: 'Grid', Icon: LayoutGrid },
+  { value: 'list', label: 'List', Icon: Rows3 },
+]
 
 // The cover's bottom-right corner is cut out, not rounded. The cut is a square
 // painted in the page colour, with a curved inner corner and two gradient
@@ -119,6 +180,55 @@ function CoverCard({ widget, pulsing, eager }) {
   )
 }
 
+function ListRow({ widget, pulsing, active }) {
+  return (
+    <li>
+      <Link
+        to={widget.to}
+        data-tour-key={widget.key}
+        data-active={active ? 'true' : undefined}
+        className={`group relative flex h-[104px] flex-col justify-end overflow-hidden rounded-cem-lg bg-cem-surface outline-none transition-[height] duration-300 ease-out motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cem-amber data-[active=true]:h-[136px] [@media(hover:hover)]:motion-safe:hover:h-[136px] ${
+          pulsing ? 'animate-pulse ring-2 ring-inset ring-cem-amber' : ''
+        }`}
+      >
+        <img
+          src={widget.image}
+          alt=""
+          width={1200}
+          height={900}
+          loading="lazy"
+          decoding="async"
+          className={LIST_TONE}
+        />
+        {/* The same rising scrim as the grid, without the grayscale: the photo
+            is legible at rest, and the gradient is what carries the label. */}
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-cem-base/85 via-cem-base/35 to-cem-base/10"
+        />
+        <span className="relative flex items-end justify-between gap-3 px-4 pb-4">
+          <span className="min-w-0">
+            <span className="block truncate text-[17px] font-semibold leading-tight text-cem-text">
+              {widget.label}
+            </span>
+            {/* Touch has no hover: the secondary line stays hidden until the
+                row crosses the middle of the viewport and the row expands. */}
+            <span className="mt-0.5 block truncate text-[12px] font-medium text-cem-secondary-elevated transition-[opacity,transform] duration-300 ease-out motion-reduce:transition-none [@media(hover:none)]:translate-y-1 [@media(hover:none)]:opacity-0 group-data-[active=true]:translate-y-0 group-data-[active=true]:opacity-100">
+              {widget.hint}
+            </span>
+          </span>
+          <span
+            aria-hidden="true"
+            className="grid size-9 shrink-0 place-items-center rounded-full bg-cem-base/60 text-cem-text ring-1 ring-cem-text/20 transition-colors duration-300 group-hover:bg-cem-amber group-hover:text-cem-base group-hover:ring-cem-amber"
+          >
+            <ArrowUpRight size={18} strokeWidth={1.75} />
+          </span>
+        </span>
+      </Link>
+    </li>
+  )
+}
+
 function VisitorHome() {
   if (!walkthroughDone()) return <WelcomeWalkthrough />
   return (
@@ -156,6 +266,8 @@ function MemberDashboard() {
   }, [user?.id])
 
   const widgets = useMemo(() => visibleWidgets(layout), [layout])
+  const touch = useTouchDevice()
+  const centeredKey = useCenteredRow(touch, layout.view, widgets)
 
   function applyLayout(next) {
     setLayout(next)
@@ -263,12 +375,47 @@ function MemberDashboard() {
       <div className="mt-6 flex items-center justify-between gap-3">
         <button
           type="button"
+          aria-label="Edit home"
+          title="Edit home"
           onClick={() => setEditorOpen(true)}
-          className="flex h-11 items-center gap-2 rounded-cem-md border border-cem-elevated px-3 text-[13px] font-medium text-cem-secondary-elevated outline-none transition-[transform,border-color,color] duration-150 hover:border-cem-hover hover:text-cem-text focus-visible:ring-2 focus-visible:ring-cem-amber/60 focus-visible:ring-offset-2 focus-visible:ring-offset-cem-base active:scale-[0.98]"
+          className="flex size-11 shrink-0 items-center justify-center rounded-cem-md border border-cem-elevated text-cem-secondary-elevated outline-none transition-[transform,border-color,color] duration-150 hover:border-cem-hover hover:text-cem-text focus-visible:ring-2 focus-visible:ring-cem-amber/60 focus-visible:ring-offset-2 focus-visible:ring-offset-cem-base active:scale-[0.98]"
         >
-          <SlidersHorizontal size={16} aria-hidden="true" />
-          Edit home
+          <SlidersHorizontal size={18} aria-hidden="true" />
         </button>
+        {/* iOS segmented control: the selected segment is a sliding thumb, not
+            a repainted button, and the segments are icons only so the control
+            stays the same width as the edit button beside it. */}
+        <div
+          role="group"
+          aria-label="Dashboard view"
+          className="relative flex items-center rounded-cem-md bg-cem-surface ring-1 ring-inset ring-cem-elevated"
+        >
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute bottom-0.5 left-0.5 top-0.5 w-10 rounded-cem-sm bg-cem-elevated transition-transform duration-200 ease-out motion-reduce:transition-none ${
+              layout.view === 'list' ? 'translate-x-11' : 'translate-x-0'
+            }`}
+          />
+          {VIEWS.map(({ value, label, Icon }) => {
+            const active = layout.view === value
+            return (
+              <button
+                key={value}
+                type="button"
+                aria-label={label}
+                aria-pressed={active}
+                onClick={() => applyLayout(setHomeView(layout, value))}
+                className={`relative z-10 flex size-11 items-center justify-center rounded-cem-sm outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-cem-amber/60 ${
+                  active
+                    ? 'text-cem-text'
+                    : 'text-cem-secondary hover:text-cem-text'
+                }`}
+              >
+                <Icon size={18} aria-hidden="true" />
+              </button>
+            )
+          })}
+        </div>
       </div>
 
       {widgets.length === 0 && (
@@ -287,7 +434,20 @@ function MemberDashboard() {
         </div>
       )}
 
-      {widgets.length > 0 && (
+      {widgets.length > 0 && layout.view === 'list' && (
+        <ul data-home-list className="mt-4 space-y-2">
+          {widgets.map((widget) => (
+            <ListRow
+              key={widget.key}
+              widget={widget}
+              active={centeredKey === widget.key}
+              pulsing={tourKey === widget.key}
+            />
+          ))}
+        </ul>
+      )}
+
+      {widgets.length > 0 && layout.view !== 'list' && (
         <div className="mt-4 grid grid-cols-1 gap-x-5 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
           {widgets.map((widget, index) => (
             <CoverCard
