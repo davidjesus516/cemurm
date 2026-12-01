@@ -267,7 +267,6 @@ Recorded so a reader does not propagate them. Fixing them is out of scope for th
 
 | Source | Claim | Reality |
 |---|---|---|
-| `AGENTS.md` (Env paragraph) | client is `src/lib/supabase.js` | It is `src/data/supabase.js`; `src/lib/` holds only `storage.js` |
 | `docs/local-dev.md:29` | "two confirmed users" | `supabase/seed.sql` creates three |
 | `docs/local-dev.md` | `src/lib/spotify.js`, `musicbrainz.js`, `lrclib.js`, `planningcenter.js`, `importers/urlImport.js` | These live under `src/integrations/` |
 | `docs/local-dev.md:3` | "owner-scoped RLS" as the whole story | Org/branch-scoped policies exist (`0016`, `0018`, `0019`) |

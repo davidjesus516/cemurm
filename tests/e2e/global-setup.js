@@ -24,6 +24,26 @@ async function waitForSupabaseHealth(maxRetries = 180, intervalMs = 2000) {
 }
 
 export default async function globalSetup() {
+  // `playwright.config.js` loads .env.local before this runs, and dotenv does
+  // not override variables the CI workflow already set. CI exports the key from
+  // `supabase status` before Playwright starts, because the local publishable
+  // key is minted per stack rather than fixed like the legacy anon JWT was.
+  const url = process.env.VITE_SUPABASE_URL || 'http://127.0.0.1:54321';
+  const publishableKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  const missing = [];
+  if (!publishableKey) missing.push('VITE_SUPABASE_PUBLISHABLE_KEY');
+  if (missing.length > 0) {
+    throw new Error(
+      `Missing ${missing.join(' and ')}. ` +
+        'Create .env.local at the repository root with both values ' +
+        '(see docs/local-dev.md), or let the CI workflow supply them.'
+    );
+  }
+
+  // Keep the validated values available to child processes (tests, etc.).
+  process.env.VITE_SUPABASE_URL = url;
+  process.env.VITE_SUPABASE_PUBLISHABLE_KEY = publishableKey;
+
   console.log('[global-setup] Starting Supabase stack...');
 
   // Start Supabase (manages Docker Compose internally)
@@ -39,30 +59,6 @@ export default async function globalSetup() {
 
   console.log('[global-setup] Running supabase db reset...');
   execSync('supabase db reset', { stdio: 'inherit' });
-
-  // The fixtures authenticate as ordinary users against the publishable key, so
-  // a missing key fails later as a confusing 401 from GoTrue. Fail here instead.
-  // `playwright.config.js` loads .env.local before this runs, and dotenv does
-  // not override variables the CI workflow already set. CI exports the key from
-  // `supabase status` before Playwright starts, because the local publishable
-  // key is minted per stack rather than fixed like the legacy anon JWT was.
-  const publishableKey = process.env.VITE_SUPABASE_PUBLISHABLE_KEY;
-  const url = process.env.VITE_SUPABASE_URL || 'http://127.0.0.1:54321';
-
-  const missing = [];
-  if (!url) missing.push('VITE_SUPABASE_URL');
-  if (!publishableKey) missing.push('VITE_SUPABASE_PUBLISHABLE_KEY');
-  if (missing.length > 0) {
-    throw new Error(
-      `Missing ${missing.join(' and ')}. ` +
-        'Create .env.local at the repository root with both values ' +
-        '(see docs/local-dev.md), or let the CI workflow supply them.'
-    );
-  }
-
-  // Make them available to child processes (tests, etc.)
-  process.env.VITE_SUPABASE_URL = url;
-  process.env.VITE_SUPABASE_PUBLISHABLE_KEY = publishableKey;
 
   console.log('[global-setup] Global setup complete.');
 }
