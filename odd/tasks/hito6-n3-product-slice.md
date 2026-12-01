@@ -44,13 +44,14 @@ requirement that is not in them.
 | ID | Linked S# | Feature | Route | Commit |
 |---|---|---|---|---|
 | **T1** | S1 | `export-and-sharing` — export formats | inline | `a8966ac` (serializers) + this slice (format menu) |
+| **T2a** | S1 | `export-and-sharing` — share targets: copy link, device share sheet, WhatsApp, Telegram, email | inline | `37b68c3` |
 | **T2** | S1 | `export-and-sharing` — sharing options + integrated targets | — | reopened — draft discarded, see L6 |
 | **T3** | S1 | `export-and-sharing` — audience view + export management | inline | split: T3a `65395b6` (token RPC + smoke), T3b `4acf5f6` (page + timeline). Export management still open |
-| **T4** | S2 | `user-onboarding` — welcome flow + org setup | — | — |
-| **T5** | S2 | `user-onboarding` — tutorial hints + completion | — | — |
-| **T6** | S3 | `analytics-and-insights` — personal + performance history | — | — |
-| **T7** | S3 | `analytics-and-insights` — org + repertoire insights | — | — |
-| **T8** | S3 | `analytics-and-insights` — export/share + engagement metrics | — | — |
+| **T4** | S2 | `user-onboarding` — welcome flow + org setup | delegated writer A | `345b1ab` (RPCs) + `85d7f60` (setup/invite/tour UI) |
+| **T5** | S2 | `user-onboarding` — tutorial hints + completion | delegated writer A | `85d7f60` (tooltip decorators, 4-step tour, progress) |
+| **T6** | S3 | `analytics-and-insights` — personal + performance history | delegated writer B | `c4bab39` (rebased on T4/T5) |
+| **T7** | S3 | `analytics-and-insights` — org + repertoire insights | delegated writer B | `c4bab39` |
+| **T8** | S3 | `analytics-and-insights` — export/share + engagement metrics | delegated writer B | `c4bab39` |
 
 Each task is a work unit of ≤400 authored lines, branched from the previous feature branch and
 merged to `main` in order. `cross-organization-event-collaboration` (N4) is deliberately **not**
@@ -128,6 +129,35 @@ in this unit — it depends on four surfaces being stable and ships separately.
   `pr-size.yml` reported 639 because it diffs the merge base against the merge-ref `HEAD`,
   which pulls in `main` commits that landed after the branch point; the workflow's own base
   choice is the defect, and the PR body says so.
+- **L11** (2026-11-10, orchestrator): **T2a** — the share targets, on branch
+  `feat/hito6-n3-t2-sharing` (from `feat/hito6-n3-t1b-export-menu`). `src/domain/setlist/shareTargets.js`
+  is pure and node-safe — the deep link, the summary and the URL each target needs — and
+  `shareSummary` reuses `orderedSongs` from the exporters, so the order and the missing-song
+  skip are the rules the export already follows. The page adds a Share control: Copy link, the
+  device share sheet where the browser has one, WhatsApp, Telegram and Email, with the email
+  subject the feature names ("Rehearsal Setlist — <name>"). 12 new tests; the link is the
+  setlist route and who may open it is decided by `setlist_collaborators`, not by the link.
+
+  **What this slice does not deliver, and why each is a later unit.** The 7-day token in the
+  link (scenario 1/2) needs a token table with a permission column; `audience_views` already
+  models "QR/embed token; expiry enforced on read" but `0002_rls_core.sql:122` revoked every
+  grant on it and no policy was ever created, so reusing it still costs a full RLS slice. QR
+  needs a QR library — there is none in `package.json`. The embed snippet needs a public route
+  that does not exist. The proximity code has a table (`invite_codes`, kind `proximity`, 24h
+  expiry, `0001_init.sql:48-57`) but own-row RLS and zero client code, so a bandmate cannot
+  resolve one. The chord-chart PNG needs a rasteriser that does not exist. Email's "PDF
+  attachment selected by default" is blocked by the same missing PDF writer as L8. The map also
+  recorded that **no table in this database has an anon SELECT grant** — every public surface
+  is a `SECURITY DEFINER` capability RPC granted to `anon`, which is the pattern
+  `0032_overlay_access_token.sql` shows and the one the audience view has to follow.
+
+  **Verification** on this slice: `pnpm lint` clean, `pnpm typecheck` clean, `pnpm test` 529
+  passed (32 files), `pnpm test:gherkin` 44 passed, `pnpm build` OK, `bash
+  scripts/check-visual-contract.sh` OK (12 rules, 0 failing), `bash scripts/check-doc-counts.sh`
+  OK. The share surface is an inline panel in the page's tier-2 language (`rounded-lg border
+  border-cem-elevated bg-cem-surface p-4 shadow-xs`, `cem.*` tokens only) rather than a modal:
+  `SetlistDetail` is a tier-2 surface and the visual system does not mix tiers inside one
+  component tree.
 
 - **L11** (2026-11-11, orchestrator): T3 audience view rebuilt from the real model. The untracked
   `0049_get_audience_setlist.sql` inherited from an earlier pass was **wrong on three verifiable
@@ -222,3 +252,57 @@ in this unit — it depends on four surfaces being stable and ships separately.
   open and stated as such — A2 is online-only revocation, which is what the feature file asks for,
   and A4 is answered by retargeting the PR to `main`, which runs the E2E workflow.
   Smoke grew 38 → 40 assertions (the ceiling and the owner's list view).
+
+- **L14** (2026-11-12, orchestrator): T3 export management, first half — history, regenerate and
+  delete-from-local-storage (`features/export-and-sharing.feature:158-178`).
+  **The model is two kv keys, not one row.** `export-history:v1:<user>` holds the metadata index and
+  `export-file:v1:<user>:<id>` holds the bytes the browser wrote. One row cannot express "the file is
+  gone but the export happened", which is exactly what the delete scenario asserts ("the export
+  history entry is marked as no longer available offline"). Deleting the row would erase history;
+  keeping the bytes would make "removed from local storage" a lie.
+  **Regenerate re-serializes the CURRENT setlist**, not a stored copy, which is the scenario's
+  "reflects any setlist changes made since the last export". It keeps the same entry id, so the row
+  is the same export with today's date and today's bytes.
+  **PDF is still refused by name**, same deviation L11 recorded: no PDF writer exists in this build
+  and a setlist's PDF chart is a storage object. A history row can never be a PDF, and `Regenerate`
+  re-runs the real serializer for the format that was actually exported.
+  **`saveFile` extracted** (`exporters/saveFile.js`) so the single-setlist download, the regenerate
+  action and the batch archive share one DOM touch instead of three spellings of
+  `URL.createObjectURL`.
+  **`formatBytes` extracted** (`domain/library/formatBytes.js`): the storage screen already had a
+  copy and the export history needed the same rounding rule, so the settings screen now imports the
+  one implementation. `PdfChartViewer` deliberately keeps its own variant — it returns `''` for
+  zero because it renders inside a sentence, which is a different contract, not a duplicate.
+  **Honest gap**: the repository's happy path (a row that survives a reload) is only observable in a
+  browser; the node test pins the failure mode instead — with no IndexedDB the export must still
+  succeed and the history degrade to empty, never fail the download.
+  **Verification**: `pnpm test` 557 passed (32 new), `pnpm test:gherkin` 44, lint, typecheck, build
+  and the visual gate (0 failing) green; doc counts, test integrity, migration uniqueness and the
+  destructive scan unchanged and green.
+  **Size exception**: 945+/21- = 966 authored lines against the PR's merge base, over the ~400
+  budget (925 before the review fixes in `0899309`, `49ea29f`, `91ed61e`; the base was re-measured
+  after merging `main` on 2026-11-25). 276 of those lines are the three test files pinning the
+  two-kv-key contract, the UTF-8 byte count and the unreadable-timestamp ordering; 213 are the page
+  that is the only way a user can see, download, regenerate or delete an entry. The domain and repository halves are
+  independently testable and Antony's four-slice split is a valid alternative. This branch keeps
+  them together because the storage contract is not shippable before the surface that exercises it,
+  and records the decision here rather than letting the `size:exception` label assert one.
+- **L15** (2026-11-21, user, verbatim): "ok avancemos en t4-t8 que estan sin empezar"
+- **L16** (2026-11-21, orchestrator): resumed this feature document from `main` = `51b11bf`. The file on `main` ends at L13; the L14 `size:exception` rationale for #462 exists only on `feat/hito6-n3-t3b-export-history` (commit `b3baf84`), so it is deliberately NOT copied here. T4–T8 are authorized. Route: **delegated direct**, two bounded writers launched together in one turn — writer A owns S2 (T4–T5), writer B owns S3 (T6–T8). Writer trigger = two independent behavior units with disjoint edit surfaces, each requiring several minutes of work; the context backstop is not the reason. Each writer works in its own worktree/branch from `main`; the parent owns git, the ODD document, OpenSpec/docs and integration.
+  Read-only mapping corrected two stale claims before any write: `invite_codes` was re-granted to `authenticated` with own-row RLS by `0006_band_collaboration.sql:145-181` (the service-role-only state at `0002` is no longer current), and `profiles.instrument` is self-writable (`0006:174-177`). Redeeming an invite code for a *new* user still needs a narrow SECURITY DEFINER RPC because the code row is readable only by its creator: that RPC is **Risk: item 2 (auth/permissions)** and gets its own migration (`0050`, checked free on every branch and open PR) plus one independent verifier. S3 is client/RPC-derivation only unless writer B proves a real gap and reports it to the parent; no second migration is authorized implicitly. Visual tier: onboarding/auth/settings = tier 1, analytics dashboards/lists = tier 2; `bash scripts/check-visual-contract.sh` must pass. TDD is off in `openspec/config.yaml`, but deterministic progress/aggregation math still gets RED→GREEN colocated tests. Native `gh stack` is installed (`gh stack version 0.3.0`); the cached chain strategy `stacked-to-main` still applies.
+
+- **L17** (2026-11-21, orchestrator): T4–T8 implemented and integrated as a three-slice `gh stack` from `main` = `51b11bf`.
+  **Slice 1 — `345b1ab`** (Risk: item 2, security): two narrow SECURITY DEFINER RPCs plus smokes. `0050_redeem_org_invite` joins a new user to an org atomically, re-checks the code creator's authority at redemption, `FOR UPDATE`, `search_path=''`, revokes from `public/anon/authenticated` and grants only `authenticated`, returns a 5-key identity envelope and one generic error. `0051_onboarding_org_creation` adds `create_organization` (any authenticated user may create a NEW org, becoming its owner — no existing tenancy is mutated) and `add_org_branch` (guarded by `private.session_role_in`). Both emit `admin_audit_log` rows, matching `private.add_org_member_core` (`0021:164-173`). Doc counts corrected to 48 migrations / 25 smokes; `check-doc-counts.sh`, uniqueness and destructive scans pass.
+  **Slice 2 — `85d7f60`**: onboarding setup wizard (create org, add branch, mint invite code, join by code), instrument/skill profile, pre-auth walkthrough, dashboard tour, setlist/performance tooltips and completion progress. `CreateOrgCard` and `AddBranchCard` are wired to the 0051 RPCs; the earlier "no write path" notice is gone. Invite progress lives in `user_preferences.preferences.onboarding`; pre-auth flags in localStorage.
+  **Slice 3 — `c4bab39`** (rebased on slices 1–2): four lazy analytics routes (personal, org, repertoire, engagement), four pure aggregator modules with 29 tests, a read-only RLS-scoped repository and token-only SVG charts. Scenarios with no real backing source (practice hours, member activity, event participation, low-activity warnings, instrument coverage, export analytics, audience scans, daily/session metrics) render explicit **"Not tracked yet"** cards — no numbers fabricated, no migration added.
+  **Verifier (independent, item 2)**: found blocker B1 (create-org scenario had a no-op form with no write path) and advisory A1 (0050 skipped the audit row). Both fixed in slice 1: B1 via 0051, A1 via the `add_org_member` audit insert plus smoke assertions 22–23 (byte-identical error paths, audit row). Durable probes for `mapRedeemError` added. Advisories A2–A6, scenario-9 recommendations and tour-deep-link observations are documented as honest gaps, not silent omissions.
+  **Gates on the rebased stack tip**: `pnpm test` 42 files / 579 tests, `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm test:gherkin` 5 files / 44 tests, `check-visual-contract.sh` (12 rules, 0 failing), `check-doc-counts.sh` (48/25/49/789/0047 free), `check-migrations-unique.sh` (48 unique), `check-migrations-destructive.mjs` (0), `check-test-integrity.sh` (0 only/skip/todo) — all pass. **Unverified**: SQL smokes 0050/0051 need `supabase db reset` + `docker exec … psql -f -` on a Docker-enabled host; this environment has no Docker socket and no Supabase CLI, so no SQL PASS is claimed. **Size**: slices measure 595 / 1549 / 1887 authored lines against the ~400 advisory — each is one coherent security or feature unit whose intermediate sub-splits would not be functional, so no size-only rework was done; PR bodies carry the `size:exception` rationale.
+
+- **L18** (2026-11-21, orchestrator): delivery and native review closed. `gh stack init` adopted the three branches from `main` = `51b11bf` and `gh stack submit` created native stack **#548**: **#545** (RPC, base `main`), **#546** (onboarding UI, base #545's branch), **#547** (analytics, base #546's branch). Bodies written and honest gaps disclosed; `size:exception` applied to all three (the label event re-ran authored-lines clean on #546 after a stale pre-label failure). Reviewer `Antony-Figueroa` requested on all three and verified in `reviewRequests` (the collaborator who did not push; `require_last_push_approval` makes approval a second pair of eyes). **Native RDD review** on the high-risk security slice (item 2, `--escalate-item 2`): one `review-risk` lens, human consent granted via the typed `consent/v3` envelope, reviewer inspected all 26 frozen paths with `inspection.status: completed` and no blockers. The OpenCode transport relay refused to auto-submit the capture twice; the reviewer raw JSON was captured manually via `review capture-result --input` after a successful `--preflight`, and the final admitted event closed as **approved**. Acknowledgement burned authority (`gentle-ai.review-acknowledged/v1`, `authority: burned`, lineage `review-cd1f1ce7c71ca912`). One non-blocking informational advisory: **R1-INVITE-LOCALSTORAGE** — the single-use invite code sits in script-readable localStorage until redemption (no XSS sink introduced; design acknowledged in the spec) — recorded as separate later work, not a correction. Analytics slice assessed `medium / under_budget` → no review due. **All CI green on all three PRs**: lint-and-build, typecheck/build gate, `deno check`, test integrity, pre-tool-guard selftest, `pnpm test`, `pnpm test:gherkin`, `pnpm build`, migration unique/destructive, doc counts, visual contract, CodeQL (actions + JS/TS), GitGuardian, authored-lines, and E2E Chromium/Firefox/WebKit. Merge stays human.
+
+- **L19** (2026-11-21, user, verbatim): "2" — chose to advance the declared gaps on the shipped slice.
+- **L20** (2026-11-21, orchestrator): four locally-closable S2 gaps shipped as follow-up commit **`b20209c`** on branch `feat/hito6-n3-onboarding-gap-fixes` → dependent **PR #549** (base `feat/hito6-n3-t6-t8-analytics`, the stack tip; deliberately NOT appended to submitted stack #548, whose PRs are already reviewed/green so resubmitting would invalidate them). Fixes: (1) the completion headline is now a button (feature line 138) and the four-step checklist renders with tick state (line 134); (2) the "Live Performance Mode" tooltip is version-gated via pure `domain/onboarding/featureHints.js` + `FEATURE_TOOLTIP_VERSION` instead of a one-shot boolean, with legacy `'true'` treated as unseen; (3) tour step 4's dead `/performance` target retargeted to `/setlists`, matching the dashboard card. **Risk: none** — tier-1 dialog / tier-2 wrapper, token-only; assessed `medium / under_budget` → no native review due. RED observed first (2 failing tests), then GREEN: `pnpm test` 43 files / 585 tests, `pnpm typecheck`, `pnpm lint`, `pnpm build`, visual contract (12 rules, 0 failing), test integrity (0 only/skip/todo). `authored-lines` 149 → no `size:exception` needed. Reviewer `Antony-Figueroa` requested and verified; all registered checks pass, `mergeable_state=clean`. **Still declared, not silently covered**: R1-INVITE-LOCALSTORAGE (needs pre-auth transport decision), A2 own-row invite INSERT (pre-existing RLS), A5 Google signup (needs OAuth client), A6 read-merge-upsert concurrency, instrument/level recommendations (no data source), branch contact-admin assignment (needs schema). One false alarm ruled out by evidence before any write: a two-dot diff made it look like PR #547 deleted the 110-line onboarding spec, but `git merge-tree --write-tree --merge-base=<base>` showed a three-way merge keeps both specs — no fix needed. Merge stays human.
+
+- **L21** (2026-11-21, orchestrator): the previously blocked SQL smokes are now **run and green**. Docker was reachable after all: `/etc/group` lists this user in `docker` (GID 956) but the session's group set predated it; `newgrp docker -c '...'` activates it without sudo. `pnpm exec supabase db reset` applied all migrations including `0050`/`0051` and the seed (46 → 48 files); each smoke then ran on its own fresh reset via `docker exec -i supabase_db_cemurm psql -U postgres -d postgres -X -v ON_ERROR_STOP=1 -f -`. **0050 = 23 PASS / 0 FAIL (exit 0); 0051 = 11 PASS / 0 FAIL (exit 0)**, matching each file's declared expectation. First executions exposed two *harness* defects, fixed without touching any assertion, expected message, fixture or product migration: (a) 0050 created `tmp_err` while role was `authenticated`, which lacks `CREATE` on `public` — moved into the `postgres` section; the function is `SECURITY INVOKER`, so calls still run as `authenticated` under RLS/RPC guards; (b) 0051 embedded `:'created'` inside `$q$…$q$`, where psql does not interpolate variables, and passed `->>'org_id'` (text) to `add_org_branch(uuid,…)` — the id is now captured once via `\gset` and dynamic SQL built with `format('%L::uuid', …)`. Assertion counts and all expected error strings are byte-identical before/after (0050: 15 `tmp_assert` + 10 `tmp_expect_error`; 0051: 9 + 4). Gates green: migration unique, migration destructive, doc counts. **Risk: none** (test harness only). Recorded here and shipped on the same follow-up branch / PR #549 rather than pushing onto reviewed stack #545, whose native authority was already burned on its exact candidate.
+
+- **L22** (2026-11-27, orchestrator): `main` moved to `a843c2c` (#550 dependency bump, #554 react-table-9) while the stack was open, producing real conflicts in `AGENTS.md` and `docs/master-plan.md`: both sides edited the smoke-count lines. User chose "Resolve it now" (verbatim answer to the conflict question) knowing it invalidates the burned review. Merged `main` into every stack branch in order; the resolved count is **26 smoke scripts** (24 on `main` + 2 here), naming both `0021-identity-account-lifecycle.sql` and `0021-plan-freeze.sql` plus `0050`/`0051`. Downstream conflicts were additive and both sides were kept: `src/app/router.jsx` retains `PerformanceTooltip`, `/exports`, `/onboarding/setup`, `/organization/members`, the four analytics lazy imports and `AccountSettings`; this log retains `main`'s L14 (T3 export) before L15–L21. Fresh native review of the changed #545 candidate: typed consent granted, lineage `review-1f944e7fafbffe2a`, one `review-risk` lens, `inspection.status: completed`, **approved**, authority burned. The OpenCode relay refused to auto-submit again, so the raw reviewer JSON was admitted through `review capture-result --input` after a successful `--preflight`. Two non-blocking advisories are recorded as later work, not corrections and not a reason to re-review this candidate: **R1-1** — the reactivation UPDATE can silently downgrade an existing `org_owner`/`org_admin` to `org_member` in the same org (self-inflicted, `auth.uid()` only); **R1-2** — a NULL `expires_at` would bypass the expiry check (defensive only; schema was outside the frozen view, no claim of nullability). Stack tips are now `5ee12a1` / `6187388` / `19453b3` / `ffe0e32`. Full gates on the final tip with an isolated `pnpm install --frozen-lockfile` (vite 8.3.8 / vitest 5.1.1, not the stale shared `node_modules`): `pnpm test` 48 files / 617 tests, `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm test:gherkin` 44 tests, `deno check` (3 functions), visual contract 12 rules / 0 failing, test integrity, doc counts (48 migrations / 26 smokes / 49 features / 789 scenarios / `0047` free), migration unique/destructive, pre-tool-guard selftest — all exit 0. Merge stays human.
