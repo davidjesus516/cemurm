@@ -1,0 +1,72 @@
+name: Deploy
+
+# Production deploys are gated on CI, so this workflow is triggered by CI *finishing*
+# rather than by the push itself. The alternative — Vercel's own Git integration —
+# promotes to production the moment `main` moves, whether or not CI passed, which is
+# the exact ordering this repository spends a whole pipeline avoiding.
+#
+# `workflow_run` is also why secrets are safe here: GitHub runs this file from the
+# default branch, not from the commit that triggered it, so a pull request cannot
+# rewrite this workflow into exfiltrating the token.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+# The deploy reads the commit it was handed and talks to Vercel. It writes nothing
+# back to the repository, so `contents: read` is the whole of what it needs.
+permissions:
+  contents: read
+
+# Two merges in a row can finish CI out of order. Serialising stops them racing, and
+# `cancel-in-progress: false` means a deploy already talking to Vercel is never
+# killed halfway through, which would leave the site in an unknown state.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      # The commit CI actually verified — not whatever `main` points at right now.
+      # They differ whenever a second merge lands while CI is still running, and
+      # deploying the newer one would ship code that no gate has seen.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      # If `main` has moved past the tested commit, this run is stale: a later CI run
+      # will deploy the newer commit if it passes. Deploying now would overwrite it
+      # with older code, and the last write would win.
+      - name: Skip when main has moved past the tested commit
+        id: tip
+        run: |
+          git fetch --no-tags origin main
+          tested="${{ github.event.workflow_run.head_sha }}"
+          tip="$(git rev-parse origin/main)"
+          if [ "$tested" != "$tip" ]; then
+            echo "Skipping: CI tested $tested, but main is now $tip."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Vercel builds remotely, so the runner needs no dependencies installed — only
+      # the CLI and the three identifiers. The VITE_* variables live in the Vercel
+      # project (already set for Production), which is why they are not duplicated as
+      # repository secrets and cannot drift from what the build actually reads.
+      #
+      # The CLI is pinned to a major: a breaking release should not be able to change
+      # how production is built without a commit here saying so.
+      - name: Deploy to production
+        if: steps.tip.outputs.skip != 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: pnpm dlx vercel@68 deploy --prod --yes --token="$VERCEL_TOKEN"
