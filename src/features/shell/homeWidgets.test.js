@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_HOME_LAYOUT,
   canMoveWidget,
+  canMoveWidgetToTop,
   moveWidget,
   normalizeHomeLayout,
   pinWidget,
@@ -168,6 +169,17 @@ describe('reordering', () => {
     expect(canMoveWidget(DEFAULT_HOME_LAYOUT, 'repertoire', 1)).toBe(true)
     expect(canMoveWidget(DEFAULT_HOME_LAYOUT, 'library', -1)).toBe(true)
     expect(canMoveWidget(DEFAULT_HOME_LAYOUT, 'library', 1)).toBe(false)
+  })
+
+  it('offers "move to top" only when the element is not already first in its block', () => {
+    expect(canMoveWidgetToTop(DEFAULT_HOME_LAYOUT, 'library')).toBe(true)
+    expect(canMoveWidgetToTop(DEFAULT_HOME_LAYOUT, 'repertoire')).toBe(false)
+    // Gigs is hidden, so it has no place in either block to move to.
+    expect(canMoveWidgetToTop(DEFAULT_HOME_LAYOUT, 'gigs')).toBe(false)
+    // The pinned block is measured on its own: Library is first among the
+    // pinned even though it is not first on the dashboard's stored order.
+    const pinnedLayout = normalizeHomeLayout({ ...DEFAULT_HOME_LAYOUT, pinned: ['library'] })
+    expect(canMoveWidgetToTop(pinnedLayout, 'library')).toBe(false)
   })
 })
 

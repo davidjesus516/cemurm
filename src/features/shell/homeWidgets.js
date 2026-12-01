@@ -268,6 +268,19 @@ export function setHomeView(layout, view) {
 }
 
 /**
+ * Whether the element is already at the top of its own block. "Move to top"
+ * reuses `reorderWidget(layout, key, 0)`, which clamps to the block start, so
+ * the editor only needs to know when that click would change nothing.
+ * @param {unknown} layout
+ * @param {string} key
+ * @returns {boolean}
+ */
+export function canMoveWidgetToTop(layout, key) {
+  const next = normalizeHomeLayout(layout)
+  return movableBlock(next, key).indexOf(key) > 0
+}
+
+/**
  * Whether a move is possible in that direction, so the editor can disable the
  * arrow instead of offering a click that changes nothing.
  * @param {unknown} layout
