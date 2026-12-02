@@ -22,6 +22,11 @@
 --   * the owner can read the song                  -- blocks content forgery: the
 --     owner vouches for what the setlist contains
 --
+-- A fourth attack never touches the helper at all: the caller appoints a voucher by
+-- handing setlists.owner_id to a user who can read the song, which satisfied all three
+-- conditions until owner_id stopped being writable (the columnar UPDATE grant at the end
+-- of 0048). Section 5 pins both that refusal and the rename the app still needs.
+--
 -- The seed's two shared songs carry no chart_files and no song_versions row, so the
 -- chart and version assertions need their own fixtures.
 --
@@ -71,7 +76,7 @@
 -- switches) in the 30000…900-970 and 30000…000-033 ranges, clear of the seed's
 -- 30000000-… setlist family and of the 6xx/7xx/8xx/9a/9b/9c fixtures owned by
 -- earlier smokes.
--- expects 15 PASS / 0 FAIL -- fourteen contract assertions plus the fixture tidy
+-- expects 17 PASS / 0 FAIL -- sixteen contract assertions plus the fixture tidy
 -- check, which 0046 also counts (it states 14 and carries 14 notices). If you
 -- change the count, change it in odd/tasks/acl-setlist-collaborator-read.md as
 -- well: the two must not drift.
@@ -375,12 +380,46 @@ insert into public.setlist_items (id, setlist_id, song_id, position, agreed_key)
 insert into public.setlist_collaborators (setlist_id, user_id, can_edit, accepted_at) values
   ('30001020-0000-0000-0000-000000000001',
    '10000000-0000-0000-0000-000000000002',
-   false, now());
+   -- can_edit TRUE on purpose: the self-invite attack has to pass RLS so that the
+   -- gift assertion measures the column privilege, not setlists_update_member's
+   -- WITH CHECK. With false, RLS refuses the UPDATE first and the assertion would
+   -- pass without the grant -- a proof of nothing.
+   true, now());
 
 select tmp_assert(
   '0048 self-invite does NOT grant read of a foreign song',
   (select count(*) = 0 from public.songs
     where id = '30001000-0000-0000-0000-000000000001')
+);
+
+-- The other direction, and the one the vouch cannot see: the attacker does not
+-- vouch, they APPOINT a voucher by handing the setlist's ownership to a user who
+-- can read the song. Before 0048 the statement itself was allowed --
+-- setlists_update_member's WITH CHECK constrains who writes, never the new owner
+-- -- so conditions 1, 2 and 3 all held afterwards. Nothing in src/ reassigns
+-- owner_id, so the column is not writable any more, and the statement is refused
+-- before RLS is even consulted.
+select tmp_expect_error(
+  '0048 a can_edit collaborator cannot gift setlist ownership',
+  $sql$
+    update public.setlists
+       set owner_id = '10000000-0000-0000-0000-000000000001'
+     where id = '30001020-0000-0000-0000-000000000001'
+  $sql$,
+  'permission denied for table setlists'
+);
+
+-- The other half of the same privilege change: the columns the app does write
+-- still work for the owner. A grant that broke renaming would be a regression
+-- the security assertion alone could not see.
+update public.setlists
+   set name = 'Smoke Renamed Setlist', updated_at = now()
+ where id = '30001020-0000-0000-0000-000000000001';
+
+select tmp_assert(
+  '0048 the column grant still lets the owner rename the setlist',
+  (select name from public.setlists
+    where id = '30001020-0000-0000-0000-000000000001') = 'Smoke Renamed Setlist'
 );
 
 -- ══════════════ 6. THE OWNER VOUCHES FOR THE CONTENT ══════════════

@@ -107,14 +107,18 @@ Three conditions, and each one answers a specific way the grant could be forged:
   owner's chart read from 0 rows into 1. The song stays gated by the vouch; only the
   owner-exclusion clause differs.
 
-Two further pre-existing holes are absorbed rather than trusted:
+Two pre-existing holes touch the owner-vouches rule, and they are handled differently:
 
-- `setlist_collaborators_insert_owner` lets an owner invite themselves — closed by the owner-vouches
+- `setlist_collaborators_insert_owner` lets an owner invite themselves — absorbed by the owner-vouches
   condition, as above.
 - `setlists_update_member` (`0002_rls_core.sql:197-224`) lets a `can_edit` collaborator reassign
-  `owner_id`, because its `WITH CHECK` does not constrain the new owner. With both owner conditions
-  present, an ownership hijack grants nothing: the hijacker becomes the owner and is then excluded
-  by `s.owner_id <> $1`, and the hijacker cannot vouch for a song they cannot read.
+  `owner_id`, because its `WITH CHECK` does not constrain the new owner. **This one is fixed here,
+  because the rule keys on that column.** The attack is not a hijack but a *gift*: the attacker stays
+  a collaborator and hands ownership to a user who can read the song, satisfying all three conditions
+  at once. Nothing in `src/` reassigns `owner_id`, so the privilege is removed rather than the policy
+  rewritten — the table-level `UPDATE` grant becomes a columnar grant for
+  `name, visibility, updated_at` (`0046`'s pattern) — and the smoke pins that the statement is
+  refused.
 
 Mechanics:
 
@@ -230,7 +234,7 @@ its own (`L13`). Fourteen assertions plus the tidy check:
 14. The owner still reads Song A, its chart and its version (non-regression).
 15. The fixture tidy check.
 
-The file closes with its `expects 15 PASS / 0 FAIL` line and removes every fixture it created.
+The file closes with its `expects 17 PASS / 0 FAIL` line and removes every fixture it created.
 
 **S7 — the count gate.** After adding one migration and one smoke, `bash scripts/check-doc-counts.sh`
 must pass with `45 migrations, 23 smokes, 48 features, 776 scenarios, 0047 free`. Update exactly
@@ -289,8 +293,9 @@ this is closed** — the setlist's owner must be able to read the song, and the 
 from another org — but it was open in the design that was shipped for verification. What remains open
 at the source is pre-existing and out of scope here: `setlist_collaborators_insert_owner` lets an
 owner invite themselves, and `setlists_update_member` lets a `can_edit` collaborator reassign
-`owner_id`. Both are absorbed by the rule in `S2`; neither is fixed there. Fixing them means changing
-existing policies, which is its own unit with its own risk.
+`owner_id`. The first is absorbed by the rule in `S2`. The second was later **fixed in this same
+unit** after the 2026-11-29 review (see `L17`): the rule keys on `owner_id`, so a column the caller
+can write cannot be trusted, and the fix is a privilege change rather than a policy rewrite.
 
 **L6** — Writer, on returning T1–T3: the smoke carries 8 notices, not the 7 S6 stated, because it
 added the fixture-tidy check and `0046` counts its tidy check too. Accepted, and S6 now says ten after
@@ -756,3 +761,33 @@ disclosed as such on the PR: a two-sentence correction to a spec claim the revie
 in passive documentation, with the code, the smoke and the matrix untouched. The other thirteen
 findings are follow-up work — they are recorded here and opened as one issue rather than folded into
 this candidate, because a finding is information, not a licence to keep rewriting a reviewed tree.
+
+**L17 — 2026-11-29 review: the blocker was in the helper's arguments, not its body.** The reviewer
+accepted the rule, the vouch mirror, the tenancy guard and the mutation discipline, and then found
+the one thing the mutation table cannot reach: every row mutated the helper's **body**, and this
+attack forges its **arguments**. `setlists_update_member`'s `WITH CHECK` decides who may write and
+says nothing about the new `owner_id`, so a `can_edit` collaborator hands ownership to a user who
+can read the song. All three conditions then hold: the attacker is an accepted collaborator, is not
+the owner, and the new owner can vouch. Reproduced as `isolation` against a demo-org song: **0 rows
+before the UPDATE, 1 after**.
+
+Fixed by privilege, not by policy: `revoke update on table public.setlists from authenticated;
+grant update (name, visibility, updated_at) ...` — `0046`'s columnar pattern. The app updates exactly
+those three columns (`src/data/repositories/setlists.js`), and `owner_id` is only ever inserted. The
+migration header said the hole was "absorbed rather than trusted"; that was true for the hijack
+direction and false for the gift, and it now says both.
+
+Two smoke assertions were added (15 → **17 PASS / 0 FAIL**): the gift statement must be refused with
+`permission denied for table setlists`, and the owner must still be able to rename the setlist so
+the grant cannot silently break the app's only write path.
+
+**The first version of the gift assertion passed for the wrong reason, and the mutant caught it.**
+The self-invite fixture created the attacker's collaborator row with `can_edit = false`, so with the
+grant removed the UPDATE still failed — on `setlists_update_member`'s `WITH CHECK`, not on the
+privilege — and the assertion went green proving nothing. The fixture is now `can_edit = true` with
+that reasoning written next to it. Re-measured with the grant omitted: **FAIL, `(got: )`** — the
+UPDATE succeeded. With the grant in place: 17 / 0 on a fresh reset.
+
+The 2026-11-22 request to raise the documented counts to 47 / 24 was overtaken by `main`: this branch
+now carries 49 migrations and 27 smokes, and `check-doc-counts.sh` is green at those numbers after
+the rebase onto `2317780`.

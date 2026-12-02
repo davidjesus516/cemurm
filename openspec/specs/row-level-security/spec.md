@@ -229,6 +229,9 @@ policies are unchanged: `songs` is keyed on `created_by`, plus the pre-existing
 `songs_update_source_org` scope for the source org's admins; `song_versions` is keyed on its own
 `owner_id` and the song's creator; `chart_files` is keyed on the song's creator; `setlists` INSERT
 and DELETE are owner-only, and `can_edit` governs `setlists` UPDATE and the `setlist_items` writes.
+`setlists.owner_id` MUST NOT be writable by `authenticated`: the rule below keys on it, so a caller
+who can rewrite it can appoint a voucher instead of being one, and the table's `UPDATE` privilege is
+granted column by column (`name`, `visibility`, `updated_at`) rather than at table level.
 
 The owner's scope governs the **song**. The pre-existing `chart_files` owner policies key on the
 song's **creator**, not on the setlist's owner, so a collaborator can reach a chart row of a song
@@ -247,7 +250,7 @@ inserting a collaborator row for themselves with `accepted_at` set, so neither "
 matches the setlist's org" nor "the caller is an accepted collaborator" MAY stand in for the owner's
 vouch: a caller MUST NOT gain a song the setlist's owner could not read. Implemented in
 `supabase/migrations/0048_setlist_collaborator_read.sql`; verified by
-`scripts/smoke/0048-setlist-collaborator-read.sql` (15 PASS / 0 FAIL on a fresh reset); record:
+`scripts/smoke/0048-setlist-collaborator-read.sql` (17 PASS / 0 FAIL on a fresh reset); record:
 `odd/tasks/acl-setlist-collaborator-read.md`.
 
 #### Scenario: Accepted collaborator reads the songs in a shared setlist
@@ -280,4 +283,11 @@ vouch: a caller MUST NOT gain a song the setlist's owner could not read. Impleme
 - AND Julian reads zero rows of it as well, so his vouch is unsatisfiable
 - AND the self-invitation attack fails too: a collaborator who invites themselves on a setlist they
   created reads zero rows of a song they planted
+
+#### Scenario: Ownership cannot be handed to a reader
+
+- GIVEN Lucia is an accepted collaborator with edit rights on a setlist
+- WHEN she tries to give that setlist's ownership to a user who can read a song she cannot
+- THEN the update is refused, because `authenticated` may not write `setlists.owner_id`
+- AND she still reads zero rows of that song
 

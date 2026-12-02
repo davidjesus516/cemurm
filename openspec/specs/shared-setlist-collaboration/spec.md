@@ -146,6 +146,9 @@ not serialize to an empty document. The collaborator's read MUST be the setlist 
 scope applied to those **songs**: what the owner can read, the collaborator can read, and nothing
 the owner cannot. A song the owner could not read MUST NOT become readable through the setlist,
 even if a collaborator with edit rights inserts its UUID. A pending invitation MUST grant nothing.
+Handing the setlist's ownership to another user MUST NOT be a way to make a song readable:
+`setlists.owner_id` is not writable by `authenticated`, and the table's `UPDATE` privilege is
+granted column by column (`name`, `visibility`, `updated_at`).
 
 For `chart_files` rows the owner-keyed policies key on the song's **creator**, so a collaborator can
 reach a chart row of a song created by another org member that the setlist's owner cannot read
@@ -161,7 +164,7 @@ private with owner-folder RLS and 1-hour signed URLs, so a cross-organization co
 `chart_files` row and still cannot download the object. Inline ChordPro content is covered.
 
 Implemented in `supabase/migrations/0048_setlist_collaborator_read.sql`; verified by
-`scripts/smoke/0048-setlist-collaborator-read.sql` (15 PASS / 0 FAIL on a fresh reset); record:
+`scripts/smoke/0048-setlist-collaborator-read.sql` (17 PASS / 0 FAIL on a fresh reset); record:
 `odd/tasks/acl-setlist-collaborator-read.md`.
 
 #### Scenario: Bandmate opens a shared setlist from another organization
@@ -177,6 +180,13 @@ Implemented in `supabase/migrations/0048_setlist_collaborator_read.sql`; verifie
 - WHEN Lucia inserts the UUID of a song Julian cannot read into that setlist
 - THEN the song does not become readable for Lucia
 - AND Julian's own vouch for it is unsatisfiable, so no one gains it through the setlist
+
+#### Scenario: Ownership cannot be given away to reach a song
+
+- GIVEN "Lucia" is an accepted collaborator with edit rights on a shared setlist
+- WHEN she tries to transfer its ownership to someone who can read a song she cannot
+- THEN the update is refused, because only `name`, `visibility` and `updated_at` are writable
+- AND the song stays unreadable for her
 
 ## Deferred Scenarios
 

@@ -59,12 +59,23 @@
 --   and manufacture condition 1 on a setlist they created. Condition 2 is what
 --   stops that: the attacker cannot vouch for a song they cannot read.
 --
---   A pre-existing hole is absorbed rather than trusted: setlists_update_member
---   (0002) lets a can_edit collaborator reassign owner_id, because its WITH
---   CHECK does not constrain the new owner. With conditions 2 and 3 both
---   present, an ownership hijack grants nothing — the hijacker becomes the
---   owner and is then excluded by condition 3, and condition 2 denies the
---   hijacker a song they cannot read.
+--   A pre-existing hole is NARROWED here, not absorbed, because this migration
+--   turns it into a read path. setlists_update_member (0002) lets a can_edit
+--   collaborator rewrite owner_id: its WITH CHECK decides who may write, never
+--   what the new owner may be, and the vouch above keys on exactly that column.
+--   The dangerous direction is not the hijack but the GIFT -- the attacker keeps
+--   the setlist, is an accepted collaborator, and hands ownership to a user who
+--   CAN read the song, satisfying all three conditions at once. Measured on a
+--   fresh stack: 0 rows before the UPDATE and 1 after, for a song in an org the
+--   caller does not belong to. Nothing in src/ reassigns owner_id
+--   (setlists.js only inserts it and filters on it), so the column does not need
+--   to be writable at all: the table-level UPDATE grant is replaced below by a
+--   columnar grant, the pattern 0046 already uses, and the smoke pins that the
+--   statement is refused.
+--
+--   The hijack direction is the one conditions 2 and 3 do cover: the hijacker
+--   becomes the owner and is excluded by condition 3, and condition 2 denies
+--   them a song they could not read.
 --
 --   The helper answers only about the calling user ($1 = (select auth.uid())),
 --   the same tenancy guard private.is_org_member carries. Passing a foreign
@@ -188,3 +199,17 @@ create policy chart_files_select_via_setlist on public.chart_files
 
 create index if not exists idx_setlist_items_song on public.setlist_items(song_id);
 create index if not exists idx_public_songs_song on public.public_songs(song_id);
+
+-- ══════════════ setlists.owner_id IS NOT WRITABLE ══════════════
+-- The vouch above trusts setlists.owner_id, so it must not be a value the caller
+-- can choose: being an accepted collaborator and pointing owner_id at a user who
+-- can read the song is enough to satisfy conditions 1, 2 and 3 together.
+-- setlists_update_member (0002) cannot close that, because its WITH CHECK decides
+-- who may write and says nothing about the new owner. The privilege can: the app
+-- updates exactly name, visibility and updated_at
+-- (src/data/repositories/setlists.js), and owner_id is inserted, never updated.
+-- Columnar grants are the existing pattern here -- 0046 does the same to
+-- public.feedback -- so a future writer that needs another column has to add it
+-- deliberately rather than inherit it.
+revoke update on table public.setlists from authenticated;
+grant update (name, visibility, updated_at) on table public.setlists to authenticated;
