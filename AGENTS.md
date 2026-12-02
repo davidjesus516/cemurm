@@ -36,6 +36,7 @@ moving one without the other was guaranteed to break. #236 moved both together (
 Vitest 5.0.2) and the suite passed unchanged; they have since moved again, and the installed pair
 is **Vite 8.3.5 / Vitest 5.0.5**. **The rule is the pairing, not the specific versions** — when one
 major moves, move the other in the same change and install for real.
+
 Verifying a dependency bump here takes one step that is easy to skip and that silently invalidates
 the result: a worktree symlinked to the repo's `node_modules` runs the *old* versions, so every gate
 passes against a dependency set nobody will ship. Install the new lockfile into a worktree with its
@@ -117,9 +118,8 @@ and silently omits nested files. Still nothing in the JS gates reaches that path
 
 ## E2E is a separate workflow
 
-`.github/workflows/e2e.yml` runs on every PR to `main` and on push to `main`, as a `setup` job plus
-**three chained browser jobs**: `e2e-chromium` → `e2e-firefox` → `e2e-webkit`, each `needs:` the
-previous (and `setup`). `pnpm test:e2e:ci` is
+`.github/workflows/e2e.yml` runs on every PR to `main` and on push to `main`, as **three chained
+jobs**: `e2e-chromium` → `e2e-firefox` → `e2e-webkit`, each `needs:` the previous. `pnpm test:e2e:ci` is
 `playwright test --workers=1`.
 
 It is **not** a mocked harness: `tests/e2e/global-setup.js` runs `supabase start`, polls the
@@ -141,6 +141,7 @@ template's `.ts/.tsx` tree **is** covered: `include` admits thirteen directories
 template ones (`src/api`, `src/components`, `src/context`, `src/hooks`, `src/layouts`, `src/routes`,
 `src/types`, `src/views`) alone hold 166 files, all under `strict: true`. The `@/*` and `src/*`
 path aliases map onto `src/`, so the template's import style resolves.
+
 The JS baseline stays per-file opt-in via the canonical pragma:
 
 - `src/domain/music/transpose.js`, `src/domain/music/annotations.js`
@@ -155,7 +156,8 @@ flag. Baseline history: `odd/tasks/ts-checkjs-baseline.md`.
 wrong `include` leaves `tsc` checking one untyped file and still exiting 0.
 
 ```bash
-npx tsc --noEmit --listFiles | grep -c 'cemurm/src/'   # must be > 1; 269 on 2026-11-13```
+npx tsc --noEmit --listFiles | grep -c 'cemurm/src/'   # must be > 1; 269 on 2026-11-13
+```
 
 The template's dead demo mocks (`chance` + MSW) were replaced by `src/demo/content.ts`, so neither
 is a dependency. The only type package the admitted tree still needs is
@@ -200,7 +202,8 @@ docker exec -i supabase_db_cemurm psql -U postgres -d postgres -X -f - < scripts
 Migrations: **48 files on this branch**, numbered `0001`–`0051`, with **`0022` a
 deliberate free gap** and **`0047`/`0048` absent because open PRs claim them**. `main` today is 46
 files through `0049`; this tree adds `0050_onboarding_invite_redemption.sql` and
-`0051_onboarding_org_creation.sql` on top of main's `0049_audience_view.sql`. The `0020`–`0022` window closed when`0034_plan_freeze`
+`0051_onboarding_org_creation.sql` on top of main's `0049_audience_view.sql`. The `0020`–`0022`
+window closed when `0034_plan_freeze`
 (#192/#193) and `0035_projection` (#353) landed; `0036_guardian_approve_public_sharing.sql`
 (#360) is followed by `0037_offline_tie_break.sql`, `0038_offboarding_cascade.sql`,
 `0039_leave_handoff_guard.sql`, `0040_fix_migration_chain_rls.sql`, `0041_gig_shared_read.sql`,
@@ -210,10 +213,8 @@ files through `0049`; this tree adds `0050_onboarding_invite_redemption.sql` and
 **The next free number is `0047`** — in this tree, but *claimed*, not available: open PR #451
 (`fix/acl-table-privileges`) carries `0047_public_table_privileges.sql` (#452 and #453 only carry it
 because they are stacked on #451), and open PR #460 carries `0048_setlist_collaborator_read.sql`.
-Local refs carry all four candidates (`0047_public_table_privileges.sql`, `0047_setlist_share_links.sql`,
-`0048_setlist_collaborator_read.sql`, `0048_audience_view.sql`), which is why the audience view moved
-between `0048` and `0049` before landing at `0049` here. It is the "free on `main` is not free for
-you" rule in the paragraph below happening live: a slot is consumed when the PR carrying it lands.
+That is why the audience view took `0049`. It is the "free on `main` is not free for you" rule in the
+paragraph below happening live: a slot is consumed when the PR carrying it lands.
 
 Re-count rather than trusting this paragraph: it has been wrong five times, most recently on
 2026-11-01, when it still said 38 files through `0040` with `0041` next, while `main` carried 43
@@ -273,6 +274,7 @@ several `docs/` files and `odd/tasks/*.md` still cite them. The names `src/compo
 `src/context/`, `src/hooks/`, `src/layouts/`, `src/routes/`, `src/types/` and `src/api/` **do**
 exist — they are the vendored admin template. "The layout" below means the app directories:
 `app/`, `features/`, `data/`, `domain/`, `integrations/`, `offline/`, `ui/`.
+
 - Entrypoint is `index.html` → **`src/app/main.jsx`**. Router: `src/app/router.jsx`. Shell
   chrome: `src/app/AppLayout.jsx`. Providers: `src/app/providers/`.
 - **Two component layers, and they are not alternatives.** `src/components/ui/` is the official

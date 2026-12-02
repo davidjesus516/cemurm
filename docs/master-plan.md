@@ -108,11 +108,11 @@ Prose in this repo has drifted. These are the facts, checked against git and cod
 `e849738`, 2026-10-12 at `c14e977`, 2026-11-01 at `86ab810`, 2026-11-04 after #430 merged `0046`,
 and 2026-11-20 for a full docs sync — every row here was re-counted against the tree).
 
-> **2026-12-02 partial pass, `main` = `2317780`.** Only four facts were re-derived in this pass and
-> only those are current: the migration and smoke counts, the CI chain, and the OpenSpec folder
-> counts. Every other row below still dates from 2026-11-20 and has **not** been re-verified since
-> (`Test files`, `// @ts-check` opt-ins and the verified-tree hashes included) — re-count them
-> before quoting them.
+> **2026-12-02 partial pass, `main` = `2317780`.** Only five facts were re-derived in this pass and
+> only those are current: the migration and smoke counts, the CI chain, the OpenSpec folder counts
+> and the `// @ts-check` opt-in count. Every other row below still dates from 2026-11-20 and has
+> **not** been re-verified since (`Test files` and the verified-tree hashes included) — re-count
+> them before quoting them.
 
 | Fact | Value |
 |---|---|
@@ -125,9 +125,10 @@ and 2026-11-20 for a full docs sync — every row here was re-counted against th
 | Feature files | **49**, 789 scenarios — was 47 / 747 before the internal operations console landed, 46 / 734 before the feedback-triage feature, 42 / 656 at `8b66394` |
 | Migrations on `main` | **48 files, numbered `0001`–`0051`, with `0022` a deliberate free gap and `0047`/`0048` absent because open PRs claim them** — `main` today is 46 through `0049`; #523 added `0021_identity_account_lifecycle.sql`, #459 added `0049_audience_view.sql`, and this branch adds `0050_onboarding_invite_redemption.sql` and `0051_onboarding_org_creation.sql`. Was 44 through `0046` at the 2026-11-11 pass, 43 through `0045` at the 2026-11-01 pass, 38 through `0040` at the 2026-10-12 pass, and 27 with a gap at `0021` before that |
 | Next free migration number | **`0047`** in this tree, but claimed, not available: open PR #451 (`fix/acl-table-privileges`) carries `0047_public_table_privileges.sql` (#452 and #453 only carry it because they are stacked on #451), and open PR #460 carries `0048_setlist_collaborator_read.sql` — which is why the audience view took `0049`. `0021` is taken (#523), `0022` remains deliberately free; everything from `0036` to `0049` is taken except `0047`/`0048` (`0036_guardian_approve_public_sharing.sql`, `0037_offline_tie_break.sql`, `0038_offboarding_cascade.sql`, `0039_leave_handoff_guard.sql`, `0040_fix_migration_chain_rls.sql`, `0041_gig_shared_read.sql`, `0042_account_export.sql`, `0043_account_erasure.sql`, `0044_account_import.sql`, `0045_respond_member_guard.sql`, `0046_feedback_triage_and_github_link.sql`, `0049_audience_view.sql`) |
-| Smoke scripts on `main` | **26**, `scripts/smoke/` from `0021-identity-account-lifecycle.sql` / `0021-plan-freeze.sql` to `0051-onboarding-org-creation.sql`. Not in CI and not wired to any pnpm script — manual, and a smoke filename is not a migration number || Hito 5 | **complete and merged.** Migrations up to `0035` all on `main`; plan-freeze and projection landed as `0034_plan_freeze.sql` / `0035_projection.sql` (renumbered in `07522a0`); #360 added `0036_guardian_approve_public_sharing.sql` |
-| Hito 6 | **partly shipped** — `offboarding-cascade` (`0038`/`0039`, `odd/tasks/offboarding-cascade.md`) and `account-data-export-and-erasure` (`0042`–`0044`, `odd/tasks/account-data-export-and-erasure.md`) are merged, feedback triage (`0046`) is in, and the N3 product slice has started (setlist export serializers, audience view `0049`, `odd/tasks/hito6-n3-product-slice.md`); `user-onboarding`, `analytics-and-insights` and `cross-organization-event-collaboration` have no implementation, and `export-and-sharing` is partial |
-| `// @ts-check` opt-ins | **49** files (`git grep -l '@ts-check' -- 'src/**/*.js'`); `tsc --listFiles` reached **248** `src/` files at F1 (172 TS/TSX + 76 JS) and has not been re-measured since — re-run the command rather than trusting either number |
+| Smoke scripts on `main` | **26**, `scripts/smoke/` from `0021-identity-account-lifecycle.sql` / `0021-plan-freeze.sql` to `0051-onboarding-org-creation.sql`. Not in CI and not wired to any pnpm script — manual, and a smoke filename is not a migration number |
+| Hito 5 | **complete and merged.** Migrations up to `0035` all on `main`; plan-freeze and projection landed as `0034_plan_freeze.sql` / `0035_projection.sql` (renumbered in `07522a0`); #360 added `0036_guardian_approve_public_sharing.sql` |
+| Hito 6 | **privacy slice shipped, four features unstarted** — `offboarding-cascade` (`0038`/`0039`, `odd/tasks/offboarding-cascade.md`) and `account-data-export-and-erasure` (`0042`–`0044`, `odd/tasks/account-data-export-and-erasure.md`) are on `main`, plus `feedback-triage` (`0046`) and the opening of the N3 product slice (export serializers, export menu, audience view `0049`, `odd/tasks/hito6-n3-product-slice.md`); `export-and-sharing` is partial and `user-onboarding`, `analytics-and-insights`, `cross-organization-event-collaboration` have no implementation |
+| `// @ts-check` opt-ins | **61** files (`git grep -l '@ts-check' -- 'src/**/*.js'`, counted 2026-12-02); `tsc --listFiles` has **not** been re-measured since F1, when it reached 248 `src/` files (172 TS/TSX + 76 JS) — re-run the command rather than trusting 248 |
 | `docs/design-system.md` | superseded in part by `skills/cemurm-visual-system/` (PR #235, commit `5547150`); banner added in #238 |
 
 **`docs/mvp-scope.md` was wrong on Hito 5, twice.** It first stated "Nothing from Hito 5 is merged
