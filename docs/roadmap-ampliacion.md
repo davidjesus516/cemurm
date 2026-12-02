@@ -187,7 +187,7 @@ Reescritura de analítica de **personal a institucional**. Cero tablas: vistas y
 
 ## 7. Estado real del BDD
 
-Hoy el árbol tiene **48 feature files y 776 escenarios**. De ellos, la ampliación institucional toca:
+Hoy el árbol tiene **49 feature files y 789 escenarios**. De ellos, la ampliación institucional toca:
 
 | Bloque | Hoy | Plan |
 |---|---|---|
@@ -213,4 +213,4 @@ Hoy el árbol tiene **48 feature files y 776 escenarios**. De ellos, la ampliaci
 
 ---
 
-*Estado reconciliado contra `main` = `a489ab5`, 28-11-2026. F1 está parcialmente implementada en `0021_identity_account_lifecycle.sql`; F2–F8 continúan como especificación y deben recontar la numeración al implementarse (T6).*
+*Estado reconciliado contra `main` = `2317780`, 02-12-2026. F1 está parcialmente implementada en `0021_identity_account_lifecycle.sql`; F2–F8 continúan como especificación y deben recontar la numeración al implementarse (T6).*

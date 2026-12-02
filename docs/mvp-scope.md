@@ -309,7 +309,8 @@ A musician performing live connects a MIDI controller. When they switch songs in
 
 ## Hito 6 — Beta Polish (Months 11–12)
 
-**Implementation status: not started.**
+**Implementation status: privacy slice shipped, four features unstarted** — see the milestone
+summary at the end of this file and `docs/master-plan.md` §0.
 
 ### Objectives
 - Optimize performance across all devices
@@ -367,9 +368,13 @@ and administrator suspension/reactivation.
 
 ### BDD coverage
 Membership administration is specified by `features/organization-members.feature` (13 scenarios):
-roster by branch, role filter, role change, reactivation of a `former` member and the separation-of-
-duties negatives. The feature exists as product specification; no matching executable binding is
-present under `src/test/gherkin/` yet.
+add a member (owner / admin / non-admin rejected / outsider rejected / non-existent user), change a
+role (owner / admin cannot touch `org_owner` / non-member rejected), remove (soft delete / removed
+member blocked / owner protected), roster visibility and self-leave. Two things are **not** BDD
+scenarios although the phase includes them: roster-by-branch and role filter are UI surfaces with no
+scenario yet, and reactivation of a `former` member is asserted by the smoke (assertion 18,
+*re-adding a former member leaves exactly one active row*). The feature exists as product
+specification; no matching executable binding is present under `src/test/gherkin/` yet.
 
 ### Estimated Team Effort
 - 1 full-stack developer (full-time, 4–6 weeks)
@@ -474,6 +479,6 @@ location; F8 depends on F3–F7 being complete.
 - **Hito 3 — Collaboration: complete.** Band collaboration (shared setlists, bandmates, comments) and notifications shipped and archived (`openspec/changes/archive/2026-09-18-hito-3-band-collaboration/`, `2026-09-19-hito-3-notifications/`). Outstanding from the original feature list: MusicXML/ABC notation, thematic collections, and the full practice-mode surface.
 - **Hito 4 — Basic Community: complete.** Public library (S4.1 #125–#127), contributions/profiles/follows (S4.2 #131/#136), music theory (#137), community moderation (#138), org repertoire (#139), minors & guardian consent, service planning, and rehearsal workflow are merged on main (migrations through `0019_rehearsal_workflow.sql`). The URL-importer deliverable is not shipped — it rides Hito 5's integrations surface.
 - **Hito 5 — Integrations: complete.** All ten features are merged on `main`: migrations `0023`–`0033` plus the renumbered `0034`/`0035` (`main` carries 33 files numbered `0001`–`0035`). Plan-freeze landed via #192/#193 (as `0034_plan_freeze.sql` since #344), congregation projection via #181/#182/#186/#188/#189 (as `0035_projection.sql` since #344), in-app feedback via #190/#191/#228 (as `0033_feedback.sql` after two renumberings), and the earlier `0023`–`0028` run via #147/#148/#155/#156/#159/#165. ODD execution records exist in `odd/tasks/hito5-*.md`; the one gap is `external-display`, which has no ODD record yet. Deliverable-level caveats: the Spotify/MusicBrainz/LRCLIB clients run against a deterministic **mock** until live flags are set, and the OBS overlay is token-gated with no deploy pipeline behind it.
-- **Hito 6 — Beta Polish: not started.** No implementation for any of its six features. Planned for months 11–12; `docs/master-plan.md` §4 sequences it by privacy obligation first (`offboarding-cascade`, `account-data-export-and-erasure`).
+- **Hito 6 — Beta Polish: privacy slice shipped, four features unstarted.** The privacy slice is on `main`: `offboarding-cascade` (`0038_offboarding_cascade.sql` / `0039_leave_handoff_guard.sql`, `odd/tasks/offboarding-cascade.md`) and `account-data-export-and-erasure` (`0042`–`0044`, `odd/tasks/account-data-export-and-erasure.md`). `export-and-sharing`, `user-onboarding`, `analytics-and-insights` and `cross-organization-event-collaboration` have no implementation. `docs/master-plan.md` §4 sequences the remainder by privacy obligation first.
 - **Hito 7 — Identity & Org Admin: partially implemented.** Migration `0021_identity_account_lifecycle.sql`, the three membership RPCs, `admin_audit_log`, `/organization/members`, the caller-only `/settings/accounts` summary and the 21 PASS / 0 FAIL smoke are shipped. Account creation, constrained roles, profile lifecycle status, broader `FORCE RLS` and administrator suspension/reactivation remain.
 - **Hito 8 — Education & Institutional: not started.** ADR-012 F3–F8 (with F2 as its opening prerequisite). No migration, no bucket and no institutional UI exists yet; `docs/database-schema-ampliacion.md` is specification, not applied code.

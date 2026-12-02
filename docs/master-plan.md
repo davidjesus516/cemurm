@@ -532,6 +532,12 @@ took its own PR. Three of them hid a **product decision** that no amount of read
 `docs/mvp-scope.md` marks Hito 6 "not started". Verified: no implementation exists for any of
 its six features.
 
+> **Correction (2026-12-02).** `mvp-scope.md` no longer says this, so read the sentence above as
+> historical. The privacy slice shipped (`0038`/`0039`, `0042`–`0044`; see the §0 table) and its
+> Hito 6 footer now records *privacy slice shipped, four features unstarted*. The scenario matrix
+> below is kept as the 2026-09-30 measurement — its counts are still the counts, the "0 shipped"
+> in this heading is not.
+
 | Feature | Scenarios | Note |
 |---|---|---|
 | `analytics-and-insights` | 23 | none |
