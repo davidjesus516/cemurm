@@ -115,9 +115,19 @@ test.describe('@setlists Setlist detail page', () => {
     // not the demo org's `songs`, so every row is skipped and the serialized
     // file would be empty. The page used to answer that with
     // "Downloaded demo-setlist.cho with 2 songs" over a 0-byte download.
+    // A `download` event is the observable proof that `saveFile()` ran, so the
+    // guard has to fire before it does. Pinning only the message and the absent
+    // success notice would let a regression write a 0-byte file and then show
+    // the error, and both assertions below would still pass.
+    const downloaded = page
+      .waitForEvent('download', { timeout: 2_000 })
+      .then(() => true)
+      .catch(() => false);
+
     await downloadButton.click();
 
     await expect(page.getByText(/nothing to export/i)).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(/Downloaded demo-setlist\.cho/)).toHaveCount(0);
+    expect(await downloaded, 'Download must not emit a download event').toBe(false);
   });
 });
