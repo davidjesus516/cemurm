@@ -28,8 +28,7 @@ Thumbs.db
 .env
 .env.local
 .env.*.local
-# Written by tests/e2e/global-setup.js and loaded by playwright.config.js.
-# Carries the local Supabase anon key, so it must never be committed.
+# Local test environment files must never be committed.
 .env.test
 
 # Supabase
