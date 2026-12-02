@@ -75,8 +75,7 @@ export async function fetchScales() {
     cache = data || []
     return cache
   } catch {
-    cache = []
-    return cache
+    return []
   }
 }
 
@@ -100,7 +99,9 @@ export async function getScaleById(id) {
 export async function findScaleByName(name) {
   if (!name) return null
   const scales = await fetchScales()
-  const normalized = name.trim().toLowerCase()
+  const query = name.trim().toLowerCase()
+  if (!query) return null
+  const normalized = query === 'minor' ? 'natural minor' : query
 
   // Exact name match
   const exact = scales.find((s) => s.name.toLowerCase() === normalized)
