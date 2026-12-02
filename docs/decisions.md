@@ -4,7 +4,7 @@ Records for decisions **already made and in force** in this repository — the r
 `odd/tasks/*.md` deliberately does not carry (it records *what* was done and how it was verified,
 not *why* the shape was chosen). When a decision changes, edit its status; do not delete it.
 
-**Numbering:** `ADR-001` … `ADR-012`, assigned by theme, not chronology. Note that
+**Numbering:** `ADR-001` … `ADR-013`, assigned by theme, not chronology. Note that
 `tsconfig.json`, `docs/master-plan.md` and `odd/tasks/cemurm-education-audit.md` all refer to an
 "ADR 0002" for the layer boundaries — that document **never existed in the tree**
 (`docs/master-plan.md` §5b: "ADR 0002 absent from the repo"). `ADR-010` below is its first
@@ -245,7 +245,7 @@ current tree before being written; where a claim could not be verified it says s
 - **Decision:** Moodle is the system of record for courses, enrollment and grades. CEMURM keeps the
   person's identity, the musical exercise that anchors to a song section, the offline core, and an
   administrative panel that reads from Moodle. The academic area is a bounded context, deliberately
-  separate from the musical one. Sequencing lives in `docs/roadmap-ampliacion.md` §5.
+  separate from the musical one. Sequencing lives in `docs/archive/roadmap-ampliacion-F0-F8.md` §5.
 - **Alternatives:** (a) Build a thin Supabase-native module — the option a twelve-candidate
   evaluation ranked highest (4.35/5 against Moodle's 1.95), because completion is a single
   transaction that has to join the offline outbox, and because no external system can own a section
@@ -274,9 +274,10 @@ current tree before being written; where a claim could not be verified it says s
 
 ### ADR-012 — Native institutional and educational modules inside CEMURM
 
-- **Status:** Accepted (2026-11-14). Supersedes ADR-011. **Not implemented** — F0 is documentation
-  only; the first code unit is F1 (membership RPCs), which is still a prerequisite for everything
-  else.
+- **Status:** Accepted (2026-11-14). Supersedes ADR-011. **Partially implemented** — F1 (membership
+  RPCs) shipped in `0021_identity_account_lifecycle.sql`; nothing else exists. **Its sequencing is
+  superseded by ADR-013 (2026-12-02):** the F0–F8 phase plan and the schema document it indexes were
+  archived. The native-build decision itself stands unchanged.
 - **Date:** 2026-11-14
 - **Context:** The academy's eleven requirements (twenty-one detailed) cover courses, offerings,
   enrollment, sessions, materials, exercises, progress, observations, evaluations, grades,
@@ -299,7 +300,7 @@ current tree before being written; where a claim could not be verified it says s
   inventory, and institutional administration/reporting. The musical core (repertoire, setlists,
   stage mode, collaboration, offline) is unchanged and keeps working with every institutional module
   disabled. The academic core is **13 tables plus 3 conditional ones**, introduced in phases F1–F7
-  and indexed in `docs/database-schema-ampliacion.md` §9; F0 is the documentation/ADR record and F8
+  and indexed in `docs/archive/database-schema-ampliacion-F0-F8.md` §9; F0 is the documentation/ADR record and F8
   is reporting over the completed modules. Enrollment targets an **offering** (course + academic
   period + group + branch + optional instructor), not a course directly (decision B1).
   `org_memberships` gains its missing writers through `SECURITY DEFINER` RPCs first (decision T3):
@@ -335,3 +336,56 @@ current tree before being written; where a claim could not be verified it says s
   so it is a product gate and not a security boundary. Hito 6 is untouched and runs in parallel;
   the institutional phases start after it. ADR-011 remains in this file as history, not as a live
   decision.
+
+### ADR-013 — Expansion replanned as H7–H13; the F0–F8 sequence is archived
+
+- **Status:** Accepted (2026-12-02). Supersedes the *sequencing* of ADR-012, not its decision. The
+  plan lives in `docs/roadmap-expansion.md`.
+- **Date:** 2026-12-02
+- **Context:** ADR-012 chose to build the institutional surface natively and indexed the design in
+  `docs/database-schema-ampliacion.md` (now `docs/archive/database-schema-ampliacion-F0-F8.md`),
+  sequenced as F0–F8. Fourteen months of that plan produced
+  exactly one code unit: F1 (`0021_identity_account_lifecycle.sql`, `orgMembers.js`,
+  `OrganizationMembers.jsx`, `organization-members.feature`), merged 2026-11-17. The academic
+  surface itself has **zero** code — no `src/domain/education`, no reference to `education` in
+  `src/`, no academic migration — while four Gherkin files (67 scenarios) already specify it. A
+  separate planning package (`cemurm-expansion`, 18 documents) arrived with two requirements the
+  archived plan does not cover: granular per-operation permissions with base and organization-owned
+  custom roles, scoped to the active context (RF-07/08/10), and fully configurable assessment models
+  including non-numeric scales (RF-11). The archived DDL cannot express either: authorization is 189
+  policies calling `private.session_role_in` with hardcoded role arrays, and `education_evaluations`
+  fixes `kind in ('exam','assignment')` with `education_grades.score numeric not null`.
+- **Decision:** Replan the expansion as **H7–H13** in `docs/roadmap-expansion.md`, and archive the
+  F0–F8 roadmap and schema documents under `docs/archive/` rather than rewriting them in place.
+  Four commitments carry the change: (1) **F1 is delivered, not a phase** — H8 extends the
+  membership base instead of rebuilding it; (2) granular permissions land as an **additive,
+  equivalence-proven layer** — catalog, role→permission seed reproducing today's arrays, then policy
+  by policy with the existing suite as proof — because rewriting 189 policies in one step is how
+  H1–H6 break; (3) the **assessment model is designed before any academic DDL exists**, which is
+  the cheapest moment it will ever be; (4) **one identity stays one identity** — `auth.users` and
+  `profiles`, referenced by enrollment; separate per-domain person records are rejected as an
+  architecture change, not left pending. Technical decisions T3, T4, T5, B1, B6, T8 and D7 survive
+  by reference and are indexed in `docs/archive/README.md`. The GitHub milestones were renamed to
+  match on 2026-12-02 (`M0`–`M8` → `H0`–`H13`; `M5: Materials` dissolved into H10), so the board and
+  the document use one vocabulary instead of four.
+- **Alternatives:** (a) keep F0–F8 and bolt the two deltas onto F3 — rejected because the delta
+  changes the model F3 is built on, so F3 would ship twice; (b) rewrite the two documents in place —
+  rejected because 17 files link to their paths and a rewrite leaves no record of what was
+  superseded; (c) replace wholesale without carrying the surviving technical decisions — rejected
+  because T4, T5, B1, B6 and T8 were each derived from a real defect and would be rediscovered at
+  implementation cost.
+- **Reason:** The plan that exists was never validated against code, because there was no code to
+  validate it against. Archiving it preserves the reasoning while removing the false signal that a
+  design is settled. The two deltas are not features to add later: one rewrites the authorization
+  layer every module depends on, the other rewrites the table at the center of the academic module.
+  Sequencing them as H8 and H11, with H7 first, puts both before the point where changing them costs
+  a migration.
+- **Consequences:** Positive — one plan, one vocabulary, and a verified statement of what exists;
+  the two expensive model changes happen while the tables are empty; the archived documents keep
+  their rationale and their phase inventory. Tradeoffs, accepted: H8 now touches musical
+  authorization, so RF-14 compatibility depends on a regression suite that must be *executed*, not
+  asserted; the archived schema document remains the only place where the surviving DDL lives, so
+  the new schema document must be written before H9 or that DDL gets reconstructed by memory; and
+  H7–H13 is a hypothesis about capacity, not an approved commitment — each hito still opens with its
+  own `odd/tasks/` record.
+
