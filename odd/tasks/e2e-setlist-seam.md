@@ -2,8 +2,8 @@
 
 **Branch:** `feat/e2e-setlist-seam`
 **PR:** #458
-**Status:** open — local Chromium green on the rebased head; CI on Chromium / Firefox / WebKit
-pending (2026-12-02)
+**Status:** open — green in Chromium, Firefox and WebKit on CI (2026-12-02); awaiting re-review
+after the 2026-11-29 changes
 
 ## What was wrong
 
@@ -79,6 +79,8 @@ pnpm build                                     OK
 pnpm test:e2e:ci --project=chromium            23 passed (1.1m)
 ```
 
-**Firefox and WebKit are still unverified locally** — only Chromium is installed on this machine.
-They run the same specs in CI with no `grep` filter; the download assertion is browser-agnostic, but
-treat them as unverified until the run says otherwise.
+**CI, run `46907133101`, head `c40cbd3`, 2026-12-02:** all three jobs passed with **23 tests each**
+— Chromium 52.7 s, Firefox 42.5 s, WebKit 33.3 s, chained and against a real Supabase stack (the
+workflow starts it and runs `supabase db reset`, so the specs exercise real RLS). Every other check
+on the head is green: `lint-and-build`, CodeQL (both analyses), GitGuardian. Firefox and WebKit are
+still unverified locally — only Chromium is installed on this machine — so CI is their evidence.
