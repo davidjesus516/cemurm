@@ -64,8 +64,9 @@ CEMURM/
 !/.claude/settings.json
 .playwright-mcp/
 deno.lock
-
 # Agent skill tooling state and generated output — never shipped.
 # AGENTS.md already says so; the ignore makes it mechanical instead of memory.
+# skills-lock.json is the lockfile of external agent skills (caru-ini/stack-diagram);
+# the project's own skills live in skills/ and are tracked.
 skills-lock.json
 stack-diagram-output/
