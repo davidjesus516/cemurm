@@ -19,7 +19,7 @@ CEMURM lets individual musicians and bands organize their song libraries, create
 | Offline | Service worker (`public/sw.js`) + IndexedDB read cache, offline write queue, background-sync drain — shipped (Hito 2) |
 | APIs | LRCLIB, MusicBrainz, Spotify — enrichment clients shipped (Hito 5, migration `0026`), default to a deterministic **mock** until live flags are set |
 | Deployment | Frontend is deployed on Vercel at <https://cemurm.vercel.app>. SPA deep links rely on the rewrite in `vercel.json`, and `public/sw.js` is served `no-cache` so a cached service worker cannot pin users to an old shell. **CI exists** (`.github/workflows/ci.yml`, push to `main` + every PR: install → lint → typecheck → test → test:gherkin → build → visual gate). The visual gate runs LAST so its failures sit next to a known-green run. Production deploys come from `.github/workflows/deploy.yml`, which runs on the `CI` workflow's completion and only when it passed — it checks out the exact `head_sha` CI verified and skips if `main` has moved since. Vercel's own Git integration stays disconnected on purpose: it promotes on push, which would bypass the gate |
-| Analytics | Vercel Web Analytics (`@vercel/analytics`), mounted once at the app root (`src/app/main.jsx`) so it covers the landing page, auth screens and the guarded app alike — `mode="auto"` means it sends nothing outside Vercel |
+| Analytics | Vercel Web Analytics + Speed Insights (`@vercel/analytics`, `@vercel/speed-insights`), mounted once at the app root (`src/app/main.jsx`) so they cover the landing page, auth screens and the guarded app alike — page views and Core Web Vitals land in the Vercel project's dashboards, and neither sends anything outside Vercel |
 
 ## Quick Start
 
