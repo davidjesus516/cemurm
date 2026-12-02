@@ -34,6 +34,14 @@ import ReactDOM from 'react-dom/client'
 // Nothing imports a font from this module any more. `@fontsource/inter` is no
 // longer used at runtime; the woff2 is copied into public/fonts/ so it is
 // resolvable before the CSS bundle parses.
+// Vercel Web Analytics. Mounted at the root, beside `<App />`, so it covers every
+// route including the public landing page and the auth screens — a per-layout
+// mount would miss whatever sits outside a guard. The component injects
+// `/_vercel/insights/script.js` and tracks page views on client-side navigation;
+// `mode` stays `auto`, which means it sends nothing in development and nothing
+// outside Vercel (no script is served there, so the request 404s and the library
+// swallows it). It therefore costs a local `pnpm dev` nothing.
+import { Analytics } from '@vercel/analytics/react'
 import App from './router.jsx'
 import './index.css'
 import { startOfflineSync } from '../offline/drainer.js'
@@ -43,6 +51,7 @@ import { registerUpdateManager } from '../offline/updateManager.js'
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <App />
+    <Analytics />
   </React.StrictMode>,
 )
 
