@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "CEMURM — Arquitectura de despliegue"
+  },
+  "layout": {
+    "mode": "grid",
+    "cols": 2,
+    "gapX": 100,
+    "gapY": 44,
+    "cellW": 245,
+    "cellH": 74
+  },
+  "components": [
+    {
+      "id": "local-vite",
+      "type": "frontend",
+      "label": "Vite local",
+      "sublabel": "localhost:5173",
+      "row": 0,
+      "col": 0,
+      "size": [
+        245,
+        74
+      ]
+    },
+    {
+      "id": "local-supabase",
+      "type": "database",
+      "label": "Supabase local",
+      "sublabel": "127.0.0.1:54321",
+      "row": 0,
+      "col": 1,
+      "size": [
+        245,
+        74
+      ]
+    },
+    {
+      "id": "vercel",
+      "type": "frontend",
+      "label": "Vercel",
+      "sublabel": "cemurm.vercel.app",
+      "row": 1,
+      "col": 0,
+      "size": [
+        245,
+        74
+      ]
+    },
+    {
+      "id": "hosted-supabase",
+      "type": "database",
+      "label": "Supabase hospedado",
+      "sublabel": "PostgreSQL · Auth · Storage",
+      "row": 1,
+      "col": 1,
+      "size": [
+        245,
+        74
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "local-api",
+      "from": "local-vite",
+      "to": "local-supabase",
+      "label": "supabase-js"
+    },
+    {
+      "id": "production-api",
+      "from": "vercel",
+      "to": "hosted-supabase",
+      "label": "supabase-js"
+    }
+  ]
+}
