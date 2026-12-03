@@ -124,7 +124,16 @@ dependency direction, which is the real constraint.
 
 ## Hito 1 — Core Viewer + Auth (Months 1–2)
 
-**Implementation status: complete** — email/password auth (GoTrue), ChordPro parsing/rendering, song/setlist CRUD + search against hosted Supabase (data layer + read-through offline cache, PR #87), practice view, schema + owner-scoped RLS deployed (`supabase/migrations/`). Caveats: Google/GitHub OAuth pending; PWA runtime and full BDD scenario coverage tracked per feature on follow-up hitos.
+**Implementation status: in progress.** The following slices are merged on `main`.
+
+| Feature | Delivered | Evidence |
+|---|---|---|
+| Offboarding cascade | Exit and handoff safeguards | Migrations `0038`–`0039` |
+| Account data export and erasure | Export, erasure and import | Migrations `0042`–`0044` |
+| Export and sharing | Export history, sharing targets and audience view | PRs [#459](https://github.com/davidjesus516/cemurm/pull/459) and [#462](https://github.com/davidjesus516/cemurm/pull/462), `/exports` and `/audience/:token` |
+| User onboarding | Setup wizard, invitation redemption and organization creation | PRs [#545](https://github.com/davidjesus516/cemurm/pull/545), [#546](https://github.com/davidjesus516/cemurm/pull/546) and [#549](https://github.com/davidjesus516/cemurm/pull/549) |
+| Analytics and insights | Personal, organization, repertoire and engagement views | PR [#547](https://github.com/davidjesus516/cemurm/pull/547), `/analytics` |
+| Cross-organization event collaboration | Schema and BDD contract available. The end-to-end coordination flow is pending. | `0016_org_repertoire_model.sql`, `features/cross-organization-event-collaboration.feature` |
 
 ### Objectives
 - Build the foundational app shell with routing and authentication
@@ -468,17 +477,16 @@ location; F8 depends on F3–F7 being complete.
 
 ### Planned vs. implemented (as of 2026-10-12, against `main` = `bcd7550`; originally 2026-09-30 against `762a040`)
 
-> **Read the hito status lines with a caveat.** The per-hito paragraphs above were written when
-> the data layer was a hosted Supabase project and say "shipped against hosted Supabase". That is
-> a pre-localisation artifact: the project is **not** linked to a hosted project today and runs
-> against the local stack (`docs/local-dev.md`). Those sentences describe the deliverable, not the
-> current deployment, and the dates on which each hito merged are still correct.
+> **Deployment status (2026-12-03).** The frontend runs on [Vercel](https://cemurm.vercel.app)
+> with hosted Supabase. Local development uses the [local Supabase stack](local-dev.md).
+> The production migration ledger and grants are tracked in [#583](https://github.com/davidjesus516/cemurm/issues/583).
+> Auth redirects and Edge Functions are tracked in [#584](https://github.com/davidjesus516/cemurm/issues/584).
 
 - **Hito 1 — Core Viewer + Auth: complete.** Song/setlist CRUD and search run against hosted Supabase (no localStorage mocks); owner-scoped RLS covers auth, songs, setlists, and chart content. Remaining caveats: Google/GitHub OAuth providers disabled in `supabase/config.toml`.
 - **Hito 2 — Stage Mode: core complete.** Stage Mode and offline access shipped in #87 (8/8 deliverables; `public/sw.js` + IndexedDB cache/queue live). Remaining caveats: real-device HID testing requires a physical foot pedal + `chrome://flags` HID; browser-level offline QA and PWA background-update UX are follow-up work under `pwa-updates-and-storage`.
 - **Hito 3 — Collaboration: complete.** Band collaboration (shared setlists, bandmates, comments) and notifications shipped and archived (`openspec/changes/archive/2026-09-18-hito-3-band-collaboration/`, `2026-09-19-hito-3-notifications/`). Outstanding from the original feature list: MusicXML/ABC notation, thematic collections, and the full practice-mode surface.
 - **Hito 4 — Basic Community: complete.** Public library (S4.1 #125–#127), contributions/profiles/follows (S4.2 #131/#136), music theory (#137), community moderation (#138), org repertoire (#139), minors & guardian consent, service planning, and rehearsal workflow are merged on main (migrations through `0019_rehearsal_workflow.sql`). The URL-importer deliverable is not shipped — it rides Hito 5's integrations surface.
 - **Hito 5 — Integrations: complete.** All ten features are merged on `main`: migrations `0023`–`0033` plus the renumbered `0034`/`0035` (`main` carries 33 files numbered `0001`–`0035`). Plan-freeze landed via #192/#193 (as `0034_plan_freeze.sql` since #344), congregation projection via #181/#182/#186/#188/#189 (as `0035_projection.sql` since #344), in-app feedback via #190/#191/#228 (as `0033_feedback.sql` after two renumberings), and the earlier `0023`–`0028` run via #147/#148/#155/#156/#159/#165. ODD execution records exist in `odd/tasks/hito5-*.md`; the one gap is `external-display`, which has no ODD record yet. Deliverable-level caveats: the Spotify/MusicBrainz/LRCLIB clients run against a deterministic **mock** until live flags are set, and the OBS overlay is token-gated with no deploy pipeline behind it.
-- **Hito 6 — Beta Polish: privacy slice shipped, four features unstarted.** The privacy slice is on `main`: `offboarding-cascade` (`0038_offboarding_cascade.sql` / `0039_leave_handoff_guard.sql`, `odd/tasks/offboarding-cascade.md`) and `account-data-export-and-erasure` (`0042`–`0044`, `odd/tasks/account-data-export-and-erasure.md`). `export-and-sharing`, `user-onboarding`, `analytics-and-insights` and `cross-organization-event-collaboration` have no implementation. `docs/master-plan.md` §4 sequences the remainder by privacy obligation first.
+- **Hito 6 — Beta Polish: in progress.** Privacy, export and sharing, onboarding and analytics have shipped slices. Cross-organization event coordination and the remaining beta checks are pending. See the [feature status table](#hito-6--beta-polish-months-1112).
 - **Hito 7 — Identity & Org Admin: partially implemented.** Migration `0021_identity_account_lifecycle.sql`, the three membership RPCs, `admin_audit_log`, `/organization/members`, the caller-only `/settings/accounts` summary and the 21 PASS / 0 FAIL smoke are shipped. Account creation, constrained roles, profile lifecycle status, broader `FORCE RLS` and administrator suspension/reactivation remain.
 - **Hito 8 — Education & Institutional: not started.** ADR-012 F3–F8 (with F2 as its opening prerequisite). No migration, no bucket and no institutional UI exists yet; `docs/database-schema-ampliacion.md` is specification, not applied code.

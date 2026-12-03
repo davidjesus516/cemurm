@@ -39,17 +39,16 @@ asumir que la plataforma puede crear o suspender cuentas desde la administració
 
 ---
 
-## 2. Hito 6 no se toca
+## 2. Estado de Hito 6
 
-**Hito 6 tiene seis features sin iniciar** y es la puerta de beta. `docs/master-plan.md` §4 lo secuencia por **obligación de privacidad primero**: `offboarding-cascade`, `account-data-export-and-erasure`.
+Hito 6 está en curso. Ya se entregaron los bloques de privacidad, exportación y compartición,
+onboarding y analítica. La coordinación de eventos entre organizaciones sigue pendiente de
+integración de extremo a extremo. El [estado por funcionalidad](mvp-scope.md#hito-6--beta-polish-months-1112)
+enlaza las migraciones y los PR. La colaboración entre organizaciones forma parte de la base de F4.
 
-Moverlo es otra propuesta. Las fases F1–F8 van **detrás**, no adentro.
-
-| Hito | Estado | Features |
-|---|---|---|
-| 6 — Beta Polish | **sin iniciar** | `user-onboarding`, `account-data-export-and-erasure`, `offboarding-cascade`, `analytics-and-insights`, `export-and-sharing`, `cross-organization-event-collaboration` |
-
-> Nota de dependencia real: el sexto, `cross-organization-event-collaboration` (16 escenarios), **es la primera rebanada de F4**. No lo duplicamos: cuando F4 construya la extensión académica de `events`, ese feature ya estará delivering parte.
+La aplicación se sirve en [Vercel](https://cemurm.vercel.app) con Supabase hospedado. La
+[guía local](local-dev.md) cubre el desarrollo. Los pendientes de producción se siguen en
+[#583](https://github.com/davidjesus516/cemurm/issues/583) y [#584](https://github.com/davidjesus516/cemurm/issues/584).
 
 ---
 
@@ -71,15 +70,15 @@ Además: **la antigua D4 de bandas quedó resuelta como A** — una banda usa `o
 
 ## 4. F1 — Membresía administrable (Hito 7)
 
-**Es la bisagra.** Sin esto, la matrícula de F3 no arranca.
+**Administración de membresías entregada.** F3 puede reutilizar el roster y los RPC administrativos. El ciclo de cuenta queda pendiente.
 
 ### F1-1 — BDD de membresía
 
-**Antes de la migración. Sin excepción** — la entry rule de `AGENTS.md` es explícita.
+El contrato de membresía está versionado en `main`.
 
 | Archivo | Escenarios nuevos | Qué fija |
 |---|---|---|
-| `features/organization-members.feature` | ~12 | roster por sede, filtro por rol, alta, baja que conserva historial, cambio de rol, reactivación de un `former`, y las negativas de separación de funciones |
+| `features/organization-members.feature` | 13 | Alta, cambio de rol, baja lógica, visibilidad del roster, retiro voluntario y controles de permisos. La reactivación de un `former` se comprueba en la aserción 18 del smoke. |
 
 ### F1-2 — Migración de identidad y ciclo de cuenta
 
@@ -196,7 +195,7 @@ Hoy el árbol tiene **49 feature files y 789 escenarios**. De ellos, la ampliaci
 | `education-student-progress` | 20 | se implementa como está; gamificación conservada (B2) |
 | `education-teaching-assignments` | 13 | se implementa como está; evaluaciones y notas añaden escenarios (F3) |
 | `analytics-and-insights` | 23 | **se reescribe** de personal a institucional (F8); el proposal la nombra `analytics-institutional.feature` — el nombre final se fija al escribir el BDD, sin duplicar archivo |
-| Nuevos | 0 | `organization-members` (~12), `module-activation` (~8), `education-structure` (~15), `education-sessions` (~20), `education-materials` (~12), `education-followup` (~15), `inventory-assets` (~15), `inventory-loans` (~15) |
+| Nuevos | 0 | `module-activation` (~8), `education-structure` (~15), `education-sessions` (~20), `education-materials` (~12), `education-followup` (~15), `inventory-assets` (~15), `inventory-loans` (~15) |
 
 **Total planificado:** ~160 escenarios en ~10 archivos nuevos o reescritos. La entry rule del repo sigue mandando: un ítem se implementa solo si su hito o su BDD lo requiere, y el BDD va antes de la migración. Los 67 escenarios de `education-*` **no se tiran**: son product truth y se extienden, que es justamente lo que ADR-012 eligió frente a la reescritura contra un dueño externo.
 
@@ -204,13 +203,11 @@ Hoy el árbol tiene **49 feature files y 789 escenarios**. De ellos, la ampliaci
 
 ## 8. Orden de arranque
 
-1. **F0** — este registro documental. No toca código ni base.
-2. **F1-1** (BDD de membresía). No toca la base — se puede abrir en paralelo a la revisión de las decisiones ya tomadas.
-3. **F1-2** (migración + smoke). Requiere `supabase db reset`, que es paso reservado del mantenedor.
-4. **F1-3** (pantallas). Recién acá F2 tiene sobre qué construir.
-5. **F2** (activación de módulos) antes de **F3**: sin gating, el núcleo académico no tiene puerta.
-6. **F3** y después **F4**; F5, F6 y F7 pueden abrirse en paralelo cuando F3 esté verde. **F8** al final, porque agrega lo que las otras registran.
+1. **F0** y **F1 de membresía** están entregadas. Los pendientes de ciclo de cuenta se registran en §4.
+2. **F2** (activación de módulos) precede al núcleo académico de **F3**.
+3. **F4**, **F5** y **F6** pueden comenzar tras **F3**. **F7** depende también de los espacios de F4.
+4. **F8** agrega los datos que generan las fases anteriores.
 
 ---
 
-*Estado reconciliado contra `main` = `2317780`, 02-12-2026. F1 está parcialmente implementada en `0021_identity_account_lifecycle.sql`; F2–F8 continúan como especificación y deben recontar la numeración al implementarse (T6).*
+*Estado reconciliado contra `main` = `2317780`, 03-12-2026. F1 de membresía está entregada en `0021_identity_account_lifecycle.sql`; el ciclo de cuenta sigue pendiente; F2–F8 continúan como especificación y deben recontar la numeración al implementarse (T6).*
