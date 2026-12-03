@@ -15,11 +15,12 @@
 --   docker exec -i supabase_db_cemurm psql -U postgres -d postgres -X \
 --     -v ON_ERROR_STOP=1 -f - < scripts/smoke/0052-assignable-tasks.sql
 -- Expects 15 PASS / 0 FAIL.
+\set ON_ERROR_STOP on
 set client_min_messages to notice;
 
 create or replace function tmp_assert(p_name text, p_ok boolean) returns void language plpgsql as $$
 begin
-  if p_ok then raise notice '[PASS] %', p_name; else raise notice '[FAIL] %', p_name; end if;
+  if p_ok then raise notice '[PASS] %', p_name; else raise exception '[FAIL] %', p_name; end if;
 end $$;
 
 create or replace function tmp_expect_error(p_name text, p_sql text, p_like text) returns void language plpgsql as $$
@@ -31,7 +32,7 @@ begin
     err := sqlerrm;
   end;
   if err <> '' and err like p_like then raise notice '[PASS] %', p_name;
-  else raise notice '[FAIL] % (got: %)', p_name, err; end if;
+  else raise exception '[FAIL] % (got: %)', p_name, err; end if;
 end $$;
 
 -- ══════════════ FIXTURES (postgres) ══════════════
@@ -43,10 +44,10 @@ insert into auth.users (id, instance_id, aud, role, email, encrypted_password,
                         phone, phone_change, phone_change_token, reauthentication_token,
                         raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
 values
-  ('60000000-0000-0000-0000-000000000052', '00000000-0000-0000-0000-000000000000',
+  ('60000000-0000-0000-0000-000000000051', '00000000-0000-0000-0000-000000000000',
    'authenticated', 'authenticated', 't50.ana@cemurm.app',
    crypt('password1234', gen_salt('bf')), now(),
-   '', '', '', '', '', '+34910000052', '', '', '',
+   '', '', '', '', '', '+34910000051', '', '', '',
    '{"provider":"email","providers":["email"]}',
    '{"firstName":"Ana","lastName":"Task","displayName":"Ana"}', now(), now()),
   ('60000000-0000-0000-0000-000000000052', '00000000-0000-0000-0000-000000000000',
@@ -69,24 +70,24 @@ values
    '{"firstName":"Pedro","lastName":"Task","displayName":"Pedro"}', now(), now())
   on conflict do nothing;
 
-update profiles set username = 't50ana',   display_name = 'Ana'   where id = '60000000-0000-0000-0000-000000000052';
+update profiles set username = 't50ana',   display_name = 'Ana'   where id = '60000000-0000-0000-0000-000000000051';
 update profiles set username = 't50lucia', display_name = 'Lucia' where id = '60000000-0000-0000-0000-000000000052';
 update profiles set username = 't50marco', display_name = 'Marco' where id = '60000000-0000-0000-0000-000000000053';
 update profiles set username = 't50pedro', display_name = 'Pedro' where id = '60000000-0000-0000-0000-000000000054';
 
 -- Lucia invited Ana; the edge is directional and ACTIVE. Pedro's invite is still pending.
 insert into public.bandmate_links (user_id, bandmate_id, status, accepted_at) values
-  ('60000000-0000-0000-0000-000000000052', '60000000-0000-0000-0000-000000000052', 'active', now()),
-  ('60000000-0000-0000-0000-000000000052', '60000000-0000-0000-0000-000000000054', 'pending', null)
+  ('60000000-0000-0000-0000-000000000052', '60000000-0000-0000-0000-000000000051', 'active', now()),
+  ('60000000-0000-0000-0000-000000000051', '60000000-0000-0000-0000-000000000054', 'pending', null)
   on conflict do nothing;
 
 -- ══════════════ INSERT: the rule is "creator + ACTIVE bandmate, either direction" ══════════════
 select set_config('role', 'authenticated', false);
 select set_config('request.jwt.claims',
-  '{"sub":"60000000-0000-0000-0000-000000000052","role":"authenticated"}', false);
+  '{"sub":"60000000-0000-0000-0000-000000000051","role":"authenticated"}', false);
 
 insert into public.tasks (created_by, assigned_to, title, due_at)
-values ('60000000-0000-0000-0000-000000000052', '60000000-0000-0000-0000-000000000052',
+values ('60000000-0000-0000-0000-000000000051', '60000000-0000-0000-0000-000000000052',
         'Book the rehearsal room', '2026-11-30')
 returning id \gset t1_
 
@@ -97,18 +98,22 @@ select tmp_assert('1 creator assigns to an ACTIVE bandmate (reverse-direction ed
 select set_config('role', 'authenticated', false);
 select tmp_expect_error('2 refused: assignee is not a bandmate at all',
   $$insert into public.tasks (created_by, assigned_to, title)
-    values ('60000000-0000-0000-0000-000000000052', '60000000-0000-0000-0000-000000000053', 'Nope')$$,
+    values ('60000000-0000-0000-0000-000000000051', '60000000-0000-0000-0000-000000000053', 'Nope')$$,
   '%row-level security%');
 
 select tmp_expect_error('3 refused: assignee invite is still pending',
   $$insert into public.tasks (created_by, assigned_to, title)
-    values ('60000000-0000-0000-0000-000000000052', '60000000-0000-0000-0000-000000000054', 'Nope')$$,
+    values ('60000000-0000-0000-0000-000000000051', '60000000-0000-0000-0000-000000000054', 'Nope')$$,
   '%row-level security%');
 
-select tmp_expect_error('4 refused: assigning to yourself',
+-- The insert policy also rejects self-assignment. Run this check as postgres
+-- so the policy cannot mask the table constraint under test.
+select set_config('role', 'postgres', false);
+select tmp_expect_error('4 tasks_not_self rejects assigning to yourself',
   $$insert into public.tasks (created_by, assigned_to, title)
-    values ('60000000-0000-0000-0000-000000000052', '60000000-0000-0000-0000-000000000052', 'Nope')$$,
-  '%');
+    values ('60000000-0000-0000-0000-000000000051', '60000000-0000-0000-0000-000000000051', 'Nope')$$,
+  '%tasks_not_self%');
+select set_config('role', 'authenticated', false);
 
 -- ══════════════ SELECT: the two parties only ══════════════
 select set_config('request.jwt.claims',
@@ -135,9 +140,9 @@ select tmp_assert('7 assignee completes: status done, completion recorded',
 -- any party, and the column grant alone would allow the creator to complete it.
 select set_config('role', 'authenticated', false);
 select set_config('request.jwt.claims',
-  '{"sub":"60000000-0000-0000-0000-000000000052","role":"authenticated"}', false);
+  '{"sub":"60000000-0000-0000-0000-000000000051","role":"authenticated"}', false);
 insert into public.tasks (created_by, assigned_to, title)
-values ('60000000-0000-0000-0000-000000000052', '60000000-0000-0000-0000-000000000052', 'Send the setlist PDF')
+values ('60000000-0000-0000-0000-000000000051', '60000000-0000-0000-0000-000000000052', 'Send the setlist PDF')
 returning id \gset t2_
 
 update public.tasks set status = 'done', completed_at = now() where id = :'t2_id';
@@ -169,8 +174,8 @@ select tmp_assert('11 third party cannot delete: row still present',
 
 -- ══════════════ FREEZE: removing the edge erases neither side of an existing task ══════════════
 delete from public.bandmate_links
-  where user_id in ('60000000-0000-0000-0000-000000000052', '60000000-0000-0000-0000-000000000052')
-    and bandmate_id in ('60000000-0000-0000-0000-000000000052', '60000000-0000-0000-0000-000000000052');
+  where user_id in ('60000000-0000-0000-0000-000000000051', '60000000-0000-0000-0000-000000000052')
+    and bandmate_id in ('60000000-0000-0000-0000-000000000051', '60000000-0000-0000-0000-000000000052');
 
 select set_config('role', 'authenticated', false);
 select set_config('request.jwt.claims',
@@ -179,10 +184,10 @@ select tmp_assert('12 removed bandmate still reads the task already assigned',
   (select count(*) = 1 from public.tasks where id = :'t2_id'));
 
 select set_config('request.jwt.claims',
-  '{"sub":"60000000-0000-0000-0000-000000000052","role":"authenticated"}', false);
+  '{"sub":"60000000-0000-0000-0000-000000000051","role":"authenticated"}', false);
 select tmp_expect_error('13 removed bandmate cannot be assigned a NEW task',
   $$insert into public.tasks (created_by, assigned_to, title)
-    values ('60000000-0000-0000-0000-000000000052', '60000000-0000-0000-0000-000000000052', 'Nope')$$,
+    values ('60000000-0000-0000-0000-000000000051', '60000000-0000-0000-0000-000000000052', 'Nope')$$,
   '%row-level security%');
 
 -- ══════════════ ANON: no client grant, so no row and no policy evaluation ══════════════
@@ -194,7 +199,7 @@ select tmp_expect_error('14 anon cannot read tasks',
 -- ══════════════ WITHDRAW: creator deletes, both sides lose the row ══════════════
 select set_config('role', 'authenticated', false);
 select set_config('request.jwt.claims',
-  '{"sub":"60000000-0000-0000-0000-000000000052","role":"authenticated"}', false);
+  '{"sub":"60000000-0000-0000-0000-000000000051","role":"authenticated"}', false);
 delete from public.tasks where id = :'t2_id';
 
 select set_config('role', 'postgres', false);
