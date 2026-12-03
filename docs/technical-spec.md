@@ -263,7 +263,7 @@ cemurm/
 ```env
 # Supabase
 VITE_SUPABASE_URL=https://your-project.supabase.co
-VITE_SUPABASE_ANON_KEY=your-anon-key
+VITE_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
 
 # Cloudflare R2
 VITE_R2_ACCOUNT_ID=your-account-id

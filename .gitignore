@@ -28,8 +28,7 @@ Thumbs.db
 .env
 .env.local
 .env.*.local
-# Written by tests/e2e/global-setup.js and loaded by playwright.config.js.
-# Carries the local Supabase anon key, so it must never be committed.
+# Local test environment files must never be committed.
 .env.test
 
 # Supabase
@@ -65,3 +64,8 @@ CEMURM/
 !/.claude/settings.json
 .playwright-mcp/
 deno.lock
+
+# Agent skill tooling state and generated output — never shipped.
+# AGENTS.md already says so; the ignore makes it mechanical instead of memory.
+skills-lock.json
+stack-diagram-output/

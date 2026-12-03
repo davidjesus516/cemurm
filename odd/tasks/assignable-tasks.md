@@ -3,7 +3,7 @@
 **Layer:** ODD (execution record). Product truth is `features/assignable-tasks.feature`;
 the capability spec is `openspec/specs/assignable-tasks/spec.md`.
 
-**Commit:** `1205ea1` — `feat(tasks): assign work to an active bandmate` (this branch,
+**Commit:** `7b15b0e` — `feat(tasks): assign work to an active bandmate` (this branch,
 `feat/assignable-tasks`).
 
 ## What shipped
@@ -23,7 +23,7 @@ One table, its permissions, and one screen.
 ## Decisions worth knowing
 
 - **Migration 0052, not 0047–0051.** `0047`/`0048` are claimed by open PRs #451/#460,
-  and `0050`/`0051` are claimed by in-flight branches
+  and `0050`/`0051` are already on `main`
   (`0050_onboarding_invite_redemption.sql`, `0051_onboarding_org_creation.sql`).
   `0052` is the first number free across every branch checked with
   `git branch -r | xargs -I{} git ls-tree --name-only {} -- supabase/migrations/`.
@@ -55,7 +55,7 @@ concerns dependency bumps.
 | `pnpm lint` | exit 0 |
 | `pnpm build` | exit 0 (the pre-existing >500 kB chunk warning is unchanged) |
 | `bash scripts/check-visual-contract.sh` | OK, 12 rules; rule 02 at 240/240 (no new dead accents) |
-| `bash scripts/check-doc-counts.sh` | OK — 47 migrations, 24 smokes, 50 features, 797 scenarios |
+| `bash scripts/check-doc-counts.sh` | OK — 49 migrations, 27 smokes, 50 features, 797 scenarios |
 | `bash scripts/check-migrations-unique.sh` | OK, 47 files |
 | `node scripts/check-migrations-destructive.mjs` | OK, 0 unexcused |
 | `bash scripts/check-test-integrity.sh` | OK |
