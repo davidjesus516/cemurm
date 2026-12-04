@@ -12,13 +12,13 @@ flowchart LR
     PWA -->|supabase-js| Local["Supabase local stack<br/>PostgreSQL 17 + GoTrue auth + RLS<br/>API at http://127.0.0.1:54321"]
     PWA <--> Offline["Offline layer<br/>Service Worker public/sw.js<br/>+ IndexedDB read cache and write queue"]
     PWA <--> DomainLibs["Domain libs<br/>ChordPro parser/renderer, transpose, search"]
-    Local <--> Migrations["Migrations<br/>supabase/migrations/0001-0046<br/>+ supabase/seed.sql"]
+    Local <--> Migrations["Migrations<br/>supabase/migrations/0001-0051 (48 files)<br/>+ supabase/seed.sql"]
     R2["Cloudflare R2<br/>large file storage"] -. planned .-> PWA
     ExtApis["LRCLIB / MusicBrainz / Spotify"] -. planned .-> PWA
     Wasm["WASM modules<br/>Rust to wasm-pack"] -. planned .-> DomainLibs
 ```
 
-The diagram above is the current state: the PWA talks to the **local Supabase stack** via `supabase-js` and keeps an offline layer (service worker + IndexedDB) plus domain libraries client-side; migrations are applied locally by `supabase/migrations/` (`0001`–`0046`, with `0021`/`0022` kept deliberately free). Dashed nodes are planned (Hito 5+). For interactive versions, see [architecture diagram](docs/diagrams/architecture.html) and [hito roadmap](docs/diagrams/hito-roadmap.html) (archify HTML exports).
+The diagram above is the current state: the PWA talks to the **local Supabase stack** via `supabase-js` and keeps an offline layer (service worker + IndexedDB) plus domain libraries client-side; migrations are applied locally by `supabase/migrations/` — **48 files, `0001`–`0051`**, with `0022` the one deliberate free gap and `0047`/`0048` absent because open PRs claim them. Dashed nodes are planned (the native pivot and future phases). For interactive versions, see [architecture diagram](docs/diagrams/architecture.html) and [hito roadmap](docs/diagrams/hito-roadmap.html) (archify HTML exports).
 
 ## 3. Tech Stack
 
@@ -26,11 +26,12 @@ The diagram above is the current state: the PWA talks to the **local Supabase st
 
 | Technology | Version | Purpose |
 |------------|---------|---------|
-| JavaScript (ES2022+) | JS/JSX | Primary frontend language — TypeScript is planned for a future migration (see §10.8 D1) |
+| JavaScript (ES2022+) | JS/JSX | Primary product language (`src/features`, `src/domain`, `src/data`). TypeScript 6.0.3 is used under `strict` in `src/components/ui/` and the vendored template trees (166 files); `checkJs` is opt-in per file, never global (see §10.8 D1) |
 | React | 19+ | UI framework |
 | Vite | 8+ | Build tool and dev server |
 | Tailwind CSS | 4+ | Utility-first styling |
 | React Router | 7+ | Client-side routing |
+| Vitest | 5.1 | Unit/characterization + Gherkin tier (`vitest.config.js` is the only test config; `node` environment). Moves as a pair with Vite |
 | Zustand | — | Not used — state lives in React context and hooks (`src/app/providers/`); no `src/store/` directory |
 
 ### 3.2 Music Notation
@@ -57,12 +58,12 @@ The diagram above is the current state: the PWA talks to the **local Supabase st
 
 ### 3.4 Offline Support — *shipped (Hito 2)*
 
-> Shipped: `public/sw.js` (service worker) plus the IndexedDB layer in `src/lib/` — `offlineCache.js` (read-through cache), `offlineQueue.js` (offline write queue), `offlineSync.js` (drain on reconnect), `updateManager.js` (app updates), `storage.js` (storage management). Workbox generation and SyncManager-based background sync are future refinements; the current implementation is a hand-written service worker + client FIFO queue.
+> Shipped: `public/sw.js` (service worker) plus the IndexedDB layer in `src/offline/` — `cache.js` (read-through cache), `queue.js` (offline write queue), `drainer.js` (drain on reconnect), `updateManager.js` (app updates) — and `src/lib/storage.js` (storage/quota management). Workbox generation and SyncManager-based background sync are future refinements; the current implementation is a hand-written service worker + client FIFO queue.
 
 - **Workbox** for service worker generation — future refinement; today `public/sw.js` is hand-written
-- **IndexedDB** for structured data caching — live (`offlineCache.js`, `offlineQueue.js`)
+- **IndexedDB** for structured data caching — live (`src/offline/cache.js`, `src/offline/queue.js`)
 - **Cache API** for static assets and API responses — app-shell precache in `public/sw.js`
-- **Background Sync** for queuing writes when offline — client FIFO queue drained on reconnect (`offlineSync.js`)
+- **Background Sync** for queuing writes when offline — client FIFO queue drained on reconnect (`src/offline/drainer.js`)
 
 ## 4. Database Schema
 
@@ -70,7 +71,7 @@ Authoritative schema: **implemented in `supabase/migrations/`** — `0001_init.s
 
 ### What supersedes what (from the v2 doc's mapping clause)
 
-- **§1 inventory (44 entities)** supersedes the old 5-table sketch (`users`, `songs`, `setlists`, `setlist_items`, `annotations`, `collections`, `collection_songs`). Every entity the 42 `.feature` files actually require is enumerated there with its visibility scope.
+- **§1 inventory (44 entities)** supersedes the old 5-table sketch (`users`, `songs`, `setlists`, `setlist_items`, `annotations`, `collections`, `collection_songs`). Every entity the 49 `.feature` files (789 scenarios) actually require is enumerated there with its visibility scope.
 - **§2 DDL** is the implementation contract. The tech-spec's former single `tenant_id` column is replaced by the `org_id` + `branch_id` (nullable) scope pair, because owner-org ≠ branch-scope (a Sede Lima branch under Academia Musical needs both). RLS scope columns live on the rows where the v2 matrix (§3.1) says they do.
 - **§3 RLS matrix** supplies the per-entity policies the old "Similar policies for setlists, annotations, collections" hand-waved past — org/branch/user/system visibility, event matrices, public-library scopes.
 - **§4 decisions (D1–D7, A1–A8)** carry forward the tech-spec's own §10.9.1 requirement ("every core table carries a tenant identifier") in a form the features can actually enforce.
@@ -82,147 +83,52 @@ Authoritative schema: **implemented in `supabase/migrations/`** — `0001_init.s
 
 ## 5. Folder Structure
 
-> `@` = exists today · `~` = planned (design target, not yet in the repo).
+> `@` = exists today · `~` = planned (design target, not yet in the repo). The tree is
+> **post-relocation**: `src/main.jsx`, `src/App.jsx`, `src/pages/` and `src/store/` do not exist.
 
 ```
 cemurm/
-├── public/                    @  # sw.js exists; manifest/icons planned
-│   ├── manifest.json          ~  # PWA manifest (planned)
-│   ├── sw.js                  @  # Service worker (hand-written; Workbox build step planned)
-│   └── icons/                 ~  # PWA icons (192x192, 512x512)
+├── public/                    @  # sw.js, site.webmanifest, icons, fonts, videos
 ├── src/
-│   ├── main.jsx               @  # Entry point
-│   ├── App.jsx                @  # Root component + router (23 routes, RequireAuth + RequireGuardianConsent gates)
-│   ├── index.css              @  # Tailwind imports + global styles
-│   ├── components/            @  # auth/, gigs/, layout/, moderation/, notation/, songs/
-│   │   ├── layout/            @  # AppLayout.jsx
-│   │   ├── auth/              @  # AuthGuards.jsx (RequireAuth, RequireGuardianConsent, RedirectIfAuthed)
-│   │   ├── gigs/              @  # GigCard.jsx, GigForm.jsx, VenueAutocomplete.jsx
-│   │   ├── moderation/        @  # ModerationQueue.jsx, CaseDetail.jsx, ReportDialog.jsx
-│   │   ├── notation/          @  # ChordProRenderer.jsx; MusicXML/ABC renderers planned
-│   │   ├── songs/             @  # SongForm.jsx; SongCard/Editor planned
-│   │   ├── setlist/           ~
-│   │   ├── stage/             ~
-│   │   ├── search/            ~
-│   │   └── common/            ~
-│   ├── pages/                 @  # 24 files today
-│   │   ├── Home.jsx           @
-│   │   ├── Songs.jsx          @
-│   │   ├── SongDetail.jsx     @
-│   │   ├── Practice.jsx       @
-│   │   ├── PublicLibrary.jsx  @
-│   │   ├── Moderation.jsx     @
-│   │   ├── Profile.jsx        @
-│   │   ├── Setlists.jsx       @
-│   │   ├── SetlistDetail.jsx  @
-│   │   ├── StageMode.jsx      @
-│   │   ├── Gigs.jsx           @
-│   │   ├── GigDetail.jsx      @
-│   │   ├── Bandmates.jsx      @
-│   │   ├── Organizations.jsx  @
-│   │   ├── Services.jsx       @
-│   │   ├── ServiceDetail.jsx  @
-│   │   ├── Rehearsals.jsx     @
-│   │   ├── RehearsalDetail.jsx @
-│   │   ├── Notifications.jsx  @
-│   │   ├── Settings.jsx       @
-│   │   ├── Storage.jsx        @
-│   │   ├── GuardianConsentRequired.jsx @
-│   │   ├── Auth.jsx           @
-│   │   └── NotFound.jsx       @
-│   ├── hooks/                 @  # 14 hooks today
-│   │   ├── useAuth.jsx        @
-│   │   ├── useSongs.js        @
-│   │   ├── useSetlists.js     @
-│   │   ├── useGigs.js         @
-│   │   ├── useFootPedal.js    @
-│   │   ├── useBandmates.js    @
-│   │   ├── useSharedSetlist.js @
-│   │   ├── useComments.js     @
-│   │   ├── useNotifications.js @
-│   │   ├── usePublicLibrary.js @
-│   │   ├── useFollows.js      @
-│   │   ├── useDiscoveryFeed.js @
-│   │   ├── useModeration.js   @
-│   │   ├── usePreferences.js  @
-│   │   ├── useOffline.js      ~
-│   │   └── useTransposition.js ~  # transposition lives in lib/transpose.js today
+│   ├── app/                   @  # main.jsx (entry), router.jsx, AppLayout.jsx, providers/, guards/
+│   ├── features/              @  # one directory per feature (21 today), each with pages/ and
+│   │                          #   components/: auth, onboarding, shell, repertoire, setlists,
+│   │                          #   gigs, bandmates, orgs, services, rehearsals, notifications,
+│   │                          #   stage, projection, library, moderation, analytics, settings,
+│   │                          #   landing, design, feedback, feedback-triage
+│   ├── data/                  @  # supabase.js + repositories/ — the impure half
+│   ├── domain/                @  # pure logic: account, analytics, chart, library, music,
+│   │                          #   offline, onboarding, setlist
+│   ├── integrations/          @  # spotify, musicbrainz, lrclib, planningcenter, urlImport,
+│   │                          #   webMidi, schemas — providers never throw
+│   ├── offline/               @  # cache.js, queue.js, drainer.js, updateManager.js
+│   ├── ui/patterns/           @  # ChordProRenderer.jsx, PdfChartViewer.jsx
+│   ├── lib/                   @  # storage.js only — the one deliberate exception
+│   ├── components/            @  # Base UI primitives (ui/, 55 components) plus the vendored
+│   │                          #   template trees (apps, dashboards, icons, tables, user-profile)
+│   ├── hooks/ context/ layouts/ routes/ types/ views/ api/ assets/ content/ demo/ test/   @
+│   ├── test/gherkin/          @  # separate BDD Vitest tier (5 files)
 │   ├── wasm/                  ~  # dir does not exist yet (future phase)
-│   │   ├── chordpro/        # ChordPro parser compiled to WASM
-│   │   ├── transposition/   # Key transposition logic (WASM)
-│   │   └── musicxml/        # Lightweight MusicXML parsing (WASM, future)
-│   ├── lib/                   @  # 31 modules today (Supabase-backed data layer)
-│   │   ├── supabase.js        @  # Supabase client init (hosted project; local stack for dev; throws if VITE_* missing)
-│   │   ├── auth.js            @  # GoTrue auth helpers
-│   │   ├── songs.js           @  # Song CRUD (hosted Supabase)
-│   │   ├── setlists.js        @  # Setlist CRUD (hosted Supabase)
-│   │   ├── search.js          @  # Local title/artist/genre filters
-│   │   ├── transpose.js       @  # Key transposition
-│   │   ├── readiness.js       @  # Chart readiness checks
-│   │   ├── duration.js        @  # Time/duration helpers
-│   │   ├── gigs.js            @  # Gigs + performance history (Hito 2)
-│   │   ├── annotations.js     @  # Song annotations (Hito 2/3)
-│   │   ├── comments.js        @  # Collaborative comments (Hito 3)
-│   │   ├── bandmates.js       @  # Bandmate management (Hito 3)
-│   │   ├── setlistCollab.js   @  # Shared setlists (Hito 3)
-│   │   ├── notifications.js   @  # Notifications (Hito 3)
-│   │   ├── profiles.js        @  # Public profiles (Hito 4)
-│   │   ├── follows.js         @  # Follows (Hito 4)
-│   │   ├── publicLibrary.js   @  # Public library (Hito 4)
-│   │   ├── moderation.js      @  # Community moderation (Hito 4)
-│   │   ├── orgRepertoire.js   @  # Org/branch repertoire (Hito 4)
-│   │   ├── minors.js          @  # Guardian consent (Hito 4)
-│   │   ├── scaleCatalog.js    @  # Scale catalog (Hito 4)
-│   │   ├── degreeResolver.js  @  # Music theory degree resolver (Hito 4)
-│   │   ├── progressions.js    @  # Chord progressions (Hito 4)
-│   │   ├── services.js        @  # Service planning (Hito 4)
-│   │   ├── rehearsals.js      @  # Rehearsal workflow (Hito 4)
-│   │   ├── preferences.js     @  # Personal preferences/performer adaptations
-│   │   ├── offlineCache.js    @  # IndexedDB read-through cache (Hito 2)
-│   │   ├── offlineQueue.js    @  # Offline write queue (Hito 2)
-│   │   ├── offlineSync.js     @  # Drain queued writes on reconnect (Hito 2)
-│   │   ├── updateManager.js   @  # App update handling (Hito 2)
-│   │   ├── storage.js         @  # Storage/quota management (Hito 2)
-│   │   ├── r2.js              ~  # R2 upload helpers
-│   │   ├── chordpro/
-│   │   │   ├── parser.js      @  # ChordPro text parser (JS)
-│   │   │   └── parser.wasm    ~  # WASM binary (compiled from Rust, future)
-│   │   └── apis/              ~  # dir does not exist yet
-│   │       ├── lrclib.js      # LRCLIB lyrics API
-│   │       ├── musicbrainz.js # MusicBrainz metadata
-│   │       └── spotify.js     # Spotify API
-│   ├── store/                 ~  # dir does not exist (state is React context/hooks today)
-│   │   └── index.js           # Zustand stores
-│   └── utils/                 @  # relativeTime.js today; more planned
-│       ├── relativeTime.js    @  # Relative-time formatting
-│       ├── transposition.js   ~  # Key transposition logic
-│       └── format.js          ~  # Date/number formatters
-├── docs/
-│   ├── technical-spec.md
-│   ├── mvp-scope.md
-│   ├── copyright-policy.md
-│   ├── product-brief.md
-│   └── diagrams/              # archify HTML exports (architecture.html, hito-roadmap.html)
-├── .github/
-│   └── ISSUE_TEMPLATE/
-│       ├── bug_report.md
-│       └── feature_request.md
-├── package.json
-├── vite.config.js
-├── index.html
-├── CONTRIBUTING.md
-├── README.md
-└── .gitignore
+│   └── store/                 # does NOT exist — state lives in React context and hooks
+├── supabase/                  @  # migrations/ (48 files), functions/, seed.sql, config.toml
+├── features/                  @  # 49 Gherkin .feature files (789 scenarios)
+├── tests/e2e/                 @  # Playwright fixtures, global setup, specs/
+├── scripts/                   @  # CI gates, hooks/, smoke/ (26 manual SQL files)
+├── docs/                      @
+├── odd/tasks/                 @  # execution records, one file per work unit
+├── skills/                    @  # cemurm-visual-system, cemurm-uml-diagrams
+├── package.json · vite.config.js · vitest.config.js · playwright.config.js · tsconfig.json
+└── index.html                 @  # entrypoint → src/app/main.jsx
 ```
 
 ## 6. PWA Requirements — *shipped baseline (Hito 2), Workbox build step planned*
 
-> Baseline shipped in Hito 2: `public/sw.js` exists (hand-written service worker) and the offline layer in `src/lib/` is live — IndexedDB read cache (`offlineCache.js`), offline write queue (`offlineQueue.js`), drain on reconnect (`offlineSync.js`), app-update handling (`updateManager.js`), storage management (`storage.js`). `manifest.json`/icons and a Workbox build step are still targets; the table below is the full target, not current state.
+> Baseline shipped in Hito 2: `public/sw.js` exists (hand-written service worker), `public/site.webmanifest` is linked from `index.html` with the 192/512 icons, and the offline layer in `src/offline/` is live — IndexedDB read cache (`cache.js`), offline write queue (`queue.js`), drain on reconnect (`drainer.js`), app-update handling (`updateManager.js`) — plus `src/lib/storage.js`. The remaining target is a Workbox build step; the table below is the full target, not current state.
 
 | Requirement | Implementation |
 |-------------|---------------|
-| Installable | `manifest.json` with icons, `display: standalone` |
-| Offline-capable | Workbox precache + runtime caching strategies |
+| Installable | `site.webmanifest` with icons, `display: standalone` — shipped |
+| Offline-capable | Hand-written `public/sw.js` precache today; Workbox build step planned |
 | Responsive | Tailwind responsive utilities, mobile-first design |
 | Fast | Vite code splitting, lazy-loaded routes, image optimization |
 | Secure | HTTPS enforced, CSP headers, Supabase RLS |
@@ -236,14 +142,22 @@ cemurm/
 
 ## 7. Deployment
 
-> **Current status (verified against `main`):** the data layer runs against a
+> **Current status (2026-12-04, verified against `main` = `2317780`):** development runs against a
 > **local Supabase stack** (`supabase start`, `supabase/config.toml`, API `http://127.0.0.1:54321`)
-> — schema, RLS, GoTrue auth, and RPCs are applied there by `supabase/migrations/` (**44 migrations,
-> `0001`–`0046`, with `0021`/`0022` kept deliberately free**) plus `supabase/seed.sql`. This project is **NOT linked to a hosted
-> Supabase project**; any hosted URL elsewhere in this document is stale and should be read as a
-> plan, not as state. `docs/local-dev.md` is authoritative for the local stack.
+> — schema, RLS, GoTrue auth, and RPCs are applied there by `supabase/migrations/` (**48 files,
+> `0001`–`0051`, with `0022` the one deliberate free gap and `0047`/`0048` claimed by open PRs**) plus
+> `supabase/seed.sql`. A Vercel + hosted Supabase deployment is documented in open PR #595 and is not
+> on `main` yet; `docs/local-dev.md` is authoritative for the local stack.
 >
-> **CI exists** (`.github/workflows/ci.yml`, on push to `main` and every PR): `install --frozen-lockfile → lint → deno check → typecheck → check-test-integrity.sh → test → test:gherkin → build → check-visual-contract.sh` (**visual gate runs LAST**). The table below remains the **deployment plan**; what has actually shipped is recorded in `docs/mvp-scope.md`.
+> **CI exists** (`.github/workflows/ci.yml`, on push to `main` and every PR) and runs 16 steps:
+> `install --frozen-lockfile → lint → deno check 'supabase/functions/**/*.ts' → typecheck →
+> check-test-integrity.sh → pre-tool-guard.selftest.mjs → check-stack-diff.selftest.mjs →
+> check-supabase-config.selftest.mjs → test → test:gherkin → build → check-migrations-unique.sh →
+> check-migrations-destructive.mjs → check-doc-counts.sh → check-supabase-config.mjs →
+> check-visual-contract.sh` (**the gates run after `test` and `build`, visual gate LAST**). E2E is a
+> separate workflow (`.github/workflows/e2e.yml`, Chromium → Firefox → WebKit, chained by `needs`).
+> The table below remains the **deployment plan**; what has actually shipped is recorded in
+> `docs/mvp-scope.md`.
 
 | Service | URL | Notes |
 |---------|-----|-------|
@@ -261,16 +175,19 @@ cemurm/
 ### Environment Variables
 
 ```env
-# Supabase
-VITE_SUPABASE_URL=https://your-project.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=your-publishable-key
+# Supabase — local stack today; a hosted URL belongs to the deployment, not to this repo
+VITE_SUPABASE_URL=http://127.0.0.1:54321
+VITE_SUPABASE_PUBLISHABLE_KEY=<Publishable row from `supabase status`>
 
-# Cloudflare R2
+# Cloudflare R2 — planned, not implemented in the app
 VITE_R2_ACCOUNT_ID=your-account-id
 VITE_R2_BUCKET_NAME=cemurm-files
 
-# External APIs (optional, for search/metadata enrichment)
+# External APIs (optional; mock by default, live only when the flags/credentials are set)
 VITE_SPOTIFY_CLIENT_ID=your-spotify-client-id
+VITE_SPOTIFY_CLIENT_SECRET=your-spotify-client-secret
+VITE_MUSICBRAINZ_LIVE=true
+VITE_LRCLIB_LIVE=true
 ```
 
 ## 8. Free Tier Budget
@@ -532,6 +449,14 @@ The million-user stack is NOT chosen now — choosing Rust + sharding + Temporal
 **Trigger to revisit (reconsider Capacitor/native):** only when a user-facing requirement depends on hardware that Web APIs cannot reach, or store-based distribution becomes mandatory for a paying segment. Neither is in the MVP. Revisit if the congregation projection needs native casting beyond browser mirroring, or if a store-distributed premium tier is required to sell.
 
 ---
+
+> **Superseded in part (2026-10-19).** The maintainer recorded a strategic pivot in
+> `docs/master-plan.md`: a **native app** specialized in live monitoring and live synchronization
+> is now a decided second surface alongside this PWA (`oboe`/`cpal` audio path, P2P stage sync,
+> Verovio MusicXML layout). The PWA is **not retired**, and the reasoning above still governs its
+> client choice — notation rendering, Stage Mode, external display and offline stay web. What no
+> longer holds is the blanket claim that native is rejected for the product. OD-1–OD-3 in the
+> master plan (implementation model, code location, what "monitoring" monitors) are still open.
 
 *This section should be revisited when the team composition changes, the user base exceeds 10k MAU, or a performance bottleneck in parsing is confirmed.*
 

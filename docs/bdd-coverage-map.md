@@ -6,16 +6,29 @@ different investments, and ends with a plain recommendation. It is an audit, not
 reassurance: absence is reported as absence, and every claim of coverage carries a citation
 anyone can open.
 
+> **Status of this audit (2026-12-04).** The audit was produced on 2026-10-03 against
+> **46 feature files / 734 scenarios** and **9 test files / 307 tests**. The tree has moved since:
+> at `main` = `2317780` there are **49 feature files / 789 scenarios** and **50 Vitest files**
+> (45 unit/characterization + 5 Gherkin-tier) plus **1 Playwright spec**. A browser E2E tier now
+> exists (`.github/workflows/e2e.yml`, Chromium → Firefox → WebKit over a real local Supabase), so
+> the "no Playwright dependency" statement in §1 was true when written and is not any more — but
+> the only spec on `main` is a Node-side fixture smoke that never opens a page, and the
+> real-browser setlist spec is still in open PR #458. The headline "0 scenarios execute in CI" is
+> therefore still effectively true. **The per-scenario verdicts and the 32/28/674 split in §2 have
+> not been re-derived**; read them as the 2026-10-03 measurement, not as current numbers.
+
 ## 1. Method and limits
 
 Read this section before the numbers. It defines what the numbers are allowed to mean.
 
 - **Nothing links a test to a scenario.** No `.feature` file is read by any test. There is no
-  `cucumber`, `gherkin`, or `playwright` dependency in `package.json`, no step definitions
-  anywhere in the tree, no `test` block in `vite.config.js` (so Vitest runs in its default
-  `node` environment — no DOM), and CI (`.github/workflows/ci.yml`) runs exactly
-  `pnpm lint → bash scripts/check-visual-contract.sh → pnpm test → pnpm build`. A scenario
-  therefore never executes, and no test can "cover" a scenario by reference.
+  `cucumber`/`gherkin` runner and no step definitions anywhere in the tree; @playwright/test is a
+  devDependency but drives a **separate** E2E tier (`pnpm test:e2e*`, `tests/e2e/specs/`, real
+  local Supabase, three chained browser jobs in `.github/workflows/e2e.yml`), never `pnpm test`.
+  There is no `test` block in `vite.config.js` (so Vitest runs in its default `node` environment —
+  no DOM), and CI (`.github/workflows/ci.yml`) runs 16 steps, of which the test tier is
+  `pnpm test → pnpm test:gherkin → pnpm build`. A scenario therefore never executes, and no test
+  can "cover" a scenario by reference.
 - **The matching is behavioural judgment, made by reading both sides.** A person (this pass:
   an LLM reading the feature files and the test files line by line) asks, per scenario,
   *does any test assert the rule this scenario exists to pin?* That question has no

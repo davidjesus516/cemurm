@@ -103,25 +103,26 @@ native track has no entry in that order yet; it gets one once OD-1–OD-3 are se
 ## 0. State of play — verified, not read from prose
 
 Prose in this repo has drifted. These are the facts, checked against git and code on
-**2026-11-04 at `main` = `d324021`** (originally 2026-09-30 at `762a040`, re-verified 2026-10-02 at
-`e849738`, re-verified 2026-10-12 at `c14e977`, re-verified 2026-11-01 at `86ab810`, and
-re-verified 2026-11-04 after #430 merged `0046`):
+**2026-12-04 at `main` = `2317780`** (originally 2026-09-30 at `762a040`, re-verified 2026-10-02 at
+`e849738`, re-verified 2026-10-12 at `c14e977`, re-verified 2026-11-01 at `86ab810`, re-verified
+2026-11-04 after #430 merged `0046`, and re-verified 2026-12-04 after #587):
 
 | Fact | Value |
 |---|---|
-| `main` | `d324021`, in sync with `origin/main` (was `2e5f497` when the feedback-triage chain merged, `86ab810` at the 2026-11-01 pass, `d3f1269` at the 2026-10-13 re-verification, `a610dd0` before that, and `c14e977` before that) |
-| **Test files on `main`** | **32** — 27 unit/characterization + 5 BDD-tier in `src/test/gherkin/` (was 23 at the 2026-10-12 pass, 17 at `c14e977`, and 9 at `e849738`) |
+| `main` | `2317780`, in sync with `origin/main` (was `d324021` at the 2026-11-04 pass, `2e5f497` when the feedback-triage chain merged, `86ab810` at the 2026-11-01 pass, `c14e977` at the 2026-10-12 pass) |
+| **Test files on `main`** | **50 Vitest files** — 45 unit/characterization + 5 BDD-tier in `src/test/gherkin/` — plus **1 Playwright spec** under `tests/e2e/specs/` (was 32 at the 2026-11-04 pass, 23 at the 2026-10-12 pass) |
 | **`test` script on `main`** | **present** — `package.json` has `build`, `check:visual`, `dev`, `lint`, `preview`, `test`, `test:gherkin`, `test:watch`, `typecheck`, plus the `test:e2e*` family (`test:e2e`, `:ci`, `:chromium`, `:firefox`, `:webkit`, `:debug`, `:headed`) |
-| **CI on `main`** | `install --frozen-lockfile → lint → deno check 'supabase/functions/**/*.ts' → typecheck → check-test-integrity.sh → test → test:gherkin → build → check-migrations-unique.sh → check-visual-contract.sh` (both gates run last on purpose: a gate that precedes `test`/`build` exits 1 under `set -euo pipefail` and marks them SKIPPED) |
-| **E2E on `main`** | **present** — `.github/workflows/e2e.yml`, 3 chained jobs (`e2e-chromium` → `e2e-firefox` → `e2e-webkit`, each gating the next through `needs`) |
+| **CI on `main`** | **16 steps**: `install --frozen-lockfile → lint → deno check 'supabase/functions/**/*.ts' → typecheck → check-test-integrity.sh → pre-tool-guard.selftest.mjs → check-stack-diff.selftest.mjs → check-supabase-config.selftest.mjs → test → test:gherkin → build → check-migrations-unique.sh → check-migrations-destructive.mjs → check-doc-counts.sh → check-supabase-config.mjs → check-visual-contract.sh` (the gates run after `test`/`build` on purpose: a gate that precedes them exits 1 under `set -euo pipefail` and marks them SKIPPED) |
+| **E2E on `main`** | **present** — `.github/workflows/e2e.yml`, 3 chained jobs (`e2e-chromium` → `e2e-firefox` → `e2e-webkit`, each gating the next through `needs`). The single spec today is `tests/e2e/specs/hito1/fixtures-smoke.spec.js`, which asserts fixture shapes in Node and never navigates; the real-browser spec is in open PR #458 |
 | `src/` layout on `main` | post-relocation: `app/`, `data/`, `domain/`, `features/`, `hooks/`, `integrations/`, `lib/` (incl. `lib/storage.js`), `offline/`, `test/`, `ui/`. No `store/` and no `components/` — there is no Zustand |
 | Feature files | **50**, 806 scenarios — was 49 / 789 before `module-activation` landed, 47 / 747 before the internal operations console, 46 / 734 before the feedback-triage feature, 42 / 656 at `8b66394` |
-| Migrations on `main` | **48 files, numbered `0001`–`0051`, with `0022` a deliberate free gap and `0047`/`0048` absent because open PRs claim them** — `main` today is 46 through `0049`; #523 added `0021_identity_account_lifecycle.sql`, #459 added `0049_audience_view.sql`, and this branch adds `0050_onboarding_invite_redemption.sql` and `0051_onboarding_org_creation.sql`. Was 44 through `0046` at the 2026-11-11 pass, 43 through `0045` at the 2026-11-01 pass, 38 through `0040` at the 2026-10-12 pass, and 27 with a gap at `0021` before that |
-| Next free migration number | **`0047`** in this tree, but claimed, not available: open PR #451 (`fix/acl-table-privileges`) carries `0047_public_table_privileges.sql` (#452 and #453 only carry it because they are stacked on #451), and open PR #460 carries `0048_setlist_collaborator_read.sql` — which is why the audience view took `0049`. `0021` is taken (#523), `0022` remains deliberately free; everything from `0036` to `0049` is taken except `0047`/`0048` (`0036_guardian_approve_public_sharing.sql`, `0037_offline_tie_break.sql`, `0038_offboarding_cascade.sql`, `0039_leave_handoff_guard.sql`, `0040_fix_migration_chain_rls.sql`, `0041_gig_shared_read.sql`, `0042_account_export.sql`, `0043_account_erasure.sql`, `0044_account_import.sql`, `0045_respond_member_guard.sql`, `0046_feedback_triage_and_github_link.sql`, `0049_audience_view.sql`) |
+| Migrations on `main` | **48 files, numbered `0001`–`0051`, with `0022` a deliberate free gap and `0047`/`0048` absent because open PRs claim them** — `main` carries `0021_identity_account_lifecycle.sql` (#523), `0049_audience_view.sql` (#459), `0050_onboarding_invite_redemption.sql` and `0051_onboarding_org_creation.sql` (#549). Was 44 through `0046` at the 2026-11-11 pass, 43 through `0045` at the 2026-11-01 pass, 38 through `0040` at the 2026-10-12 pass, and 27 with a gap at `0021` before that |
+| Next free migration number | **`0047`** in this tree, but claimed, not available: open PR #451 (`fix/acl-table-privileges`) carries `0047_public_table_privileges.sql` (#452 and #453 only carry it because they are stacked on #451), and open PR #460 (`feat/acl-setlist-collaborator-read`) carries `0048_setlist_collaborator_read.sql` — both still open on 2026-12-04, which is why the audience view took `0049`. `0021` is taken (#523), `0022` remains deliberately free; everything from `0036` to `0049` is taken except `0047`/`0048` (`0036_guardian_approve_public_sharing.sql`, `0037_offline_tie_break.sql`, `0038_offboarding_cascade.sql`, `0039_leave_handoff_guard.sql`, `0040_fix_migration_chain_rls.sql`, `0041_gig_shared_read.sql`, `0042_account_export.sql`, `0043_account_erasure.sql`, `0044_account_import.sql`, `0045_respond_member_guard.sql`, `0046_feedback_triage_and_github_link.sql`, `0049_audience_view.sql`) |
 | Smoke scripts on `main` | **26**, `scripts/smoke/` from `0021-identity-account-lifecycle.sql` / `0021-plan-freeze.sql` to `0051-onboarding-org-creation.sql`. Not in CI and not wired to any pnpm script — manual, and a smoke filename is not a migration number |
 | Hito 5 | **complete and merged.** Migrations up to `0035` all on `main`; plan-freeze and projection landed as `0034_plan_freeze.sql` / `0035_projection.sql` (renumbered in `07522a0`); #360 added `0036_guardian_approve_public_sharing.sql` |
-| Hito 6 | **privacy slice shipped, four features unstarted** — `offboarding-cascade` (`0038`/`0039`, recorded in `odd/tasks/offboarding-cascade.md`) and `account-data-export-and-erasure` (`0042`–`0044`, all slices closed in `odd/tasks/account-data-export-and-erasure.md`) are on `main`; `export-and-sharing`, `user-onboarding`, `analytics-and-insights` and `cross-organization-event-collaboration` have no implementation |
-| `// @ts-check` opt-ins | **48** files (`git grep -l '@ts-check' origin/main -- 'src/**/*.js'`); `tsc --listFiles` reached **62** `src/` files at `c14e977` and has not been re-measured since |
+| Hito 6 | **mostly shipped; one feature unstarted** — privacy slice: `offboarding-cascade` (`0038`/`0039`, `odd/tasks/offboarding-cascade.md`) and `account-data-export-and-erasure` (`0042`–`0044`, `odd/tasks/account-data-export-and-erasure.md`). Product slice: `export-and-sharing` (#457 sharing, #459 export history, #462 audience view), `user-onboarding` (#545–#549) and `analytics-and-insights` (#547). `cross-organization-event-collaboration` has **no implementation** — the feature file exists and no `cross-org` code does |
+| Hito 7 / F1 | **membership administration shipped, account lifecycle open** — `0021_identity_account_lifecycle.sql` carries the three membership RPCs and `admin_audit_log`; `/organization/members` and `features/organization-members.feature` (13 scenarios) are live, with identity smoke at 21 PASS / 0 FAIL. `profiles.account_status`, the `org_memberships.role` CHECK, broader `FORCE RLS` and administrator suspension/reactivation are **not implemented** |
+| `// @ts-check` opt-ins | **61** files (`git grep -l '@ts-check' -- 'src/**/*.js'` at `2317780`); `tsc --listFiles` reached **62** `src/` files at `c14e977` and has not been re-measured since |
 | `docs/design-system.md` | superseded in part by `skills/cemurm-visual-system/` (PR #235, commit `5547150`); banner added in #238 |
 
 **`docs/mvp-scope.md` was wrong on Hito 5, twice.** It first stated "Nothing from Hito 5 is merged
@@ -526,19 +527,22 @@ took its own PR. Three of them hid a **product decision** that no amount of read
 > make a gate pass *without* changing behaviour is still forbidden (AGENTS.md, delivery workflow
 > clause 3).
 
-## 4. P3 — Hito 6: 99 scenarios, 0 shipped
+## 4. P3 — Hito 6: what shipped, what remains
 
-`docs/mvp-scope.md` marks Hito 6 "not started". Verified: no implementation exists for any of
-its six features.
+> **Status corrected 2026-12-04.** The heading used to read "99 scenarios, 0 shipped" and the
+> table marked five of six features as having no implementation. That was true on 2026-10-03 and
+> is false now: the privacy slice, `export-and-sharing`, `user-onboarding` and
+> `analytics-and-insights` are on `main`. The per-feature rows below are re-derived from the tree
+> at `2317780`; only `cross-organization-event-collaboration` remains unimplemented.
 
-| Feature | Scenarios | Note |
+| Feature | Scenarios | Status on `main` |
 |---|---|---|
-| `analytics-and-insights` | 23 | none |
-| `export-and-sharing` | 23 | ~1 of 23 — OnSong/ChordPro only; no PDF, MusicXML, ABC, QR or share channels |
-| `cross-organization-event-collaboration` | 16 | largest design lift: depends on org model + service planning + shared-setlist collab + repertoire ownership |
-| `user-onboarding` | 16 | none |
-| `account-data-export-and-erasure` | 11 | none |
-| `offboarding-cascade` | 10 | membership model, `former` state and `left_at` (`0001`), `notify_user` and `transfer_setlist_ownership` (`0008`, Hito 3), `withdraw_public_song` and `leave_organization` (`0012`/`0016`, Hito 4) all shipped earlier; the missing pieces were the CASCADE and the branch-visibility read `:37` depends on (corrected 2026-10-14) |
+| `analytics-and-insights` | 23 | **shipped** — `src/features/analytics/`, `src/data/repositories/analytics.js`, `src/domain/analytics/` (#547) |
+| `export-and-sharing` | 23 | **shipped** — four exporters under `src/domain/setlist/exporters/`, share targets (#457), export history (#459) and the audience view (#462) |
+| `cross-organization-event-collaboration` | 16 | **not started** — largest design lift: depends on org model + service planning + shared-setlist collab + repertoire ownership; the feature file exists, no code does |
+| `user-onboarding` | 16 | **shipped** — `src/features/onboarding/`, `src/domain/onboarding/`, migrations `0050`/`0051` (#545–#549) |
+| `account-data-export-and-erasure` | 11 | **shipped** — `0042`–`0044`, `src/data/repositories/account{Export,Erasure,Import}.js` |
+| `offboarding-cascade` | 10 | **shipped** — `0038`/`0039`; see `odd/tasks/offboarding-cascade.md` |
 
 **`offboarding-cascade` correction (2026-10-13).** The `none` this row carried was wrong about the
 code. The reconnaissance for N2 found the feature **mostly built**, with only its cascade absent:
@@ -644,9 +648,9 @@ M5   doc repairs, alongside each slice above
 | **M0b** | ✅ landed — `e267b97` + `e9d41c3`; **307 tests / 9 files as of `e849738`**; 12 root files today plus the `src/test/gherkin/` BDD tier |
 | **M1** | ⛔ **moot, and the outcome inverted the prediction.** The renumbering DID happen — `07522a0` renamed plan_freeze `0021 → 0034` and projection `0022 → 0035`, so `0021`/`0022` stayed free on `main`. The `0020` collision resolved the other way — `0020` to the security fix, feedback renumbered all the way to `0033`. The "next free number is `0029+`" premise was wrong from the start: `0029` was claimed by the guardian family |
 | **M2** | ✅ landed — Hito 5 complete; migrations through `0035`, plan-freeze/projection at `0034`/`0035` |
-| **M3** | ⬜ **still open** — the ten findings A–J, unfixed |
-| **M4** | ⬜ **still open** — Hito 6, 99 scenarios, 0 shipped |
-| **M5** | 🟡 **partly done** — this document, `mvp-scope.md`, `README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `openspec/config.yaml`, `technical-spec.md`, `local-dev.md` repaired 2026-09-30. Still open: `odd/tasks/hito4-remaining.md`, and the branch-only `cemurm-brand-landing.md` |
+| **M3** | ✅ **done** — all ten findings A–J have their fix on `main` (see §3; D landed via #365/#366) |
+| **M4** | 🟡 **mostly done** — Hito 6 privacy slice, export/sharing, onboarding and analytics shipped; only `cross-organization-event-collaboration` remains |
+| **M5** | 🟡 **partly done** — this document, `mvp-scope.md`, `README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `openspec/config.yaml`, `technical-spec.md`, `local-dev.md` repaired 2026-09-30 and re-synced 2026-12-04. Still open: `odd/tasks/hito4-remaining.md`, and the branch-only `cemurm-brand-landing.md` |
 
 **The order that actually remains, 2026-10-12:**
 
@@ -654,11 +658,12 @@ M5   doc repairs, alongside each slice above
 N0  ✅ DONE — the visual gate passes on `main` (12 rules, 0 failing; ratchet step 1 landed)
 N1  ✅ DONE — finding D: the offline tie-break rule. 2 chained PRs, both merged:
     WU1 migration `0037` + smoke (#365); WU2/WU3 client + spec + docs (#366).
-N2  Hito 6 privacy slice: offboarding-cascade, then
-    account-data-export-and-erasure                              ← obligations, not features
-N3  Hito 6 product slice: export-and-sharing, user-onboarding,
+N2  ✅ DONE — Hito 6 privacy slice: offboarding-cascade, then
+    account-data-export-and-erasure
+N3  ✅ DONE — Hito 6 product slice: export-and-sharing, user-onboarding,
     analytics-and-insights
 N4  cross-organization-event-collaboration                      ← last; needs four surfaces stable
+    (the only Hito 6 feature still unimplemented)
 N5  remaining doc rot, alongside whatever slice is open
 ```
 

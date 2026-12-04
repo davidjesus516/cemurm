@@ -17,7 +17,7 @@
 
 ## Feature → Hito Mapping
 
-Forty-six of the 48 BDD features (`features/*.feature` — 776 scenarios in total) are assigned to a hito; `feedback-triage` and `internal-operations-console` are not assigned yet. Two features are documented splits (see below). The four `education-*` features (`education-courses-and-exercises`, `education-enrollment`, `education-student-progress`, `education-teaching-assignments`, 67 scenarios) are **assigned to Hito 8** as a native expansion under ADR-012 — the scope decision is closed, not pending. Assignments follow dependency logic: a feature ships in the same or a later hito than the features it depends on; prerequisites land early; tightly-coupled surfaces are grouped. `practice-mode` is the only feature split across hitos by *surface slice* — Hito 1 ships a thin practice-view slice, the full surface (metronome, auto-scroll, session tracking) is Hito 3. `song-lifecycle` is partially split by *scenario class*: Hito 1 covers the state-model scenarios (draft/ready/retired/deleted), and the version-history/rollback and duplicate/merge scenarios are deferred to Hito 3 — same feature file, two maturity tiers (see Hito 1 and Hito 3 notes).
+Forty-seven of the 49 BDD features (`features/*.feature` — 789 scenarios in total) are assigned to a hito; `feedback-triage` (13 scenarios) and `internal-operations-console` (29) are not assigned yet. Two features are documented splits (see below). The four `education-*` features (`education-courses-and-exercises`, `education-enrollment`, `education-student-progress`, `education-teaching-assignments`, 67 scenarios) are **assigned to Hito 8** as a native expansion under ADR-012 — the scope decision is closed, not pending. Assignments follow dependency logic: a feature ships in the same or a later hito than the features it depends on; prerequisites land early; tightly-coupled surfaces are grouped. `practice-mode` is the only feature split across hitos by *surface slice* — Hito 1 ships a thin practice-view slice, the full surface (metronome, auto-scroll, session tracking) is Hito 3. `song-lifecycle` is partially split by *scenario class*: Hito 1 covers the state-model scenarios (draft/ready/retired/deleted), and the version-history/rollback and duplicate/merge scenarios are deferred to Hito 3 — same feature file, two maturity tiers (see Hito 1 and Hito 3 notes).
 
 ### Hito 1 — Core Viewer + Auth
 - `authentication-and-profiles`
@@ -136,9 +136,9 @@ dependency direction, which is the real constraint.
 - [x] React app with Vite, Tailwind, and React Router
 - [x] Supabase Auth integration (email/password live; Google + GitHub OAuth pending — all external providers are disabled in `supabase/config.toml`)
 - [x] ChordPro parser (text → structured data) and renderer (structured data → styled React components)
-- [x] Song CRUD: create, read, update, delete songs (hosted Supabase — `src/lib/songs.js`)
-- [x] Setlist CRUD: create setlists, add/remove/reorder songs (hosted Supabase — `src/lib/setlists.js`)
-- [x] Basic search: filter songs by title, artist, genre (local filters — `src/lib/search.js`)
+- [x] Song CRUD: create, read, update, delete songs (`src/data/repositories/songs.js`; originally against hosted Supabase, now the local stack)
+- [x] Setlist CRUD: create setlists, add/remove/reorder songs (`src/data/repositories/setlists.js`)
+- [x] Basic search: filter songs by title, artist, genre (local filters — `src/domain/library/search.js`)
 - [x] Basic practice view: render a song at the performer's chosen practice key and tempo (a thin slice of the practice-mode surface; the full metronome, auto-scroll, and session-tracking analytics are deferred to a later hito)
 - [x] Responsive layout: works on desktop, tablet, and mobile
 - [x] Database schema deployed with RLS policies (48 tables, 6 enums, 34 policies — `supabase/migrations/`)
@@ -309,7 +309,7 @@ A musician performing live connects a MIDI controller. When they switch songs in
 
 ## Hito 6 — Beta Polish (Months 11–12)
 
-**Implementation status: not started.**
+**Implementation status (2026-12-04): mostly shipped.** The privacy slice is complete — `offboarding-cascade` (`0038`/`0039`) and `account-data-export-and-erasure` (`0042`–`0044`) — and so are `export-and-sharing` (#457, #459, #462), `user-onboarding` (#545–#549) and `analytics-and-insights` (#547). `cross-organization-event-collaboration` has no implementation. The non-BDD deliverables (Lighthouse audit, WCAG audit, beta documentation, telemetry dashboard, error boundaries) remain open.
 
 ### Objectives
 - Optimize performance across all devices
@@ -323,9 +323,12 @@ A musician performing live connects a MIDI controller. When they switch songs in
 - [ ] UI polish: animations, transitions, loading states
 - [ ] Bug fix sprint from beta feedback
 - [ ] Beta documentation: user guide, FAQ, keyboard shortcuts reference
-- [ ] Onboarding flow: first-time user tutorial
+- [x] Onboarding flow: first-time user tutorial (`features/user-onboarding.feature`; #545/#546/#549)
 - [ ] Error boundaries and graceful degradation
-- [ ] Analytics dashboard (privacy-respecting, e.g., Plausible)
+- [ ] Analytics dashboard (privacy-respecting product telemetry — distinct from the shipped user-facing `analytics-and-insights`)
+- [x] Account data export/erasure (`0042`–`0044`; `features/account-data-export-and-erasure.feature`)
+- [x] Offboarding cascade (`0038`/`0039`; `features/offboarding-cascade.feature`)
+- [x] Export and sharing (`features/export-and-sharing.feature`; #457, #459, #462)
 
 ### BDD coverage
 The first-time welcome flow is specified in `features/user-onboarding.feature`. Pre-release data-compliance surfaces — full account export/erasure and the org member offboarding cascade — are specified in `features/account-data-export-and-erasure.feature` and `features/offboarding-cascade.feature`. User-facing repertoire/practice analytics (most-used songs, repertoire growth, practice hours) that aggregate data produced in earlier hitos (setlists from Hito 1, practice sessions from Hito 3, gigs from Hito 2) are specified in `features/analytics-and-insights.feature` (distinct from the product-telemetry dashboard above). Setlist/repertoire export and sharing in printable and interoperable formats are specified in `features/export-and-sharing.feature`. The most advanced coordination surface — cross-organization events that preserve each org's repertoire privacy and ownership — is specified in `features/cross-organization-event-collaboration.feature`; it is last because it depends on the org model (Hito 4), service planning (Hito 4/5), shared-setlist collaboration (Hito 3), and repertoire ownership (Hito 1) being in place.
@@ -342,10 +345,13 @@ A beta tester installs the PWA on their phone, goes through the onboarding tutor
 
 ## Hito 7 — Identity & Org Admin (post-beta, F1)
 
-**Implementation status: not started.** This is the hinge of the institutional expansion (ADR-012):
-`org_memberships` has `grant select` only (`0016:552`) and the sole writer is the self-only
-`private.org_leave` (`0016:437`), so no screen can add a member, change a role or remove a third
-party today.
+**Implementation status (2026-12-04): membership administration shipped; the rest of F1 is open.**
+`0021_identity_account_lifecycle.sql` adds `admin_audit_log` and the three `SECURITY DEFINER`
+membership RPCs (`add_org_member`, `change_member_role`, `remove_org_member`), surfaced at
+`/organization/members` and specified by `features/organization-members.feature` (13 scenarios). The
+identity smoke records **21 PASS / 0 FAIL**. Still open: account creation and status
+(`profiles.account_status` is absent from the tree), the `org_memberships.role` CHECK, broader
+`FORCE ROW LEVEL SECURITY`, and administrator suspension/reactivation.
 
 ### Objectives
 - Give organizations the three missing membership mutations through `SECURITY DEFINER` RPCs
@@ -353,11 +359,13 @@ party today.
 - Make the roster and account status administrable from the UI
 
 ### Deliverables
-- [ ] Private cores `add_org_member_core`, `change_member_role_core`, `remove_org_member_core` plus thin public wrappers
-- [ ] `admin_audit_log` (append-only) and the `org_memberships.role` CHECK
+- [x] Private cores `add_org_member_core`, `change_member_role_core`, `remove_org_member_core` plus thin public wrappers (`0021_identity_account_lifecycle.sql`)
+- [x] `admin_audit_log` (append-only)
+- [ ] The `org_memberships.role` CHECK
 - [ ] `profiles.account_status`, `profiles.created_at` and `FORCE ROW LEVEL SECURITY` on the tables the phase touches
-- [ ] `/organization/members` and `/settings/accounts`
-- [ ] Smoke `scripts/smoke/<número>-identity.sql` (the filename takes the migration number; it is contested, see `docs/database-schema-ampliacion.md` §9)
+- [x] `/organization/members`
+- [ ] `/settings/accounts`
+- [x] Smoke `scripts/smoke/0021-identity-account-lifecycle.sql`
 
 ### BDD coverage
 Membership administration is specified by the new `features/organization-members.feature` (~12
@@ -453,6 +461,10 @@ location; F8 depends on F3–F7 being complete.
 | 2026-10-02 | #276 | `docs`: merge-queue drain findings recorded — backlog items 10–14 plus `odd/tasks/merge-queue-drain-and-findings.md` | Merged |
 | 2026-10-10 | #344 | migrations: plan-freeze and projection renumbered past the feedback migration — `0021_plan_freeze.sql` → `0034_plan_freeze.sql`, `0022_projection.sql` → `0035_projection.sql`; `0020` kept, next free `0036` | Merged |
 | 2026-10-11 → 2026-10-12 | drain | PR-queue drain on `main`: CI gained `typecheck` + `check-test-integrity.sh` + `test:gherkin` and the visual gate moved to the end, so the workflow no longer aborts before `test`/`build`; the gate itself is green (12 rules, 0 failing) | Merged |
+| 2026-11-25 → 2026-11-28 | #457, #459, #462 | Hito 6: setlist sharing targets, export history and the audience view | Merged |
+| 2026-11-27 | #545, #546, #549 | Hito 6: onboarding RPC, UI and gap fixes | Merged |
+| 2026-11-27 | #547 | Hito 6: user-facing analytics and insights | Merged |
+| 2026-12-01 | #587 | auth: `VITE_SUPABASE_PUBLISHABLE_KEY` replaces the legacy anon JWT | Merged |
 
 ### Planned vs. implemented (as of 2026-10-12, against `main` = `bcd7550`; originally 2026-09-30 against `762a040`)
 
@@ -467,6 +479,6 @@ location; F8 depends on F3–F7 being complete.
 - **Hito 3 — Collaboration: complete.** Band collaboration (shared setlists, bandmates, comments) and notifications shipped and archived (`openspec/changes/archive/2026-09-18-hito-3-band-collaboration/`, `2026-09-19-hito-3-notifications/`). Outstanding from the original feature list: MusicXML/ABC notation, thematic collections, and the full practice-mode surface.
 - **Hito 4 — Basic Community: complete.** Public library (S4.1 #125–#127), contributions/profiles/follows (S4.2 #131/#136), music theory (#137), community moderation (#138), org repertoire (#139), minors & guardian consent, service planning, and rehearsal workflow are merged on main (migrations through `0019_rehearsal_workflow.sql`). The URL-importer deliverable is not shipped — it rides Hito 5's integrations surface.
 - **Hito 5 — Integrations: complete.** All ten features are merged on `main`: migrations `0023`–`0033` plus the renumbered `0034`/`0035` (`main` carries 33 files numbered `0001`–`0035`). Plan-freeze landed via #192/#193 (as `0034_plan_freeze.sql` since #344), congregation projection via #181/#182/#186/#188/#189 (as `0035_projection.sql` since #344), in-app feedback via #190/#191/#228 (as `0033_feedback.sql` after two renumberings), and the earlier `0023`–`0028` run via #147/#148/#155/#156/#159/#165. ODD execution records exist in `odd/tasks/hito5-*.md`; the one gap is `external-display`, which has no ODD record yet. Deliverable-level caveats: the Spotify/MusicBrainz/LRCLIB clients run against a deterministic **mock** until live flags are set, and the OBS overlay is token-gated with no deploy pipeline behind it.
-- **Hito 6 — Beta Polish: not started.** No implementation for any of its six features. Planned for months 11–12; `docs/master-plan.md` §4 sequences it by privacy obligation first (`offboarding-cascade`, `account-data-export-and-erasure`).
-- **Hito 7 — Identity & Org Admin: not started.** ADR-012 F1. The membership RPCs (`add_org_member`, `change_member_role`, `remove_org_member`), `admin_audit_log` and `/organization/members` are the prerequisite for every enrollment path.
+- **Hito 6 — Beta Polish: mostly shipped.** Privacy slice complete (`offboarding-cascade` `0038`/`0039`; `account-data-export-and-erasure` `0042`–`0044`), plus `export-and-sharing` (#457, #459, #462), `user-onboarding` (#545–#549) and `analytics-and-insights` (#547). `cross-organization-event-collaboration` has no implementation; the non-BDD polish deliverables remain open.
+- **Hito 7 — Identity & Org Admin: membership administration shipped, remaining F1 open.** `0021_identity_account_lifecycle.sql` carries the three membership RPCs and `admin_audit_log`; `/organization/members` and the 13-scenario `organization-members` feature are live. Account creation/status, the `role` constraint, broader `FORCE RLS` and administrator suspension/reactivation are not implemented.
 - **Hito 8 — Education & Institutional: not started.** ADR-012 F3–F8 (with F2 as its opening prerequisite). No migration, no bucket and no institutional UI exists yet; `docs/database-schema-ampliacion.md` is specification, not applied code.
