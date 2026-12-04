@@ -94,10 +94,11 @@ feature — it is scattered, 28 scenarios across 9 features, closed by five unte
    semantics anywhere (`grep` over `features/` finds no such wording). This is BDD silence in
    the other direction: tests without a spec, roughly a tenth of the suite.
 3. **Some of the contract has no implementation to test.** The three `education-*` features
-   (46 scenarios) are assigned to no hito (`docs/mvp-scope.md:18`) and no education code was
-   found in `src/**`. Hito 6 is "Implementation status: not started"
-   (`docs/mvp-scope.md:245`), and no analytics / offboarding / erasure / data-export code was
-   found either. Range-profile detection in `personal-preferences-and-adaptations` (six
+   (46 scenarios) had no hito assigned when this audit was written (`docs/mvp-scope.md` now places
+   them in Hito 8) and no education code was found in `src/**`. At the time of this audit Hito 6 was "Implementation status: not started",
+   and no analytics / offboarding / erasure / data-export code was found either — that has since
+   changed (privacy, export and sharing, onboarding and analytics are on `main`; see
+   `docs/mvp-scope.md`). Range-profile detection in `personal-preferences-and-adaptations` (six
    scenarios from line 246) has no implementation under any name. Neither option B nor option
    C can verify behaviour that does not exist.
 

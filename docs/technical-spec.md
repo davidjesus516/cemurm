@@ -18,7 +18,7 @@ flowchart LR
     Wasm["WASM modules<br/>Rust to wasm-pack"] -. planned .-> DomainLibs
 ```
 
-The diagram above is the current state: the PWA talks to the **local Supabase stack** via `supabase-js` and keeps an offline layer (service worker + IndexedDB) plus domain libraries client-side; migrations are applied locally by `supabase/migrations/` — **48 files, `0001`–`0051`**, with `0022` the one deliberate free gap and `0047`/`0048` absent because open PRs claim them. Dashed nodes are planned (the native pivot and future phases). For interactive versions, see [architecture diagram](docs/diagrams/architecture.html) and [hito roadmap](docs/diagrams/hito-roadmap.html) (archify HTML exports).
+The diagram above is the current state: the PWA talks to the **local Supabase stack** via `supabase-js` and keeps an offline layer (service worker + IndexedDB) plus domain libraries client-side; migrations are applied locally by `supabase/migrations/` — **48 files, `0001`–`0051`**, with `0022` the one deliberate free gap and `0047`/`0048` absent because open PRs claim them. Dashed nodes are planned (the native pivot and future phases). Production is the same PWA served by Vercel against hosted Supabase (PR #595); the local stack remains the development target. For interactive versions, see [architecture diagram](docs/diagrams/architecture.html) and [hito roadmap](docs/diagrams/hito-roadmap.html) (archify HTML exports).
 
 ## 3. Tech Stack
 
@@ -146,8 +146,10 @@ cemurm/
 > **local Supabase stack** (`supabase start`, `supabase/config.toml`, API `http://127.0.0.1:54321`)
 > — schema, RLS, GoTrue auth, and RPCs are applied there by `supabase/migrations/` (**48 files,
 > `0001`–`0051`, with `0022` the one deliberate free gap and `0047`/`0048` claimed by open PRs**) plus
-> `supabase/seed.sql`. A Vercel + hosted Supabase deployment is documented in open PR #595 and is not
-> on `main` yet; `docs/local-dev.md` is authoritative for the local stack.
+> `supabase/seed.sql`. Production runs on Vercel (`cemurm.vercel.app`) against hosted Supabase; the
+> deployment record lands in PR #595, and the open production items are #583 (migration ledger and
+> grants) and #584 (auth redirects and Edge Functions). `docs/local-dev.md` is authoritative for the
+> local stack.
 >
 > **CI exists** (`.github/workflows/ci.yml`, on push to `main` and every PR) and runs 16 steps:
 > `install --frozen-lockfile → lint → deno check 'supabase/functions/**/*.ts' → typecheck →
@@ -156,8 +158,8 @@ cemurm/
 > check-migrations-destructive.mjs → check-doc-counts.sh → check-supabase-config.mjs →
 > check-visual-contract.sh` (**the gates run after `test` and `build`, visual gate LAST**). E2E is a
 > separate workflow (`.github/workflows/e2e.yml`, Chromium → Firefox → WebKit, chained by `needs`).
-> The table below remains the **deployment plan**; what has actually shipped is recorded in
-> `docs/mvp-scope.md`.
+> The table below records the providers: Vercel and hosted Supabase serve production, while Cloudflare
+> R2 and DNS remain planned. What has actually shipped is recorded in `docs/mvp-scope.md`.
 
 | Service | URL | Notes |
 |---------|-----|-------|

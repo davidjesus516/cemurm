@@ -16,7 +16,7 @@ CEMURM lets individual musicians and bands organize their song libraries, create
 | Music Notation | ChordPro (custom JS parser — live); MusicXML (OSMD), ABC (abcjs) planned |
 | Offline | Service worker (`public/sw.js`) + IndexedDB read cache, offline write queue, background-sync drain — shipped (Hito 2) |
 | APIs | LRCLIB, MusicBrainz, Spotify — enrichment clients shipped (Hito 5, migration `0026`), default to a deterministic **mock** until live flags are set |
-| Deployment | Development runs on the local stack (Vite + `supabase start`). A Vercel + hosted Supabase deployment is documented in open PR #595, not on `main` yet. CI is a 16-step chain (`.github/workflows/ci.yml`, push to `main` + every PR); E2E is a separate three-browser workflow (`.github/workflows/e2e.yml`) |
+| Deployment | Production runs on Vercel (`cemurm.vercel.app`) with hosted Supabase; local development uses the local stack (Vite + `supabase start`). The deployment record and the open production items are in PR #595, #583 and #584. CI is a 16-step chain (`.github/workflows/ci.yml`, push to `main` + every PR); E2E is a separate three-browser workflow (`.github/workflows/e2e.yml`) |
 
 ## Quick Start
 

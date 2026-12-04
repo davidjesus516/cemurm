@@ -349,7 +349,8 @@ A beta tester installs the PWA on their phone, goes through the onboarding tutor
 `0021_identity_account_lifecycle.sql` adds `admin_audit_log` and the three `SECURITY DEFINER`
 membership RPCs (`add_org_member`, `change_member_role`, `remove_org_member`), surfaced at
 `/organization/members` and specified by `features/organization-members.feature` (13 scenarios). The
-identity smoke records **21 PASS / 0 FAIL**. Still open: account creation and status
+identity smoke records **21 PASS / 0 FAIL**, and a caller-only, read-only `/settings/accounts`
+summary is live. Still open: account creation and status
 (`profiles.account_status` is absent from the tree), the `org_memberships.role` CHECK, broader
 `FORCE ROW LEVEL SECURITY`, and administrator suspension/reactivation.
 
@@ -364,11 +365,12 @@ identity smoke records **21 PASS / 0 FAIL**. Still open: account creation and st
 - [ ] The `org_memberships.role` CHECK
 - [ ] `profiles.account_status`, `profiles.created_at` and `FORCE ROW LEVEL SECURITY` on the tables the phase touches
 - [x] `/organization/members`
-- [ ] `/settings/accounts`
+- [x] `/settings/accounts` — caller-only, read-only account and membership summary
+- [ ] Administrator account-status controls in `/settings/accounts`
 - [x] Smoke `scripts/smoke/0021-identity-account-lifecycle.sql`
 
 ### BDD coverage
-Membership administration is specified by the new `features/organization-members.feature` (~12
+Membership administration is specified by `features/organization-members.feature` (13
 scenarios): roster by branch, role filter, role change, reactivation of a `former` member and the
 three separation-of-duties negatives. BDD lands before the migration (entry rule).
 

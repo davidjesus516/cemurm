@@ -1,6 +1,6 @@
 # CEMURM — Local Development (Supabase stack)
 
-The app runs against a **local Supabase stack** (PostgreSQL 17, GoTrue auth, owner-scoped RLS). This project is NOT linked to a hosted Supabase project — verification and development are local-only today.
+Development uses a **local Supabase stack** (PostgreSQL 17, GoTrue auth, owner-scoped RLS). Production runs on Vercel against hosted Supabase; the deployment record is in PR #595. This guide covers the local stack only.
 
 ## Prerequisites
 
