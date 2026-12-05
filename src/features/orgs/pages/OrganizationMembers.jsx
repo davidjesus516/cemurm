@@ -5,6 +5,8 @@ import * as orgMembers from '../../../data/repositories/orgMembers.js'
 import * as orgRepertoire from '../../../data/repositories/orgRepertoire.js'
 import { searchProfiles } from '../../../data/repositories/profiles.js'
 import { rolesAssignableBy } from '../orgRoles.js'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { useConfirm } from '../../../hooks/shared/useConfirm.js'
 
 const ADMIN_ROLES = ['org_owner', 'org_admin']
 
@@ -50,6 +52,7 @@ export default function OrganizationMembers() {
   const [actionError, setActionError] = useState('')
   const [notice, setNotice] = useState('')
   const [pendingUserId, setPendingUserId] = useState('')
+  const { requestConfirm, confirmProps } = useConfirm()
 
   // Add-member form
   const [query, setQuery] = useState('')
@@ -148,18 +151,18 @@ export default function OrganizationMembers() {
   }
 
   function handleRemove(member) {
-    if (
-      !window.confirm(
-        `Remove ${memberName(member)} from this organization? Their history is preserved.`,
-      )
-    ) {
-      return
-    }
-    return runMutation(
-      member.userId,
-      () => orgMembers.removeOrgMember(selectedOrgId, member.userId),
-      `${memberName(member)} was removed.`,
-    )
+    requestConfirm({
+      title: 'Remove member',
+      description: `Remove ${memberName(member)} from this organization? Their history is preserved.`,
+      action: 'Remove',
+      cancelLabel: 'Cancel',
+      onAction: () =>
+        runMutation(
+          member.userId,
+          () => orgMembers.removeOrgMember(selectedOrgId, member.userId),
+          `${memberName(member)} was removed.`,
+        ),
+    })
   }
 
   async function handleSearch(e) {
@@ -388,6 +391,7 @@ export default function OrganizationMembers() {
           </button>
         </form>
       </section>
+      {confirmProps && <ConfirmDialog {...confirmProps} />}
     </div>
   )
 }
