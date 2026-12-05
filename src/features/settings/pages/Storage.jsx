@@ -14,6 +14,8 @@ import {
 } from '../../../offline/cache.js'
 import { isUserAuthoredKvEntry, parseCacheName, planEviction } from '../../../lib/storage.js'
 import { formatBytes } from '../../../domain/library/formatBytes.js'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { useConfirm } from '../../../hooks/shared/useConfirm.js'
 
 const WARN_RATIO = 0.9 // navigator.storage.estimate() usage/quota warning threshold
 const CLEAR_RATIO = 0.75 // cleanup frees until usage drops below 75% of quota
@@ -65,6 +67,7 @@ export default function Storage() {
   const [message, setMessage] = useState('')
   const [cacheStats, setCacheStats] = useState([])
   const [kvRows, setKvRows] = useState([])
+  const { requestConfirm, confirmProps } = useConfirm()
 
   const load = useCallback(async () => {
     setBusy(true)
@@ -128,25 +131,32 @@ export default function Storage() {
     await cacheMetaRemove(name)
   }
 
-  async function clearCategory(cat) {
-    if (!window.confirm(`Clear the cached ${cat.label} copies? Underlying songs, setlists, and gigs stay saved.`)) return
-    setBusy(true)
-    setError('')
-    setMessage('')
-    try {
-      for (const s of cacheStats) if (s.category === cat.id) await deleteCache(s.name)
-      for (const r of kvRows) {
-        if (!cat.kvPrefixes.some((p) => r.key.startsWith(p))) continue
-        if (isUserAuthoredKvEntry({ key: r.key, value: r.value })) continue
-        await offlineRemove(r.key)
-      }
-      await load()
-      setMessage(`${cat.label} cache cleared.`)
-    } catch (e) {
-      setError(e.message)
-    } finally {
-      setBusy(false)
-    }
+  function clearCategory(cat) {
+    requestConfirm({
+      title: `Clear ${cat.label} cache`,
+      description: `Clear the cached ${cat.label} copies? Underlying songs, setlists, and gigs stay saved.`,
+      action: 'Clear',
+      cancelLabel: 'Cancel',
+      onAction: async () => {
+        setBusy(true)
+        setError('')
+        setMessage('')
+        try {
+          for (const s of cacheStats) if (s.category === cat.id) await deleteCache(s.name)
+          for (const r of kvRows) {
+            if (!cat.kvPrefixes.some((p) => r.key.startsWith(p))) continue
+            if (isUserAuthoredKvEntry({ key: r.key, value: r.value })) continue
+            await offlineRemove(r.key)
+          }
+          await load()
+          setMessage(`${cat.label} cache cleared.`)
+        } catch (e) {
+          setError(e.message)
+        } finally {
+          setBusy(false)
+        }
+      },
+    })
   }
 
   async function handleCleanup() {
@@ -257,6 +267,7 @@ export default function Storage() {
           </tbody>
         </table>
       </div>
+      {confirmProps && <ConfirmDialog {...confirmProps} />}
     </div>
   )
 }
