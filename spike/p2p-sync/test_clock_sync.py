@@ -358,6 +358,27 @@ os.chmod(target, 0o755)
                     with self.assertRaises(ProcessLookupError):
                         os.kill(int((root / node).read_text()), 0)
 
+    def test_reused_raw_artifacts_do_not_keep_old_tail(self):
+        # Linux fopen(/dev/fd/N, 'w') truncates; some /dev/fd variants only
+        # duplicate the descriptor, so the supervisor must truncate under lock.
+        with tempfile.TemporaryDirectory(prefix='p2p-reused-') as tmp:
+            output = pathlib.Path(tmp) / 'run.csv'
+            for node in ('master', 'slave1', 'slave2'):
+                pathlib.Path(str(output) + '.' + node).write_text('OLD' * 100000)
+            result = subprocess.run(['bash', str(ROOT / 'test_heartbeat.sh'), '1',
+                                     str(output)], capture_output=True, text=True, timeout=25)
+            self.assertIn(result.returncode, (0, 1))
+            self.assertNotIn('INVALID', result.stdout + result.stderr)
+            for node in ('master', 'slave1', 'slave2'):
+                raw = pathlib.Path(str(output) + '.' + node).read_text()
+                self.assertNotIn('OLD', raw)
+                self.assertTrue(raw.startswith(','.join(FIELDS) + '\n'))
+                self.assertGreater(raw.count('\n'), 20)
+                if node == 'master':
+                    master_samples = raw.count('\n') - 1
+                else:
+                    self.assertEqual(raw.count('\n') - 1, 2 * master_samples)
+
     def test_ready_can_arrive_in_chunks(self):
         with tempfile.TemporaryDirectory(prefix='p2p-ready-chunks-') as tmp:
             root = pathlib.Path(tmp)

@@ -88,6 +88,11 @@ if binary_dir:
     except (OSError, ValueError):
         print('Output artifacts must be regular files, not symlinks', file=sys.stderr)
         sys.exit(1)
+    # /dev/fd may duplicate an FD without honoring C fopen's O_TRUNC on BSD.
+    # Clear previous raw evidence explicitly while all four locks are held.
+    for path in paths[1:]:
+        os.ftruncate(handles[path], 0)
+        os.lseek(handles[path], 0, os.SEEK_SET)
     # Pass pinned inodes, never reopen user-controlled pathnames for writing.
     raw_path = lambda node: '/dev/fd/' + str(handles[output + '.' + node])
     session = uuid.uuid4().hex
