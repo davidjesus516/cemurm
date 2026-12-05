@@ -254,9 +254,10 @@ A new user browses the public library, finds "Amazing Grace" in ChordPro format,
 **Implementation status: complete (re-verified 2026-10-12 against `main` = `bcd7550`; originally
 2026-09-30 against `762a040`).** All ten
 Hito 5 features are implemented and merged. `main` carries 33 migrations numbered `0001`–`0035`:
-`0023`–`0033` plus the renumbered `0034_plan_freeze.sql` and `0035_projection.sql`. The `0021`/`0022`
-slots are free — they held the plan-freeze and projection migrations until #344 (2026-10-10) moved
-them past the feedback migration, alongside the earlier `0023`–`0028` run:
+`0023`–`0033` plus the renumbered `0034_plan_freeze.sql` and `0035_projection.sql`. `0022` is the
+one deliberate free gap — it held the projection migration until #344 (2026-10-10) moved it past the
+feedback migration, alongside the earlier `0023`–`0028` run. `0021` is **not** free: the plan-freeze
+migration left it in 2026-10-10 and `0021_identity_account_lifecycle.sql` (#523) took it in November:
 
 | Capability | Migration | Landed in |
 |---|---|---|
