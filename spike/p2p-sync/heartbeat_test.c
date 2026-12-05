@@ -77,7 +77,7 @@ int main(int argc, char *argv[])
 			     " [--output path] [--master-ip ip] [--node-id id] [--iface ip]"
 			     " [--session token] [--managed] [--ready]");
 			puts("--session: isolate multicast runs (1-63 non-whitespace characters).\n"
-			     "--managed: slave waits for matching END, not duration; requires --session.\n"
+			     "--managed: requires --session; missing END fails after duration + 10s.\n"
 			     "--ready: slave prints READY after joining multicast.");
 			return 0;
 		}
@@ -207,8 +207,9 @@ int main(int argc, char *argv[])
 		int sync_sock = socket(AF_INET, SOCK_DGRAM, 0);
 		if (sync_sock < 0) { perror("socket SYNC"); close(sock); fclose(csv); return 1; }
 		if (ready) { puts("READY"); fflush(stdout); }
-		double end = now_seconds() + (double)duration;
-		while (running && (managed || now_seconds() < end)) {
+		int ended = 0;
+		double end = now_seconds() + (double)duration + (managed ? 10.0 : 0.0);
+		while (running && now_seconds() < end) {
 			ssize_t n = recvfrom(sock, buf, sizeof(buf) - 1, 0,
 					     (struct sockaddr *)&src, &slen);
 			if (n > 0) {
@@ -218,7 +219,7 @@ int main(int argc, char *argv[])
 				char token[64] = "";
 				if (src.sin_addr.s_addr != inet_addr(master_ip)) continue;
 				if (managed && sscanf(buf, "END %63s", token) == 1 &&
-				    strcmp(token, session) == 0) break;
+				    strcmp(token, session) == 0) { ended = 1; break; }
 				token[0] = '\0';
 				if (sscanf(buf, "HB %d %lf %63s", &seq, &ts, token) >= 2 &&
 				    strcmp(token, session) == 0) {
@@ -247,6 +248,8 @@ int main(int argc, char *argv[])
 						ssize_t size = recvfrom(sync_sock, reply, sizeof(reply) - 1, 0,
 						                        (struct sockaddr *)&peer, &plen);
 						double t4 = now_seconds();
+						/* select readiness does not bound scheduling/recv delay. */
+						if (t4 > deadline) break;
 						if (size <= 0) continue;
 						reply[size] = '\0';
 						int sample;
@@ -264,6 +267,10 @@ int main(int argc, char *argv[])
 			}
 		}
 		close(sync_sock);
+		if (managed && !ended) {
+			fprintf(stderr, "Missing managed END\n");
+			close(sock); fclose(csv); return 1;
+		}
 	}
 
 	close(sock);

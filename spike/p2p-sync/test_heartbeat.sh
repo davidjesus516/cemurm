@@ -7,6 +7,9 @@ if [[ "${1:-}" == --help ]]; then
   echo 'PASS requires heartbeat and complete two-way samples from slave1 and slave2;'
   echo 'every |offset| + uncertainty must be <= 0.5ms. Inconclusive exits 1.'
   echo 'Live runs use unique multicast sessions, explicit slave READY and master END.'
+  echo 'Requires cc, Python 3 and flock; same output (including default) rejects concurrent writers.'
+  echo 'READY/END timeout is 5s; teardown escalates TERM to KILL after 1s per peer.'
+  echo 'Analysis requires exactly 8 columns in every CSV row and never modifies input.'
   exit 0
 fi
 
@@ -19,6 +22,10 @@ else
   [[ "$DURATION" =~ ^[1-9][0-9]*$ ]] || { echo 'Duration must be a positive integer' >&2; exit 1; }
   OUTPUT_CSV="${2:-${SCRIPT_DIR}/../results/p2p-heartbeat.csv}"
   mkdir -p "$(dirname "$OUTPUT_CSV")"
+  # Lock the consolidated inode without truncation, before any raw file writes.
+  # Never unlink/replace this inode: that would allow a concurrent second lock.
+  exec 9>>"$OUTPUT_CSV"
+  flock -n 9 || { echo 'Output CSV is already in use' >&2; exit 1; }
   # Always compile current source; never reuse an obsolete build/ binary.
   BUILD_DIR="$(mktemp -d)"
   PIDS=()
@@ -44,11 +51,11 @@ try:
         peer = subprocess.Popen([binary, '--role', 'slave', '--node-id', node,
                                  '--master-ip', '127.0.0.1', '--session', session,
                                  '--managed', '--ready', '--output', output + '.' + node],
-                                stdout=subprocess.PIPE, text=True)
+                                stdout=subprocess.PIPE)
         peers.append(peer)
         with selectors.DefaultSelector() as selector:
             selector.register(peer.stdout, selectors.EVENT_READ)
-            if not selector.select(timeout=5) or peer.stdout.readline() != 'READY\n':
+            if not selector.select(timeout=5) or peer.stdout.read1(6) != b'READY\n':
                 raise RuntimeError(node + ': readiness failed')
     master = subprocess.Popen([binary, '--role', 'master', '--duration', duration,
                                '--session', session, '--output', output + '.master'])
@@ -66,7 +73,11 @@ finally:
         if peer.poll() is None:
             peer.terminate()
     for peer in peers:
-        peer.wait()
+        try:
+            peer.wait(timeout=1)
+        except subprocess.TimeoutExpired:
+            peer.kill()
+            peer.wait(timeout=1)
         if peer.stdout:
             peer.stdout.close()
 RUN
@@ -84,10 +95,13 @@ try:
     rows = []
     for path in sys.argv[2:] or [sys.argv[1]]:
         with open(path) as stream:
-            reader = csv.DictReader(stream)
-            if reader.fieldnames != fields:
+            reader = csv.reader(stream, strict=True)
+            if next(reader, None) != fields:
                 raise ValueError('expected four-timestamp CSV schema')
-            rows.extend(reader)
+            for values in reader:
+                if len(values) != len(fields):
+                    raise ValueError('expected exactly 8 CSV columns per row')
+                rows.append(dict(zip(fields, values)))
     if len(sys.argv) > 2:
         with open(sys.argv[1], 'w') as stream:
             writer = csv.DictWriter(stream, fieldnames=fields)

@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Public CSV/protocol regressions; stdlib only, all scratch in system temp."""
 import csv
+import os
+import selectors
+import fcntl
 import pathlib
 import socket
 import subprocess
@@ -210,13 +213,205 @@ class ClockSyncTest(unittest.TestCase):
                         run.terminate()
                     run.communicate(timeout=5)
 
-    def analyze(self, samples, remove=None, duplicate_sync=False):
+    def test_same_output_is_rejected_without_writing(self):
+        with tempfile.TemporaryDirectory(prefix='p2p-lock-') as tmp:
+            # Copy the harness layout so the default path is isolated too.
+            root = pathlib.Path(tmp)
+            scripts = root / 'p2p-sync'
+            scripts.mkdir()
+            for name in ('test_heartbeat.sh', 'heartbeat_test.c'):
+                (scripts / name).write_bytes((ROOT / name).read_bytes())
+            results = root / 'results'
+            results.mkdir()
+            output = results / 'p2p-heartbeat.csv'
+            for explicit in (False, True):
+                with self.subTest(explicit=explicit):
+                    # Hold the first invocation before READY using an isolated FIFO.
+                    fifo = pathlib.Path(str(output) + '.slave1')
+                    if not fifo.exists():
+                        os.mkfifo(fifo)
+                    command = ['bash', str(scripts / 'test_heartbeat.sh'), '1']
+                    if explicit:
+                        command.append(str(output))
+                    output.write_text('prior evidence\n')
+                    for suffix in ('.master', '.slave2'):
+                        pathlib.Path(str(output) + suffix).write_text('prior raw evidence\n')
+                    first = subprocess.Popen(command, stdout=subprocess.PIPE,
+                                             stderr=subprocess.PIPE, text=True, start_new_session=True)
+                    try:
+                        deadline = time.monotonic() + 3
+                        locked = False
+                        with output.open() as lock:
+                            while time.monotonic() < deadline:
+                                try:
+                                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                                    fcntl.flock(lock, fcntl.LOCK_UN)
+                                except BlockingIOError:
+                                    locked = True
+                                    break
+                                time.sleep(0.01)
+                        self.assertTrue(locked, 'first invocation did not lock output')
+                        before = {p: p.read_bytes() for p in results.iterdir() if p.is_file()}
+                        second = subprocess.Popen(command, stdout=subprocess.PIPE,
+                                                  stderr=subprocess.PIPE, text=True,
+                                                  start_new_session=True)
+                        try:
+                            stdout, stderr = second.communicate(timeout=3)
+                            self.assertEqual(second.returncode, 1)
+                            self.assertEqual(stdout, '')
+                            self.assertEqual(stderr, 'Output CSV is already in use\n')
+                        finally:
+                            if second.poll() is None:
+                                import signal
+                                os.killpg(second.pid, signal.SIGKILL)
+                                second.communicate(timeout=2)
+                        self.assertEqual({p: p.read_bytes() for p in before}, before)
+                    finally:
+                        try:
+                            first.communicate(timeout=9)
+                        except subprocess.TimeoutExpired:
+                            import signal
+                            os.killpg(first.pid, signal.SIGKILL)
+                            first.communicate(timeout=2)
+
+    def test_fifo_startup_teardown_is_bounded(self):
+        with tempfile.TemporaryDirectory(prefix='p2p-fifo-start-') as tmp:
+            output = pathlib.Path(tmp) / 'run.csv'
+            os.mkfifo(str(output) + '.slave1')
+            run = subprocess.Popen(['bash', str(ROOT / 'test_heartbeat.sh'), '1', str(output)],
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                   start_new_session=True)
+            try:
+                stdout, stderr = run.communicate(timeout=9)
+                self.assertEqual(run.returncode, 1)
+                self.assertEqual(stdout, '❌ INVALID: slave1: readiness failed\n')
+                self.assertEqual(stderr, '')
+                self.assertFalse(output.exists() and output.stat().st_size)
+                self.assertFalse(pathlib.Path(str(output) + '.master').exists())
+                self.assertFalse(pathlib.Path(str(output) + '.slave2').exists())
+            finally:
+                if run.poll() is None:
+                    import signal
+                    os.killpg(run.pid, signal.SIGKILL)
+                    run.communicate(timeout=2)
+
+    def test_fifo_shutdown_teardown_is_bounded(self):
+        with tempfile.TemporaryDirectory(prefix='p2p-fifo-stop-') as tmp:
+            output = pathlib.Path(tmp) / 'run.csv'
+            fifo = pathlib.Path(str(output) + '.slave1')
+            os.mkfifo(fifo)
+            pipe = os.open(fifo, os.O_RDWR | os.O_NONBLOCK)
+            run = subprocess.Popen(['bash', str(ROOT / 'test_heartbeat.sh'), '1', str(output)],
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+                                   start_new_session=True)
+            try:
+                with selectors.DefaultSelector() as selector:
+                    selector.register(pipe, selectors.EVENT_READ)
+                    self.assertTrue(selector.select(timeout=3), 'no initial CSV header')
+                self.assertEqual(os.read(pipe, 4096), (','.join(FIELDS) + '\n').encode())
+                # Stop draining after READY; fill the FIFO so CSV fflush blocks
+                # through END and SIGTERM. Supervisor must escalate to SIGKILL.
+                while True:
+                    try:
+                        os.write(pipe, b'x' * 4096)
+                    except BlockingIOError:
+                        break
+                stdout, stderr = run.communicate(timeout=10)
+                self.assertEqual(run.returncode, 1)
+                self.assertTrue(stdout.startswith('❌ INVALID: Command '), stdout)
+                self.assertTrue(stdout.endswith(' timed out after 5 seconds\n'), stdout)
+                self.assertEqual(stderr, '')
+                self.assertEqual(output.read_bytes(), b'')
+                self.assertGreater(pathlib.Path(str(output) + '.master').stat().st_size, 0)
+            finally:
+                if run.poll() is None:
+                    import signal
+                    os.killpg(run.pid, signal.SIGKILL)
+                    run.communicate(timeout=2)
+                os.close(pipe)
+
+    def test_managed_missing_end_fails_on_isolated_fifo(self):
+        with tempfile.TemporaryDirectory(prefix='p2p-fifo-end-') as tmp:
+            output = pathlib.Path(tmp) / 'slave.csv'
+            os.mkfifo(output)
+            reader = os.open(output, os.O_RDONLY | os.O_NONBLOCK)
+            slave = subprocess.Popen([str(self.binary), '--role', 'slave', '--duration', '1',
+                                      '--managed', '--session', 'missing-end', '--ready',
+                                      '--output', str(output)], stdout=subprocess.PIPE,
+                                     stderr=subprocess.PIPE, text=True)
+            try:
+                stdout, stderr = slave.communicate(timeout=13)
+                self.assertEqual(slave.returncode, 1)
+                self.assertEqual(stdout, 'READY\n')
+                self.assertEqual(stderr, 'Missing managed END\n')
+            finally:
+                if slave.poll() is None:
+                    slave.kill()
+                    slave.communicate(timeout=2)
+                contents = os.read(reader, 4096).decode()
+                os.close(reader)
+            self.assertEqual(contents, ','.join(FIELDS) + '\n')
+
+    def test_reply_received_after_deadline_is_not_recorded(self):
+        with tempfile.TemporaryDirectory(prefix='p2p-deadline-') as tmp:
+            wrapper = pathlib.Path(tmp) / 'delayed.c'
+            binary = pathlib.Path(tmp) / 'delayed'
+            wrapper.write_text('''#include <sys/socket.h>
+#include <unistd.h>
+#include <string.h>
+static ssize_t delayed_recvfrom(int fd, void *buf, size_t len, int flags,
+                               struct sockaddr *addr, socklen_t *alen) {
+    ssize_t n = recvfrom(fd, buf, len, flags, addr, alen);
+    if (n >= 5 && memcmp(buf, "SYNC ", 5) == 0) usleep(40000);
+    return n;
+}
+#define recvfrom delayed_recvfrom
+''' + f'#include "{ROOT / "heartbeat_test.c"}"\n')
+            subprocess.run(['cc', '-Wall', '-Wextra', '-Werror', '-O2', str(wrapper),
+                            '-o', str(binary)], check=True)
+            output = pathlib.Path(tmp) / 'slave.csv'
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as master:
+                master.bind(('127.0.0.1', 0))
+                master.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF,
+                                  socket.inet_aton('127.0.0.1'))
+                master.settimeout(1)
+                slave = subprocess.Popen([str(binary), '--role', 'slave', '--duration', '1',
+                                          '--ready', '--output', str(output)],
+                                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                try:
+                    with selectors.DefaultSelector() as selector:
+                        selector.register(slave.stdout, selectors.EVENT_READ)
+                        self.assertTrue(selector.select(timeout=2))
+                    self.assertEqual(slave.stdout.readline(), 'READY\n')
+                    master.sendto(b'HB 7 123', ('239.255.0.2', 6000))
+                    data, peer = master.recvfrom(512)
+                    stamp = time.monotonic()
+                    master.sendto(data + f' {stamp:.9f} {stamp:.9f}'.encode(), peer)
+                    stdout, stderr = slave.communicate(timeout=3)
+                    self.assertEqual((slave.returncode, stdout, stderr), (0, '', ''))
+                finally:
+                    if slave.poll() is None:
+                        slave.kill()
+                        slave.communicate(timeout=2)
+                with output.open() as stream:
+                    rows = list(csv.DictReader(stream))
+                self.assertEqual([(r['role'], r['seq']) for r in rows], [('slave', '7')])
+
+    def test_csv_row_width_is_strict(self):
+        for change in (lambda r: r.append('extra'), lambda r: r.pop(), lambda r: r.clear()):
+            result = self.analyze([(10, 10.0001, 10.0002, 10.0003)], corrupt_row=change)
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(result.stdout, '❌ INVALID: expected exactly 8 CSV columns per row\n')
+
+    def analyze(self, samples, remove=None, duplicate_sync=False, corrupt_row=None):
         rows = [['master', 'master', 1 + i, 10, '', '', '', '']
                 for i in range(len(samples))]
         for node in ('slave1', 'slave2'):
             for i, times in enumerate(samples):
                 rows.append(['slave', node, 1 + i, 10.1, '', '', '', ''])
                 rows.append(['sync', node, 1 + i, 10.1, *times])
+        if corrupt_row:
+            corrupt_row(rows[0])
         if remove:
             rows = [r for r in rows if not remove(r)]
         if duplicate_sync:
@@ -273,6 +468,9 @@ class ClockSyncTest(unittest.TestCase):
         self.assertNotIn('✅ PASS', result.stdout)
         boundary = self.analyze([(10, 10.000498, 10.000598, 10.000600)])
         self.assertEqual(boundary.returncode, 0, boundary.stdout)
+        self.assertEqual(boundary.stdout, ''.join(
+            f'{node}: ✅ PASS samples=1 offset_ms=0.248 uncertainty_ms=0.252 '
+            'bound_ms=0.500 target_ms=0.500\n' for node in ('slave1', 'slave2')))
         dropped = self.analyze([(10, 10.0001, 10.0002, 10.0003)] * 2,
                                lambda r: r[0] == 'slave' and r[1] == 'slave1' and r[2] == 2)
         self.assertEqual(dropped.returncode, 1, dropped.stdout)
