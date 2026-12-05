@@ -10,22 +10,7 @@ import { filterSongs, matchedChords, parseTempoRange, songMatchesKey } from '../
 import SongForm from '../components/SongForm.jsx'
 import ImportQueue from '../components/ImportQueue.jsx'
 import ImportUrlDialog from '../components/ImportUrlDialog.jsx'
-
-/* eslint-disable react/prop-types */
-
-const STATUS_STYLES = {
-  ready: 'bg-cem-emerald/10 text-cem-emerald',
-  draft: 'bg-cem-amber/10 text-cem-amber',
-  retired: 'bg-cem-elevated text-cem-secondary-elevated',
-}
-
-function StatusBadge({ status }) {
-  return (
-    <span className={`ml-2 inline-block rounded-full px-2 py-0.5 text-xs font-medium capitalize ${STATUS_STYLES[status] || STATUS_STYLES.draft}`}>
-      {status}
-    </span>
-  )
-}
+import { StatusBadge } from '@/components/ui/status-badge'
 
 export default function Songs() {
   const { user } = useAuth()
@@ -297,7 +282,7 @@ export default function Songs() {
                   >
                     {song.title}
                   </Link>
-                  <StatusBadge status={song.status} />
+                  <StatusBadge status={song.status} className="ml-2" />
                   {matched.length > 0 && (
                     <span className="ml-2 inline-block rounded-full bg-cem-amber/10 px-2 py-0.5 text-xs font-medium text-cem-amber">
                       matched chord: {matched.join(', ')}
