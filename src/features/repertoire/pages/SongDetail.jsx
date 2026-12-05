@@ -8,7 +8,6 @@ import { usePublicLibrary } from '../../library/hooks/usePublicLibrary.js'
 import { parseChordPro } from '../../../domain/chart/parser.js'
 import { capoLabel, initialSemitones, transposeKey, transposeParsed } from '../../../domain/music/transpose.js'
 import { listAnnotations } from '../../../data/repositories/annotations.js'
-import { resolveDegree } from '../../../domain/music/degreeResolver.js'
 import { buildCommentTree, formatAnchor } from '../../../data/repositories/comments.js'
 import { computeReadiness } from '../../../domain/chart/readiness.js'
 import { getConsentStatus } from '../../../data/repositories/minors.js'
@@ -20,6 +19,7 @@ import EnrichmentPanel from '../components/EnrichmentPanel.jsx'
 import LyricsPanel from '../components/LyricsPanel.jsx'
 import { getDuplicateGroup } from '../../../data/repositories/duplicates.js'
 import { PDF_SIZE_MESSAGE, PDF_TYPE_MESSAGE, validatePdfFile } from '../../../data/repositories/pdfCharts.js'
+import { buildSongDegreeMap, selectSongDegreeMap } from '../songDegreeMap.js'
 
 /* eslint-disable react/prop-types */
 
@@ -395,39 +395,23 @@ export default function SongDetail() {
   // Degree map: maps concrete chord strings → roman numeral strings.
   // Computed from the song's key context + scale catalog. Only populated
   // when degreeView is enabled to avoid unnecessary async work.
-  const [degreeMap, setDegreeMap] = useState(null)
+  const [degreeResolution, setDegreeResolution] = useState(null)
+  const degreeMap = selectSongDegreeMap(degreeResolution, transposed)
 
   useEffect(() => {
-    if (!degreeView || !parsed?.key) {
-      setDegreeMap(null)
+    if (!degreeView || !transposed?.key) {
+      setDegreeResolution(null)
       return undefined
     }
 
     let cancelled = false
 
-    async function buildDegreeMap() {
-      // Collect all unique chords from all sections.
-      const allChords = new Set()
-      for (const section of parsed.sections) {
-        for (const line of section.lines) {
-          for (const c of line.chords) {
-            allChords.add(c.chord)
-          }
-        }
-      }
+    buildSongDegreeMap(transposed).then((map) => {
+      if (!cancelled) setDegreeResolution({ model: transposed, map })
+    })
 
-      const map = {}
-      for (const chord of allChords) {
-        const numeral = await resolveDegree(parsed.key, chord)
-        if (numeral) map[chord] = numeral
-      }
-
-      if (!cancelled) setDegreeMap(map)
-    }
-
-    buildDegreeMap()
     return () => { cancelled = true }
-  }, [degreeView, parsed])
+  }, [degreeView, transposed])
 
   function startEditing() {
     setBody(song?.body || '')

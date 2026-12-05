@@ -42,6 +42,8 @@
 
 /** @type {Scale[] | null} */
 let cache = null
+/** @type {Promise<Scale[]> | null} */
+let pending = null
 
 /**
  * Lazy-imported Supabase client (same pattern as annotations.js).
@@ -60,23 +62,34 @@ async function supabase() {
 
 /**
  * Fetch all scales from the catalog and cache in module scope.
- * Returns the cached array on subsequent calls. Never throws — returns []
- * on network/RLS failure so callers degrade gracefully.
+ * Concurrent callers share the pending request; later calls reuse the cache.
+ * Never throws: failures return [] and leave the next call free to retry.
  * @returns {Promise<Scale[]>}
  */
 export async function fetchScales() {
   if (cache) return cache
-  try {
-    const { data, error } = await (await supabase())
-      .from('scale_catalog')
-      .select('id, name, aliases, intervals, parent_scale_id, rotation, cardinality')
-      .order('cardinality')
-    if (error) throw error
-    cache = data || []
-    return cache
-  } catch {
-    return []
-  }
+  if (pending) return pending
+  /** @type {Promise<Scale[]> | null} */
+  let request = null
+  request = (async () => {
+    try {
+      const { data, error } = await (await supabase())
+        .from('scale_catalog')
+        .select('id, name, aliases, intervals, parent_scale_id, rotation, cardinality')
+        .order('cardinality')
+      if (error) throw error
+      const scales = data || []
+      // A reset can start a newer request while this one is still loading.
+      if (pending === request) cache = scales
+      return scales
+    } catch {
+      return []
+    } finally {
+      if (pending === request) pending = null
+    }
+  })()
+  pending = request
+  return request
 }
 
 /**
@@ -127,6 +140,7 @@ export async function findScaleByName(name) {
  */
 export function resetScaleCache() {
   cache = null
+  pending = null
 }
 
 // Self-check: node -e "import('./src/data/repositories/scaleCatalog.js').then(m => m.demo())"
