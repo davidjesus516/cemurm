@@ -1,22 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../../app/providers/useAuth.jsx'
+import { useSongs } from '../../../hooks/shared/useSongs.js'
 import { DASHBOARD_TOUR_STEPS } from '../../../domain/onboarding/content.js'
 import DashboardTour from '../../onboarding/components/DashboardTour.jsx'
 import { CompletionScreen, IncompleteBanner } from '../../onboarding/components/OnboardingStatus.jsx'
 import WelcomeWalkthrough from '../../onboarding/components/WelcomeWalkthrough.jsx'
 import { walkthroughDone } from '../../onboarding/localFlags.js'
 import { useOnboarding } from '../../onboarding/useOnboarding.js'
-
-// The four highlighted dashboard elements. Targets are the existing routes;
-// "Performance mode" links to the setlists list where a musician picks a
-// setlist to perform — the same target the guided tour's step 4 uses.
-const CARDS = [
-  { key: 'repertoire', to: '/songs', label: 'Repertoire', detail: 'Your song library' },
-  { key: 'setlists', to: '/setlists', label: 'Setlists', detail: 'Plans for every gig' },
-  { key: 'bandmates', to: '/bandmates', label: 'Bandmates', detail: 'Your collaborators' },
-  { key: 'performance', to: '/setlists', label: 'Performance mode', detail: 'Ready for the stage' },
-]
+import {
+  MostUsedSongsWidget,
+  PracticeHoursWidget,
+  UpcomingEventsWidget,
+} from '@/components/widgets'
 
 function VisitorHome() {
   if (!walkthroughDone()) return <WelcomeWalkthrough />
@@ -38,6 +34,7 @@ function VisitorHome() {
 
 function MemberDashboard() {
   const { steps, loading, progress, resumeStep, update } = useOnboarding()
+  const { songs: allSongs, loading: songsLoading } = useSongs()
   const [tourStep, setTourStep] = useState(null)
   const [showCompletion, setShowCompletion] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
@@ -99,22 +96,10 @@ function MemberDashboard() {
         <p className="mt-3 text-xs font-medium text-cem-amber">{progress.percent}% complete</p>
       )}
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        {CARDS.map((card, index) => (
-          <Link
-            key={card.key}
-            to={card.to}
-            data-tour-step={index}
-            className={`rounded-lg border bg-cem-surface p-5 ${
-              tourStep === index
-                ? 'animate-pulse border-cem-amber ring-2 ring-cem-amber'
-                : 'border-cem-elevated'
-            }`}
-          >
-            <h2 className="text-base font-semibold text-cem-text">{card.label}</h2>
-            <p className="mt-1 text-xs text-cem-secondary-elevated">{card.detail}</p>
-          </Link>
-        ))}
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <MostUsedSongsWidget songs={allSongs} loading={songsLoading} />
+        <PracticeHoursWidget hours={0} loading={false} />
+        <UpcomingEventsWidget events={[]} loading={false} />
       </div>
 
       {tourStep !== null && (
