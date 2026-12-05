@@ -11,6 +11,7 @@ import { describeActivity } from '../../../domain/setlist/collab.js'
 import { getProfile } from '../../../data/repositories/profiles.js'
 import { formatDuration } from '../../../domain/library/duration.js'
 import { buildSetlistFile, EXPORT_FORMATS } from '../../../domain/setlist/exporters/setlistFile.js'
+import { orderedSongs } from '../../../domain/setlist/exporters/shared.js'
 import { saveFile } from '../../../domain/setlist/exporters/saveFile.js'
 import { recordExport } from '../../../data/repositories/exportHistory.js'
 import {
@@ -327,6 +328,17 @@ export default function SetlistDetail() {
     setError('')
     setNotice('')
     try {
+      // Count what the file will actually contain, not how many items the
+      // setlist has: a cross-org collaborator reads `setlist_items` but not
+      // the org's `songs` (0016_org_repertoire_model.sql), so `orderedSongs`
+      // skips every row and the file would be empty. Announcing
+      // "Downloaded ... with 2 songs" over a 0-byte file was a lie.
+      const written = orderedSongs(setlist, setlist.songs).length
+      if (written === 0) {
+        throw new Error(
+          'None of this setlist’s songs are in your library, so there is nothing to export.',
+        )
+      }
       const file = buildSetlistFile(setlist, setlist.songs, exportFormat)
       saveFile({ filename: file.filename, mimeType: file.mimeType, body: file.text })
       if (user) {
@@ -337,7 +349,7 @@ export default function SetlistDetail() {
           file,
         })
       }
-      setNotice(`Downloaded ${file.filename} with ${itemIds.length} song${itemIds.length === 1 ? '' : 's'} — saved to Export history`)
+      setNotice(`Downloaded ${file.filename} with ${written} song${written === 1 ? '' : 's'} — saved to Export history`)
     } catch (err) {
       setError(err.message)
     } finally {
