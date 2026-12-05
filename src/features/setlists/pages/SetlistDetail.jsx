@@ -23,6 +23,8 @@ import {
 } from '../../../domain/setlist/shareTargets.js'
 import { createAudienceView, listAudienceViews, revokeAudienceView } from '../../../data/repositories/audienceView.js'
 import { usePlanningCenter } from '../../../hooks/shared/usePlanningCenter.js'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { useConfirm } from '../../../hooks/shared/useConfirm.js'
 
 export default function SetlistDetail() {
   const { id } = useParams()
@@ -52,6 +54,7 @@ export default function SetlistDetail() {
   const [showActivity, setShowActivity] = useState(false)
   const [feed, setFeed] = useState([])
   const [myName, setMyName] = useState('Someone')
+  const { requestConfirm, confirmProps } = useConfirm()
 
   useEffect(() => {
     if (!user) return
@@ -263,21 +266,27 @@ export default function SetlistDetail() {
     const target = collabs.find((c) => c.userId === transferTo)
     if (!target) return
     const label = target.displayName || target.username
-    if (!window.confirm(`Transfer ownership of "${setlist.name}" to ${label}?`)) return
-    setBusy(true)
-    setError('')
-    setNotice('')
-    try {
-      await setlistStore.transferOwnership(user.id, setlist.id, target.userId)
-      setTransferTo('')
-      await refresh()
-      await loadCollabs()
-      emitActivity('transfer-ownership')
-    } catch (err) {
-      setError(err.message)
-    } finally {
-      setBusy(false)
-    }
+    requestConfirm({
+      title: 'Transfer ownership',
+      description: `Transfer ownership of "${setlist.name}" to ${label}?`,
+      action: 'Transfer',
+      onAction: async () => {
+        setBusy(true)
+        setError('')
+        setNotice('')
+        try {
+          await setlistStore.transferOwnership(user.id, setlist.id, target.userId)
+          setTransferTo('')
+          await refresh()
+          await loadCollabs()
+          emitActivity('transfer-ownership')
+        } catch (err) {
+          setError(err.message)
+        } finally {
+          setBusy(false)
+        }
+      },
+    })
   }
 
   async function saveName(e) {
@@ -1144,6 +1153,7 @@ export default function SetlistDetail() {
           })}
         </ol>
       )}
+      {confirmProps && <ConfirmDialog {...confirmProps} />}
     </div>
   )
 }
