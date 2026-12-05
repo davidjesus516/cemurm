@@ -215,120 +215,211 @@ class ClockSyncTest(unittest.TestCase):
 
     def test_same_output_is_rejected_without_writing(self):
         with tempfile.TemporaryDirectory(prefix='p2p-lock-') as tmp:
-            # Copy the harness layout so the default path is isolated too.
-            root = pathlib.Path(tmp)
-            scripts = root / 'p2p-sync'
+            scripts = pathlib.Path(tmp) / 'p2p-sync'
             scripts.mkdir()
             for name in ('test_heartbeat.sh', 'heartbeat_test.c'):
                 (scripts / name).write_bytes((ROOT / name).read_bytes())
-            results = root / 'results'
+            results = scripts.parent / 'results'
             results.mkdir()
             output = results / 'p2p-heartbeat.csv'
-            for explicit in (False, True):
-                with self.subTest(explicit=explicit):
-                    # Hold the first invocation before READY using an isolated FIFO.
-                    fifo = pathlib.Path(str(output) + '.slave1')
-                    if not fifo.exists():
-                        os.mkfifo(fifo)
-                    command = ['bash', str(scripts / 'test_heartbeat.sh'), '1']
-                    if explicit:
-                        command.append(str(output))
-                    output.write_text('prior evidence\n')
-                    for suffix in ('.master', '.slave2'):
-                        pathlib.Path(str(output) + suffix).write_text('prior raw evidence\n')
-                    first = subprocess.Popen(command, stdout=subprocess.PIPE,
-                                             stderr=subprocess.PIPE, text=True, start_new_session=True)
+            for suffix in ('', '.master', '.slave1', '.slave2'):
+                pathlib.Path(str(output) + suffix).write_text('prior evidence\n')
+            before = {p: p.read_bytes() for p in results.iterdir()}
+            for suffix in ('', '.master', '.slave1', '.slave2'):
+                for explicit in (False, True):
+                    with self.subTest(suffix=suffix, explicit=explicit):
+                        with open(str(output) + suffix) as lock:
+                            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                            command = ['bash', str(scripts / 'test_heartbeat.sh'), '1']
+                            if explicit:
+                                command.append(str(output))
+                            result = subprocess.run(command, capture_output=True, text=True, timeout=5)
+                        self.assertEqual((result.returncode, result.stdout, result.stderr),
+                                         (1, '', 'Output CSV is already in use\n'))
+                        self.assertEqual({p: p.read_bytes() for p in results.iterdir()}, before)
+
+    def test_overlapping_output_families_are_rejected(self):
+        with tempfile.TemporaryDirectory(prefix='p2p-overlap-') as tmp:
+            output = pathlib.Path(tmp) / 'run.csv'
+            first = subprocess.Popen(['bash', str(ROOT / 'test_heartbeat.sh'), '2', str(output)],
+                                     stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            try:
+                raw = pathlib.Path(str(output) + '.slave1')
+                deadline = time.monotonic() + 3
+                while not raw.exists() or not raw.stat().st_size:
+                    self.assertLess(time.monotonic(), deadline)
+                    time.sleep(0.01)
+                second = subprocess.run(['bash', str(ROOT / 'test_heartbeat.sh'), '1', str(raw)],
+                                        capture_output=True, text=True, timeout=5)
+                self.assertEqual((second.returncode, second.stdout, second.stderr),
+                                 (1, '', 'Output CSV is already in use\n'))
+                stdout, stderr = first.communicate(timeout=10)
+                self.assertIn(first.returncode, (0, 1))
+                self.assertEqual(stderr, '')
+                self.assertNotIn('INVALID', stdout)
+                with output.open() as stream:
+                    rows = list(csv.DictReader(stream))
+                expected = [r['seq'] for r in rows if r['role'] == 'master']
+                self.assertGreater(len(expected), 20)
+                for node in ('slave1', 'slave2'):
+                    for role in ('slave', 'sync'):
+                        self.assertEqual([r['seq'] for r in rows
+                                          if r['role'] == role and r['node_id'] == node], expected)
+            finally:
+                if first.poll() is None:
+                    first.terminate()
+                first.communicate(timeout=5)
+
+    def test_nonregular_artifacts_are_rejected_before_writing(self):
+        for suffix in ('', '.master', '.slave1', '.slave2'):
+            for kind in ('fifo', 'symlink'):
+                with self.subTest(suffix=suffix, kind=kind), tempfile.TemporaryDirectory(
+                        prefix='p2p-unsafe-') as tmp:
+                    output = pathlib.Path(tmp) / 'run.csv'
+                    target = pathlib.Path(tmp) / 'evidence'
+                    target.write_text('prior evidence\n')
+                    bad = pathlib.Path(str(output) + suffix)
+                    if kind == 'fifo':
+                        os.mkfifo(bad)
+                    else:
+                        bad.symlink_to(target)
+                    before = {p: p.read_bytes() for p in pathlib.Path(tmp).iterdir()
+                              if p.is_file() and not p.is_symlink()}
+                    run = subprocess.Popen(['bash', str(ROOT / 'test_heartbeat.sh'), '1', str(output)],
+                                           stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                           text=True, start_new_session=True)
                     try:
-                        deadline = time.monotonic() + 3
-                        locked = False
-                        with output.open() as lock:
-                            while time.monotonic() < deadline:
-                                try:
-                                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                                    fcntl.flock(lock, fcntl.LOCK_UN)
-                                except BlockingIOError:
-                                    locked = True
-                                    break
-                                time.sleep(0.01)
-                        self.assertTrue(locked, 'first invocation did not lock output')
-                        before = {p: p.read_bytes() for p in results.iterdir() if p.is_file()}
-                        second = subprocess.Popen(command, stdout=subprocess.PIPE,
-                                                  stderr=subprocess.PIPE, text=True,
-                                                  start_new_session=True)
-                        try:
-                            stdout, stderr = second.communicate(timeout=3)
-                            self.assertEqual(second.returncode, 1)
-                            self.assertEqual(stdout, '')
-                            self.assertEqual(stderr, 'Output CSV is already in use\n')
-                        finally:
-                            if second.poll() is None:
-                                import signal
-                                os.killpg(second.pid, signal.SIGKILL)
-                                second.communicate(timeout=2)
-                        self.assertEqual({p: p.read_bytes() for p in before}, before)
+                        stdout, stderr = run.communicate(timeout=3)
+                        self.assertEqual((run.returncode, stdout, stderr),
+                                         (1, '', 'Output artifacts must be regular files, not symlinks\n'))
+                        self.assertEqual({p: p.read_bytes() for p in pathlib.Path(tmp).iterdir()
+                                          if p.is_file() and not p.is_symlink()}, before)
                     finally:
-                        try:
-                            first.communicate(timeout=9)
-                        except subprocess.TimeoutExpired:
+                        if run.returncode is None or run.stdout is not None and not run.stdout.closed:
                             import signal
-                            os.killpg(first.pid, signal.SIGKILL)
-                            first.communicate(timeout=2)
+                            try:
+                                os.killpg(run.pid, signal.SIGKILL)
+                            except ProcessLookupError:
+                                pass
+                            run.communicate(timeout=2)
 
-    def test_fifo_startup_teardown_is_bounded(self):
-        with tempfile.TemporaryDirectory(prefix='p2p-fifo-start-') as tmp:
-            output = pathlib.Path(tmp) / 'run.csv'
-            os.mkfifo(str(output) + '.slave1')
-            run = subprocess.Popen(['bash', str(ROOT / 'test_heartbeat.sh'), '1', str(output)],
-                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                                   start_new_session=True)
-            try:
-                stdout, stderr = run.communicate(timeout=9)
-                self.assertEqual(run.returncode, 1)
-                self.assertEqual(stdout, '❌ INVALID: slave1: readiness failed\n')
+    def test_supervisor_stalls_remain_bounded(self):
+        for ready in (False, True):
+            with self.subTest(ready=ready), tempfile.TemporaryDirectory(
+                    prefix='p2p-stalled-') as tmp:
+                root = pathlib.Path(tmp)
+                peer = root / 'peer'
+                peer.write_text("""#!/usr/bin/env python3
+import os, pathlib, signal, sys
+if '--role' in sys.argv and sys.argv[sys.argv.index('--role') + 1] == 'master':
+    sys.exit(0)
+node = sys.argv[sys.argv.index('--node-id') + 1]
+pathlib.Path(os.environ['PID_LOG'], node).write_text(str(os.getpid()))
+signal.signal(signal.SIGTERM, signal.SIG_IGN)
+if os.environ['PRINT_READY'] == 'True':
+    print('READY', flush=True)
+while True:
+    signal.pause()
+""")
+                peer.chmod(0o755)
+                compiler = root / 'cc'
+                compiler.write_text("""#!/usr/bin/env python3
+import os, shutil, sys
+target = sys.argv[sys.argv.index('-o') + 1]
+shutil.copyfile(os.environ['PEER_STUB'], target)
+os.chmod(target, 0o755)
+""")
+                compiler.chmod(0o755)
+                env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ['PATH'],
+                           PEER_STUB=str(peer), PID_LOG=str(root), PRINT_READY=str(ready))
+                output = root / 'run.csv'
+                result = subprocess.Popen(['bash', str(ROOT / 'test_heartbeat.sh'), '1',
+                                           str(output)], env=env, stdout=subprocess.PIPE,
+                                          stderr=subprocess.PIPE, text=True, start_new_session=True)
+                try:
+                    stdout, stderr = result.communicate(timeout=11)
+                finally:
+                    if result.returncode is None or not result.stdout.closed:
+                        import signal
+                        try:
+                            os.killpg(result.pid, signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass
+                        result.communicate(timeout=2)
+                self.assertEqual(result.returncode, 1)
                 self.assertEqual(stderr, '')
-                self.assertFalse(output.exists() and output.stat().st_size)
-                self.assertFalse(pathlib.Path(str(output) + '.master').exists())
-                self.assertFalse(pathlib.Path(str(output) + '.slave2').exists())
-            finally:
-                if run.poll() is None:
-                    import signal
-                    os.killpg(run.pid, signal.SIGKILL)
-                    run.communicate(timeout=2)
-
-    def test_fifo_shutdown_teardown_is_bounded(self):
-        with tempfile.TemporaryDirectory(prefix='p2p-fifo-stop-') as tmp:
-            output = pathlib.Path(tmp) / 'run.csv'
-            fifo = pathlib.Path(str(output) + '.slave1')
-            os.mkfifo(fifo)
-            pipe = os.open(fifo, os.O_RDWR | os.O_NONBLOCK)
-            run = subprocess.Popen(['bash', str(ROOT / 'test_heartbeat.sh'), '1', str(output)],
-                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                                   start_new_session=True)
-            try:
-                with selectors.DefaultSelector() as selector:
-                    selector.register(pipe, selectors.EVENT_READ)
-                    self.assertTrue(selector.select(timeout=3), 'no initial CSV header')
-                self.assertEqual(os.read(pipe, 4096), (','.join(FIELDS) + '\n').encode())
-                # Stop draining after READY; fill the FIFO so CSV fflush blocks
-                # through END and SIGTERM. Supervisor must escalate to SIGKILL.
-                while True:
-                    try:
-                        os.write(pipe, b'x' * 4096)
-                    except BlockingIOError:
-                        break
-                stdout, stderr = run.communicate(timeout=10)
-                self.assertEqual(run.returncode, 1)
-                self.assertTrue(stdout.startswith('❌ INVALID: Command '), stdout)
-                self.assertTrue(stdout.endswith(' timed out after 5 seconds\n'), stdout)
-                self.assertEqual(stderr, '')
+                if ready:
+                    self.assertTrue(stdout.startswith('❌ INVALID: Command '))
+                    self.assertTrue(stdout.endswith(' timed out after 5 seconds\n'))
+                else:
+                    self.assertEqual(stdout, '❌ INVALID: slave1: readiness failed\n')
                 self.assertEqual(output.read_bytes(), b'')
-                self.assertGreater(pathlib.Path(str(output) + '.master').stat().st_size, 0)
-            finally:
-                if run.poll() is None:
-                    import signal
-                    os.killpg(run.pid, signal.SIGKILL)
-                    run.communicate(timeout=2)
-                os.close(pipe)
+                for node in (('slave1', 'slave2') if ready else ('slave1',)):
+                    with self.assertRaises(ProcessLookupError):
+                        os.kill(int((root / node).read_text()), 0)
+
+    def test_ready_can_arrive_in_chunks(self):
+        with tempfile.TemporaryDirectory(prefix='p2p-ready-chunks-') as tmp:
+            root = pathlib.Path(tmp)
+            peer = root / 'peer'
+            peer.write_text('''#!/usr/bin/env python3
+import os, sys, time
+if '--ready' in sys.argv:
+    os.write(1, b'RE')
+    time.sleep(0.05)
+    os.write(1, b'ADY\\n')
+sys.exit(1 if '--role' in sys.argv and sys.argv[sys.argv.index('--role') + 1] == 'master' else 0)
+''')
+            peer.chmod(0o755)
+            compiler = root / 'cc'
+            compiler.write_text('''#!/usr/bin/env python3
+import os, shutil, sys
+shutil.copyfile(os.environ['PEER_STUB'], sys.argv[sys.argv.index('-o') + 1])
+os.chmod(sys.argv[sys.argv.index('-o') + 1], 0o755)
+''')
+            compiler.chmod(0o755)
+            env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ['PATH'], PEER_STUB=str(peer))
+            result = subprocess.run(['bash', str(ROOT / 'test_heartbeat.sh'), '1',
+                                     str(root / 'run.csv')], env=env,
+                                    capture_output=True, text=True, timeout=7)
+            self.assertEqual((result.returncode, result.stdout, result.stderr),
+                             (1, '❌ INVALID: master failed\n', ''))
+
+    def test_requested_duration_reaches_managed_slaves(self):
+        with tempfile.TemporaryDirectory(prefix='p2p-duration-') as tmp:
+            root = pathlib.Path(tmp)
+            # Controlled compiler produces a public argv-recording peer, no 620s wait.
+            peer = root / 'peer'
+            peer.write_text("""#!/usr/bin/env python3
+import json, os, pathlib, sys
+args = sys.argv[1:]
+node = args[args.index('--node-id') + 1] if '--node-id' in args else 'master'
+pathlib.Path(os.environ['ARG_LOG'], node).write_text(json.dumps(args))
+if '--ready' in args:
+    print('READY', flush=True)
+sys.exit(1 if node == 'master' else 0)
+""")
+            peer.chmod(0o755)
+            compiler = root / 'cc'
+            compiler.write_text("""#!/usr/bin/env python3
+import os, shutil, sys
+shutil.copyfile(os.environ['PEER_STUB'], sys.argv[sys.argv.index('-o') + 1])
+os.chmod(sys.argv[sys.argv.index('-o') + 1], 0o755)
+""")
+            compiler.chmod(0o755)
+            env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ['PATH'],
+                       PEER_STUB=str(peer), ARG_LOG=str(root))
+            result = subprocess.run(['bash', str(ROOT / 'test_heartbeat.sh'), '620',
+                                     str(root / 'run.csv')], env=env,
+                                    capture_output=True, text=True, timeout=5)
+            self.assertEqual((result.returncode, result.stdout, result.stderr),
+                             (1, '❌ INVALID: master failed\n', ''))
+            import json
+            for node in ('master', 'slave1', 'slave2'):
+                args = json.loads((root / node).read_text())
+                self.assertIn('--duration', args, node)
+                self.assertEqual(args[args.index('--duration') + 1], '620')
+            self.assertEqual((root / 'run.csv').read_bytes(), b'')
 
     def test_managed_missing_end_fails_on_isolated_fifo(self):
         with tempfile.TemporaryDirectory(prefix='p2p-fifo-end-') as tmp:

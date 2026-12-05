@@ -7,7 +7,9 @@ if [[ "${1:-}" == --help ]]; then
   echo 'PASS requires heartbeat and complete two-way samples from slave1 and slave2;'
   echo 'every |offset| + uncertainty must be <= 0.5ms. Inconclusive exits 1.'
   echo 'Live runs use unique multicast sessions, explicit slave READY and master END.'
-  echo 'Requires cc, Python 3 and flock; same output (including default) rejects concurrent writers.'
+  echo 'Requires cc, Python 3 (fcntl) and /dev/fd; overlapping output families reject concurrent writers.'
+  echo 'All output artifacts must be regular, non-symlink files; no sidecar lock files.'
+  echo 'Managed peers receive the requested duration (default 600s).'
   echo 'READY/END timeout is 5s; teardown escalates TERM to KILL after 1s per peer.'
   echo 'Analysis requires exactly 8 columns in every CSV row and never modifies input.'
   exit 0
@@ -16,16 +18,13 @@ fi
 if [[ "${1:-}" == --analyze ]]; then
   [[ $# == 2 ]] || { echo 'Expected --analyze combined.csv' >&2; exit 1; }
   OUTPUT_CSV="$2"
-  SOURCES=()
+  BUILD_DIR=''
+  DURATION=''
 else
   DURATION="${1:-600}"
   [[ "$DURATION" =~ ^[1-9][0-9]*$ ]] || { echo 'Duration must be a positive integer' >&2; exit 1; }
   OUTPUT_CSV="${2:-${SCRIPT_DIR}/../results/p2p-heartbeat.csv}"
   mkdir -p "$(dirname "$OUTPUT_CSV")"
-  # Lock the consolidated inode without truncation, before any raw file writes.
-  # Never unlink/replace this inode: that would allow a concurrent second lock.
-  exec 9>>"$OUTPUT_CSV"
-  flock -n 9 || { echo 'Output CSV is already in use' >&2; exit 1; }
   # Always compile current source; never reuse an obsolete build/ binary.
   BUILD_DIR="$(mktemp -d)"
   PIDS=()
@@ -37,64 +36,125 @@ else
   trap cleanup EXIT
   trap 'exit 1' INT TERM
   cc -Wall -Wextra -Werror -O2 "${SCRIPT_DIR}/heartbeat_test.c" -o "${BUILD_DIR}/heartbeat_test"
-  python3 - "${BUILD_DIR}/heartbeat_test" "$DURATION" "$OUTPUT_CSV" <<'RUN'
+fi
+
+python3 - "${BUILD_DIR}" "$DURATION" "$OUTPUT_CSV" <<'PY'
+import os
+import stat
+import fcntl
 import selectors
 import subprocess
 import sys
+import time
 import uuid
 
-binary, duration, output = sys.argv[1:]
-session = uuid.uuid4().hex
-peers = []
-try:
-    for node in ('slave1', 'slave2'):
-        peer = subprocess.Popen([binary, '--role', 'slave', '--node-id', node,
-                                 '--master-ip', '127.0.0.1', '--session', session,
-                                 '--managed', '--ready', '--output', output + '.' + node],
-                                stdout=subprocess.PIPE)
-        peers.append(peer)
-        with selectors.DefaultSelector() as selector:
-            selector.register(peer.stdout, selectors.EVENT_READ)
-            if not selector.select(timeout=5) or peer.stdout.read1(6) != b'READY\n':
-                raise RuntimeError(node + ': readiness failed')
-    master = subprocess.Popen([binary, '--role', 'master', '--duration', duration,
-                               '--session', session, '--output', output + '.master'])
-    peers.append(master)
-    if master.wait(timeout=int(duration) + 10) != 0:
-        raise RuntimeError('master failed')
-    for peer in peers[:-1]:
-        if peer.wait(timeout=5) != 0:
-            raise RuntimeError('slave failed')
-except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
-    print(f'❌ INVALID: {error}')
-    sys.exit(1)
-finally:
-    for peer in peers:
-        if peer.poll() is None:
-            peer.terminate()
-    for peer in peers:
-        try:
-            peer.wait(timeout=1)
-        except subprocess.TimeoutExpired:
-            peer.kill()
-            peer.wait(timeout=1)
-        if peer.stdout:
-            peer.stdout.close()
-RUN
-  SOURCES=("${OUTPUT_CSV}.master" "${OUTPUT_CSV}.slave1" "${OUTPUT_CSV}.slave2")
-fi
+binary_dir, duration, output = sys.argv[1:]
+binary = os.path.join(binary_dir, 'heartbeat_test')
+paths = [output] + [output + '.' + node for node in ('master', 'slave1', 'slave2')]
+handles = {}
 
-python3 - "$OUTPUT_CSV" "${SOURCES[@]}" <<'PY'
+def regular_open(path, flags):
+    # NONBLOCK prevents a swapped-in FIFO from hanging; NOFOLLOW rejects final symlinks.
+    fd = os.open(path, flags | os.O_NONBLOCK | os.O_NOFOLLOW, 0o666)
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        os.close(fd)
+        raise ValueError('nonregular output')
+    return fd
+
+if binary_dir:
+    try:
+        # Validate the entire existing family before creating even empty files.
+        for path in paths:
+            try:
+                mode = os.lstat(path).st_mode
+            except FileNotFoundError:
+                continue
+            if not stat.S_ISREG(mode):
+                raise ValueError('nonregular output')
+        # Lock existing files first: a rejected overlap does not create new artifacts.
+        ordered = sorted(paths, key=lambda p: not os.path.lexists(p))
+        inodes = set()
+        for path in ordered:
+            fd = regular_open(path, os.O_RDWR | os.O_CREAT)
+            handles[path] = fd
+            identity = (os.fstat(fd).st_dev, os.fstat(fd).st_ino)
+            if identity in inodes:
+                raise ValueError('aliased artifacts')
+            inodes.add(identity)
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print('Output CSV is already in use', file=sys.stderr)
+        sys.exit(1)
+    except (OSError, ValueError):
+        print('Output artifacts must be regular files, not symlinks', file=sys.stderr)
+        sys.exit(1)
+    # Pass pinned inodes, never reopen user-controlled pathnames for writing.
+    raw_path = lambda node: '/dev/fd/' + str(handles[output + '.' + node])
+    session = uuid.uuid4().hex
+    peers = []
+    try:
+        for node in ('slave1', 'slave2'):
+            peer = subprocess.Popen([binary, '--role', 'slave', '--node-id', node,
+                                     '--master-ip', '127.0.0.1', '--session', session,
+                                     '--duration', duration, '--managed', '--ready',
+                                     '--output', raw_path(node)],
+                                    pass_fds=(handles[output + '.' + node],),
+                                    stdout=subprocess.PIPE)
+            peers.append(peer)
+            with selectors.DefaultSelector() as selector:
+                selector.register(peer.stdout, selectors.EVENT_READ)
+                deadline = time.monotonic() + 5
+                readiness = b''
+                while len(readiness) < 6:
+                    remaining = deadline - time.monotonic()
+                    if remaining <= 0 or not selector.select(timeout=remaining):
+                        break
+                    chunk = os.read(peer.stdout.fileno(), 6 - len(readiness))
+                    if not chunk:
+                        break
+                    readiness += chunk
+                if readiness != b'READY\n':
+                    raise RuntimeError(node + ': readiness failed')
+        master = subprocess.Popen([binary, '--role', 'master', '--duration', duration,
+                                   '--session', session, '--output', raw_path('master')],
+                                  pass_fds=(handles[output + '.master'],))
+        peers.append(master)
+        if master.wait(timeout=int(duration) + 10) != 0:
+            raise RuntimeError('master failed')
+        for peer in peers[:-1]:
+            if peer.wait(timeout=5) != 0:
+                raise RuntimeError('slave failed')
+    except (OSError, RuntimeError, subprocess.TimeoutExpired) as error:
+        print(f'❌ INVALID: {error}')
+        sys.exit(1)
+    finally:
+        for peer in peers:
+            if peer.poll() is None:
+                peer.terminate()
+        for peer in peers:
+            try:
+                peer.wait(timeout=1)
+            except subprocess.TimeoutExpired:
+                peer.kill()
+                peer.wait(timeout=3)
+            if peer.stdout:
+                peer.stdout.close()
+
 import csv
-import sys
 from collections import Counter
 from decimal import Decimal, InvalidOperation
 
 fields = ['role', 'node_id', 'seq', 'timestamp', 't1', 't2', 't3', 't4']
 try:
     rows = []
-    for path in sys.argv[2:] or [sys.argv[1]]:
-        with open(path) as stream:
+    for path in paths[1:] if binary_dir else [output]:
+        if binary_dir:
+            fd = os.dup(handles[path])
+            os.lseek(fd, 0, os.SEEK_SET)
+            stream = os.fdopen(fd)
+        else:
+            stream = open(path)
+        with stream:
             reader = csv.reader(stream, strict=True)
             if next(reader, None) != fields:
                 raise ValueError('expected four-timestamp CSV schema')
@@ -102,8 +162,11 @@ try:
                 if len(values) != len(fields):
                     raise ValueError('expected exactly 8 CSV columns per row')
                 rows.append(dict(zip(fields, values)))
-    if len(sys.argv) > 2:
-        with open(sys.argv[1], 'w') as stream:
+    if binary_dir:
+        fd = os.dup(handles[output])
+        os.ftruncate(fd, 0)
+        os.lseek(fd, 0, os.SEEK_SET)
+        with os.fdopen(fd, 'w') as stream:
             writer = csv.DictWriter(stream, fieldnames=fields)
             writer.writeheader()
             writer.writerows(rows)

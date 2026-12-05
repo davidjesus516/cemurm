@@ -28,10 +28,16 @@ solo sabe convertir a veredicto lo que encuentra en CSV:
   READY de ambos esclavos antes del maestro; END cierra explícitamente la ventana.
   Respuestas antiguas/duplicadas no consumen la petición siguiente ni amplían su plazo;
   una respuesta con t4 posterior al deadline de 20 ms no se registra.
-  Un bloqueo `flock` del consolidado rechaza salida compartida (también por defecto)
-  con salida 1, sin sobrescribir datos crudos. Requiere `flock`; no reemplazar/eliminar
-  el inode bloqueado durante la ejecución. READY/END tienen timeout de 5 s; teardown
-  escala TERM a KILL tras 1 s por peer, incluso con FIFO bloqueado. El esclavo managed
+  Los cuatro inodes (consolidado y crudos) quedan bloqueados mediante `fcntl.flock`
+  hasta terminar el análisis: `run.csv` y `run.csv.slave1` se solapan y se rechazan
+  con salida 1 sin sobrescribir datos; familias distintas siguen siendo concurrentes.
+  FIFO/symlinks finales se rechazan antes de abrir artefactos; `O_NONBLOCK|O_NOFOLLOW`
+  más `fstat` evitan bloqueo por FIFO intercambiado durante la apertura. Se escribe
+  mediante descriptores fijados (`/dev/fd`), sin archivos laterales de lock.
+  Requiere directorios de confianza: no reemplazar/eliminar inodes bloqueados.
+  READY/END tienen timeout de 5 s; teardown escala TERM a KILL tras 1 s por peer.
+  Maestro y ambos esclavos reciben la duración solicitada (default 600 s); una prueba
+  de argumentos con peers controlados cubre 620 s sin ejecutarlos. El esclavo managed
   sin END falla por sí mismo tras duración + 10 s. El reanálisis exige ocho columnas
   por fila (también rechaza filas vacías) y conserva el CSV byte por byte.
   FAIL añade `failing_seq` y `lower_bound_ms` como evidencia decisiva.
