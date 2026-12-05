@@ -2,6 +2,10 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useSetlists } from '../../../hooks/shared/useSetlists.js'
 import { usePlanningCenter } from '../../../hooks/shared/usePlanningCenter.js'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { Skeleton } from '@/components/ui/skeleton'
+import { EmptyState } from '@/components/ui/empty-state'
+import { Button } from '@/components/ui/button'
 
 export default function Setlists() {
   const { setlists, loading, createSetlist, deleteSetlist, duplicateSetlist } = useSetlists()
@@ -10,6 +14,8 @@ export default function Setlists() {
   const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [deletingSetlist, setDeletingSetlist] = useState(null)
+  const [deleteTarget, setDeleteTarget] = useState(null)
 
   // Hito 5 #78: Planning Center plan import. onImported navigates straight to
   // the new `<name> (from Planning Center)` setlist; the detail page's fresh
@@ -74,8 +80,22 @@ export default function Setlists() {
   }
 
   async function handleDelete(setlist) {
-    if (!window.confirm(`Delete setlist "${setlist.name}"?`)) return
-    await deleteSetlist(setlist.id)
+    setDeleteTarget(setlist)
+    setDeletingSetlist(true)
+  }
+
+  async function handleConfirmDelete() {
+    if (!deleteTarget) return
+    setBusy(true)
+    try {
+      await deleteSetlist(deleteTarget.id)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+      setDeletingSetlist(false)
+      setDeleteTarget(null)
+    }
   }
 
   return (
@@ -189,9 +209,19 @@ export default function Setlists() {
       )}
 
       {loading ? (
-        <p className="mt-6 text-sm text-cem-secondary">Loading setlists…</p>
+        <div className="mt-6 flex flex-col gap-2">
+          <Skeleton className="h-10 w-48" />
+          <Skeleton className="h-6 w-32" />
+          <Skeleton className="h-4 w-20" />
+        </div>
       ) : setlists.length === 0 ? (
-        <p className="mt-6 text-sm text-cem-secondary">No setlists yet. Create your first one above.</p>
+        <EmptyState
+          title="No setlists yet"
+          description="Create your first setlist above and add songs to it."
+          action={
+            <Button onClick={() => setShowForm(true)}>New Setlist</Button>
+          }
+        />
       ) : (
         <ul className="mt-4 divide-y divide-cem-elevated rounded-lg border border-cem-elevated bg-cem-surface shadow-xs">
           {setlists.map((setlist) => (
@@ -241,6 +271,17 @@ export default function Setlists() {
           ))}
         </ul>
       )}
+      <ConfirmDialog
+        open={deletingSetlist !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null)
+        }}
+        title="Delete setlist"
+        description={`Delete "${deleteTarget?.name}"? This cannot be undone.`}
+        action="Delete"
+        onAction={handleConfirmDelete}
+        cancelLabel="Cancel"
+      />
     </div>
   )
 }
