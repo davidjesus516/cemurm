@@ -10,22 +10,11 @@ import { filterSongs, matchedChords, parseTempoRange, songMatchesKey } from '../
 import SongForm from '../components/SongForm.jsx'
 import ImportQueue from '../components/ImportQueue.jsx'
 import ImportUrlDialog from '../components/ImportUrlDialog.jsx'
-
-/* eslint-disable react/prop-types */
-
-const STATUS_STYLES = {
-  ready: 'bg-cem-emerald/10 text-cem-emerald',
-  draft: 'bg-cem-amber/10 text-cem-amber',
-  retired: 'bg-cem-elevated text-cem-secondary-elevated',
-}
-
-function StatusBadge({ status }) {
-  return (
-    <span className={`ml-2 inline-block rounded-full px-2 py-0.5 text-xs font-medium capitalize ${STATUS_STYLES[status] || STATUS_STYLES.draft}`}>
-      {status}
-    </span>
-  )
-}
+import { StatusBadge } from '@/components/ui/status-badge'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { Skeleton } from '@/components/ui/skeleton'
+import { EmptyState } from '@/components/ui/empty-state'
+import { Button } from '@/components/ui/button'
 
 export default function Songs() {
   const { user } = useAuth()
@@ -33,6 +22,8 @@ export default function Songs() {
   const { songs, loading, addSong, updateSong, deleteSong, retireSong, reactivateSong, refresh } = useSongs({ retired: retiredView })
   const [showForm, setShowForm] = useState(false)
   const [editing, setEditing] = useState(null)
+  const [confirmKind, setConfirmKind] = useState(null)
+  const [confirmSong, setConfirmSong] = useState(null)
   const [search, setSearch] = useState('')
   const [keyFilter, setKeyFilter] = useState('')
   const [tempo, setTempo] = useState('')
@@ -118,13 +109,24 @@ export default function Songs() {
   }
 
   async function handleDelete(song) {
-    if (!window.confirm(`Delete "${song.title}"?`)) return
-    await deleteSong(song.id)
+    setConfirmKind('delete')
+    setConfirmSong(song)
   }
 
   async function handleRetire(song) {
-    if (!window.confirm(`Retire "${song.title}"? It won't appear in the active list.`)) return
-    await retireSong(song.id)
+    setConfirmKind('retire')
+    setConfirmSong(song)
+  }
+
+  async function handleConfirm() {
+    if (!confirmSong) return
+    if (confirmKind === 'delete') {
+      await deleteSong(confirmSong.id)
+    } else if (confirmKind === 'retire') {
+      await retireSong(confirmSong.id)
+    }
+    setConfirmKind(null)
+    setConfirmSong(null)
   }
 
   async function handleReactivate(song) {
@@ -277,13 +279,25 @@ export default function Songs() {
       )}
 
       {loading ? (
-        <p className="mt-6 text-sm text-cem-secondary">Loading repertoire…</p>
+        <div className="mt-6 flex flex-col gap-2">
+          <Skeleton className="h-10 w-48" />
+          <Skeleton className="h-6 w-32" />
+          <Skeleton className="h-4 w-20" />
+        </div>
       ) : visible.length === 0 ? (
-        <p className="mt-6 text-sm text-cem-secondary">
-          {retiredView
-            ? 'No retired songs.'
-            : filtersActive ? 'No results — try adjusting your filters.' : 'No songs yet. Add your first song above.'}
-        </p>
+        <EmptyState
+          title={retiredView ? 'No retired songs.' : filtersActive ? 'No results — try adjusting your filters.' : 'No songs yet.'}
+          description={
+            retiredView || filtersActive
+              ? undefined
+              : 'Create your first song above and add it to your repertoire.'
+          }
+          action={
+            <Button onClick={() => { setShowForm(true); setError(''); setUrlPrefill(null) }}>
+              Add Song
+            </Button>
+          }
+        />
       ) : (
         <ul className="mt-4 divide-y divide-cem-elevated rounded-lg border border-cem-elevated bg-cem-surface shadow-xs">
           {visible.map((song) => {
@@ -297,7 +311,7 @@ export default function Songs() {
                   >
                     {song.title}
                   </Link>
-                  <StatusBadge status={song.status} />
+                  <StatusBadge status={song.status} className="ml-2" />
                   {matched.length > 0 && (
                     <span className="ml-2 inline-block rounded-full bg-cem-amber/10 px-2 py-0.5 text-xs font-medium text-cem-amber">
                       matched chord: {matched.join(', ')}
@@ -350,6 +364,23 @@ export default function Songs() {
             )
           })}
         </ul>
+      )}
+      {confirmSong && (
+        <ConfirmDialog
+          open
+          onOpenChange={() => {
+            setConfirmKind(null)
+            setConfirmSong(null)
+          }}
+          title={confirmKind === 'delete' ? 'Delete song' : 'Retire song'}
+          description={
+            confirmKind === 'delete'
+              ? `Delete "${confirmSong.title}"? This cannot be undone.`
+              : `Retire "${confirmSong.title}"? It won't appear in the active list.`
+          }
+          action={confirmKind === 'delete' ? 'Delete' : 'Retire'}
+          onAction={handleConfirm}
+        />
       )}
     </div>
   )
