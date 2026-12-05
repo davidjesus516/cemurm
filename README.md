@@ -11,12 +11,12 @@ CEMURM lets individual musicians and bands organize their song libraries, create
 | Layer | Technology |
 |-------|-----------|
 | Frontend | React 19 / Vite 8 / Tailwind 4 |
-| Backend | Supabase — **local stack** (`supabase start`; PostgreSQL 17 + GoTrue auth + RLS), API at `http://127.0.0.1:54321`. **Not linked to a hosted project** — see [`docs/local-dev.md`](docs/local-dev.md) |
+| Backend | Supabase — **local stack** (`supabase start`; PostgreSQL 17 + GoTrue auth + RLS), API at `http://127.0.0.1:54321`. for development — see [`docs/local-dev.md`](docs/local-dev.md) |
 | File Storage | Supabase Storage (`charts` bucket, private, owner-folder RLS) — shipped (Hito 5, migration `0027`); Cloudflare R2 remains an option in the deployment plan |
 | Music Notation | ChordPro (custom JS parser — live); MusicXML (OSMD), ABC (abcjs) planned |
 | Offline | Service worker (`public/sw.js`) + IndexedDB read cache, offline write queue, background-sync drain — shipped (Hito 2) |
 | APIs | LRCLIB, MusicBrainz, Spotify — enrichment clients shipped (Hito 5, migration `0026`), default to a deterministic **mock** until live flags are set |
-| Deployment | Frontend is local dev only (Vite) — **CI exists** (`.github/workflows/ci.yml`, push to `main` + every PR: install → lint → typecheck → test → test:gherkin → build → visual gate). The visual gate runs LAST so its failures sit next to a known-green run. No deploy pipeline yet; Vercel/R2 hosting planned |
+| Deployment | Vercel serves [cemurm.vercel.app](https://cemurm.vercel.app) with hosted Supabase. See the [deployment reference](docs/deployment.md) for the local stack, production status and open items. |
 
 ## Quick Start
 
@@ -62,7 +62,7 @@ CI runs `install → lint → typecheck → test → test:gherkin → build → 
 
 - [Master Plan](docs/master-plan.md) — **authoritative sequencing** for what is not yet on `main`
 - [Local Development](docs/local-dev.md) — local Supabase stack, reset procedure, seed identities
-- [Technical Specification](docs/technical-spec.md) *(deployment section superseded — see its status note)*
+- [Technical Specification](docs/technical-spec.md)
 - [Database Schema v2](docs/database-schema-v2.md)
 - [MVP Scope & Milestones](docs/mvp-scope.md)
 - [Engineering Review Backlog](docs/engineering-review-backlog.md)

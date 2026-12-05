@@ -9,16 +9,17 @@ CEMURM (Community-Centered Musical Repertories Manager) is a Progressive Web App
 ```mermaid
 flowchart LR
     Musician["Musician"] --> PWA["CEMURM PWA<br/>React 19 + Vite 8 + Tailwind 4<br/>JS/JSX"]
+    Vercel["Vercel · cemurm.vercel.app"] -->|"PWA · supabase-js"| Hosted["Hosted Supabase<br/>PostgreSQL + Auth + Storage"]
     PWA -->|supabase-js| Local["Supabase local stack<br/>PostgreSQL 17 + GoTrue auth + RLS<br/>API at http://127.0.0.1:54321"]
     PWA <--> Offline["Offline layer<br/>Service Worker public/sw.js<br/>+ IndexedDB read cache and write queue"]
     PWA <--> DomainLibs["Domain libs<br/>ChordPro parser/renderer, transpose, search"]
-    Local <--> Migrations["Migrations<br/>supabase/migrations/0001-0046<br/>+ supabase/seed.sql"]
+    Local <--> Migrations["Migrations<br/>supabase/migrations/<br/>+ supabase/seed.sql"]
     R2["Cloudflare R2<br/>large file storage"] -. planned .-> PWA
     ExtApis["LRCLIB / MusicBrainz / Spotify"] -. planned .-> PWA
     Wasm["WASM modules<br/>Rust to wasm-pack"] -. planned .-> DomainLibs
 ```
 
-The diagram above is the current state: the PWA talks to the **local Supabase stack** via `supabase-js` and keeps an offline layer (service worker + IndexedDB) plus domain libraries client-side; migrations are applied locally by `supabase/migrations/` (`0001`–`0046`, with `0021`/`0022` kept deliberately free). Dashed nodes are planned (Hito 5+). For interactive versions, see [architecture diagram](docs/diagrams/architecture.html) and [hito roadmap](docs/diagrams/hito-roadmap.html) (archify HTML exports).
+The diagram shows the hosted deployment and the local development flow. See the [editable deployment diagram](uml/current-deployment.archify.json) and the [artifact status list](deployment.md#diagram-status) for the hosted environment and historical exports.
 
 ## 3. Tech Stack
 
@@ -236,21 +237,9 @@ cemurm/
 
 ## 7. Deployment
 
-> **Current status (verified against `main`):** the data layer runs against a
-> **local Supabase stack** (`supabase start`, `supabase/config.toml`, API `http://127.0.0.1:54321`)
-> — schema, RLS, GoTrue auth, and RPCs are applied there by `supabase/migrations/` (**44 migrations,
-> `0001`–`0046`, with `0021`/`0022` kept deliberately free**) plus `supabase/seed.sql`. This project is **NOT linked to a hosted
-> Supabase project**; any hosted URL elsewhere in this document is stale and should be read as a
-> plan, not as state. `docs/local-dev.md` is authoritative for the local stack.
->
-> **CI exists** (`.github/workflows/ci.yml`, on push to `main` and every PR): `install --frozen-lockfile → lint → deno check → typecheck → check-test-integrity.sh → test → test:gherkin → build → check-visual-contract.sh` (**visual gate runs LAST**). The table below remains the **deployment plan**; what has actually shipped is recorded in `docs/mvp-scope.md`.
+The frontend is live on Vercel at [cemurm.vercel.app](https://cemurm.vercel.app) and uses hosted Supabase for PostgreSQL, Auth and Storage. The [deployment reference](deployment.md) records the providers, URLs and pending production work. For development, Vite and Supabase run locally using [the local setup guide](local-dev.md).
 
-| Service | URL | Notes |
-|---------|-----|-------|
-| Frontend | Vercel | Auto-deploy from `main` branch, JavaScript (Vite) build output |
-| Database | Supabase | Hosted PostgreSQL + Auth |
-| File Storage | Cloudflare R2 | S3-compatible, no egress fees |
-| DNS | Cloudflare | Optional, for custom domain |
+CI runs on pushes to `main` and on pull requests. See the [CI workflow](../.github/workflows/ci.yml) for the checks in execution order.
 
 ### Build Output
 
