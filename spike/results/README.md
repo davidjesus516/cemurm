@@ -17,6 +17,24 @@ solo sabe convertir a veredicto lo que encuentra en CSV:
   (los `discovery_node*.log` locales, que `*.log` deja fuera del repo, y L4/L9 de
   `odd/tasks/spike-suite-modular.md`). Falta roaming real
   (2 APs + 3 dispositivos) y netem (root), que este entorno no tiene.
+  **S2.1 corrige la medición de reloj**: las filas históricas de heartbeat por sí solas no
+  acreditan desfase ≤0,5 ms. `test_heartbeat.sh` genera filas de heartbeat y filas `sync`
+  con cuatro tiempos (`t1/t4` esclavo, `t2/t3` maestro), conservando el consolidado y los
+  archivos `.master`, `.slave1`, `.slave2` como datos crudos. Publica desfase maestro menos
+  esclavo, incertidumbre `RTT/2 + 2 µs` y cota `abs(offset)+uncertainty`; solo es PASS si
+  cada muestra de ambos esclavos queda dentro de 0,5 ms. Intervalos ambiguos son
+  INCONCLUSIVE (salida 1), no PASS; ausencia de peers/datos/intercambios es INVALID
+  (salida 1). El harness aísla ejecuciones simultáneas mediante sesión única y espera
+  READY de ambos esclavos antes del maestro; END cierra explícitamente la ventana.
+  Respuestas antiguas/duplicadas no consumen la petición siguiente ni amplían su plazo.
+  FAIL añade `failing_seq` y `lower_bound_ms` como evidencia decisiva.
+  Las regresiones locales incluyen dos ejecuciones simultáneas y arranque retrasado;
+  no constituyen una medición de hardware ni un PASS de 600 s en CI.
+  CI conserva los CSV también cuando falla. Reanálisis sin escritura:
+  `bash spike/p2p-sync/test_heartbeat.sh --analyze <csv-consolidado>`.
+  Loopback comparte reloj del host: no demuestra relojes físicos independientes,
+  roaming, audio bajo pérdida ni S2 global; tampoco aprueba G2. Fórmulas y supuestos
+  de incertidumbre: `docs/spike-suite-modular.md` §3, S2.1.
 - **S3** — también está marcado PENDING por el generador, pero **sí está medido**: `corpus-load` 2/2,
   `perf` 3/3, `stress` 3/3 y `visual-parity` 2/2 = **10/10**. Los números y comandos están en L6–L9
   del registro ODD. El único criterio S3 que no se cumple es el **tamaño del wasm: 4,04 MB gzip
