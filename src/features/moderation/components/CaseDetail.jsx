@@ -4,6 +4,8 @@
 /* eslint-disable react/prop-types */
 
 import { useState } from 'react'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { useConfirm } from '../../../hooks/shared/useConfirm.js'
 
 const REASON_LABELS = {
   copyright_violation: 'Copyright violation',
@@ -24,6 +26,7 @@ export default function CaseDetail({ caseData, onDecide, deciding, onBack, onApp
   const [showAppealForm, setShowAppealForm] = useState(false)
   const [actionError, setActionError] = useState('')
   const [actionSuccess, setActionSuccess] = useState('')
+  const { requestConfirm, confirmProps } = useConfirm()
 
   const entry = caseData.entry
   const isDecided = caseData.decision !== null
@@ -34,17 +37,25 @@ export default function CaseDetail({ caseData, onDecide, deciding, onBack, onApp
   // ONLY a system_admin on escalated rows (and only forward: keep/remove).
   const canDecide = isEscalated ? isSystemAdmin : (isMod && !isDecided)
 
-  async function handleDecide(decision) {
-    if (!window.confirm(`Are you sure you want to "${DECISION_LABELS[decision]}" this entry?`)) return
-    setActionError('')
-    setActionSuccess('')
-    try {
-      await onDecide(caseData.id, decision, notes)
-      setActionSuccess(`Decision recorded: ${DECISION_LABELS[decision]}`)
-      setNotes('')
-    } catch (err) {
-      setActionError(err.message)
-    }
+  function handleDecide(decision) {
+    requestConfirm({
+      title: `Decision: ${DECISION_LABELS[decision]}`,
+      description: `Are you sure you want to "${DECISION_LABELS[decision]}" this entry?`,
+      action: DECISION_LABELS[decision],
+      actionVariant: decision === 'remove' ? 'destructive' : 'default',
+      cancelLabel: 'Cancel',
+      onAction: async () => {
+        setActionError('')
+        setActionSuccess('')
+        try {
+          await onDecide(caseData.id, decision, notes)
+          setActionSuccess(`Decision recorded: ${DECISION_LABELS[decision]}`)
+          setNotes('')
+        } catch (err) {
+          setActionError(err.message)
+        }
+      },
+    })
   }
 
   async function handleAppeal(e) {
@@ -274,6 +285,7 @@ export default function CaseDetail({ caseData, onDecide, deciding, onBack, onApp
           )}
         </div>
       )}
+      {confirmProps && <ConfirmDialog {...confirmProps} />}
     </div>
   )
 }
