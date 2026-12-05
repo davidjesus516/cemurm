@@ -318,6 +318,36 @@ onboarding, empty states and celebration triggers are still current, `docs/ux-sp
 `docs/wireframes.md` cite it by section number 14 times, and it is the only record of the mascot.
 **Do not delete it and do not treat a stale-looking banner as permission to.**
 
+### Visual evidence in UI PRs
+
+The PR template asks for screenshots on UI changes; this is how they are produced and attached, so
+the reviewer sees the same state before and after instead of a description of it.
+
+- **Capture with `scripts/capture-ui.mjs`.** It signs in with the seed owner and screenshots a
+  390×844 viewport (DPR 2, reduced motion) against the local stack, so a still is reproducible. Run
+  it once on the base branch and once on the change, with the same `--click`/`--then` selectors on
+  both sides:
+
+  ```bash
+  node scripts/capture-ui.mjs --out /tmp/before.png
+  node scripts/capture-ui.mjs --out /tmp/after.png --click '[aria-label="Edit home"]'
+  ```
+
+  It needs the local stack from `docs/local-dev.md` (`supabase start`, `pnpm dev`) and the seed
+  credentials. Pass `--url` when the dev server is not on `localhost:5173`.
+
+- **Attach with `gh --attach`** (gh ≥ 2.99), never by committing images to the repo. A
+  `![alt](./before.png)` reference in the body file is rewritten to the uploaded asset, so a
+  before/after table works and the diff stays clean:
+
+  ```bash
+  gh pr comment 123 --body-file /tmp/evidence.md \
+    --attach /tmp/before.png --attach /tmp/after.png
+  ```
+
+- **A still is a state, not a motion.** An exit animation, a spring or a velocity handoff looks
+  identical in both captures; say so in the PR instead of implying the screenshots prove it.
+
 ## UML diagrams
 
 **`skills/cemurm-uml-diagrams/SKILL.md` is the entry point for any UML diagram.** Read it before
