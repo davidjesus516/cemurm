@@ -19,7 +19,7 @@ import EnrichmentPanel from '../components/EnrichmentPanel.jsx'
 import LyricsPanel from '../components/LyricsPanel.jsx'
 import { getDuplicateGroup } from '../../../data/repositories/duplicates.js'
 import { PDF_SIZE_MESSAGE, PDF_TYPE_MESSAGE, validatePdfFile } from '../../../data/repositories/pdfCharts.js'
-import { buildSongDegreeMap } from '../songDegreeMap.js'
+import { buildSongDegreeMap, selectSongDegreeMap } from '../songDegreeMap.js'
 
 /* eslint-disable react/prop-types */
 
@@ -395,20 +395,19 @@ export default function SongDetail() {
   // Degree map: maps concrete chord strings → roman numeral strings.
   // Computed from the song's key context + scale catalog. Only populated
   // when degreeView is enabled to avoid unnecessary async work.
-  const [degreeMap, setDegreeMap] = useState(null)
+  const [degreeResolution, setDegreeResolution] = useState(null)
+  const degreeMap = selectSongDegreeMap(degreeResolution, transposed)
 
   useEffect(() => {
-    // Toggling the view off must drop the map; a re-resolve must not, or the
-    // numerals flash empty every time the transpose changes.
     if (!degreeView || !transposed?.key) {
-      setDegreeMap(null)
+      setDegreeResolution(null)
       return undefined
     }
 
     let cancelled = false
 
     buildSongDegreeMap(transposed).then((map) => {
-      if (!cancelled) setDegreeMap(map)
+      if (!cancelled) setDegreeResolution({ model: transposed, map })
     })
 
     return () => { cancelled = true }

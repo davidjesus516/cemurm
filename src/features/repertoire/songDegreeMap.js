@@ -5,6 +5,12 @@
 
 import { resolveDegree } from '../../domain/music/degreeResolver.js'
 
+// A map is valid only for the exact render model that produced it. Keeping
+// an old resolution in state must not expose its numerals on a new chart.
+export function selectSongDegreeMap(resolution, model) {
+  return resolution && resolution.model === model ? resolution.map : null
+}
+
 /**
  * Build a map of concrete chord string → roman numeral string for every
  * unique chord across all sections, resolved against the song's key.

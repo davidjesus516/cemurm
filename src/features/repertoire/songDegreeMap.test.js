@@ -15,7 +15,7 @@ vi.mock('../../data/repositories/scaleCatalog.js', () => ({
 }))
 
 import { transposeParsed } from '../../domain/music/transpose.js'
-import { buildSongDegreeMap } from './songDegreeMap.js'
+import { buildSongDegreeMap, selectSongDegreeMap } from './songDegreeMap.js'
 
 const gChart = {
   key: 'G',
@@ -61,5 +61,19 @@ describe('buildSongDegreeMap', () => {
 
   it('returns an empty map for a missing song', async () => {
     expect(await buildSongDegreeMap(null)).toEqual({})
+  })
+})
+
+describe('selectSongDegreeMap', () => {
+  it('hides the previous key context until the current model has resolved', async () => {
+    const cChart = { ...gChart, key: 'C' }
+    const oldResolution = { model: cChart, map: await buildSongDegreeMap(cChart) }
+    const currentResolution = { model: gChart, map: await buildSongDegreeMap(gChart) }
+
+    expect(oldResolution.map.G).toBe('V')
+    expect(selectSongDegreeMap(oldResolution, cChart)).toBe(oldResolution.map)
+    expect(selectSongDegreeMap(oldResolution, gChart)).toBeNull()
+    expect(selectSongDegreeMap(currentResolution, gChart).G).toBe('I')
+    expect(selectSongDegreeMap(null, gChart)).toBeNull()
   })
 })
