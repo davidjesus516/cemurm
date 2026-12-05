@@ -28,7 +28,7 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -196,7 +196,16 @@ function main() {
         2,
       );
     }
-    templateText = readFileSync(join(scratch, 'supabase', 'config.toml'), 'utf8');
+    const templatePath = join(scratch, CONFIG_REL);
+    // CLI 3.5 and later generate JSONC. Convert only the scratch template so
+    // the same structural comparison still checks the repository's TOML.
+    if (!existsSync(templatePath)) {
+      const conversion = run(options.cli, ['config', 'convert', '--to', 'toml', '--reason', 'ci-or-deploy'], { cwd: scratch });
+      if (conversion.status !== 0) {
+        throw new Error(withoutNoise(`${conversion.stdout || ''}${conversion.stderr || ''}`));
+      }
+    }
+    templateText = readFileSync(templatePath, 'utf8');
   } catch (error) {
     stop(`cannot read the generated ${version} template: ${String(error)}`, 2);
   } finally {
