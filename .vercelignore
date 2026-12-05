@@ -1,0 +1,14 @@
+# Vercel upload exclusions.
+#
+# `.codegraph` is a local code-intelligence index, not project source. It holds a
+# unix socket (daemon.sock) that the CLI cannot read, and the upload aborts with
+# ENXIO before the build ever starts. It is gitignored, but the Vercel CLI walks
+# the working directory rather than the git tree, so it needs to be named here.
+.codegraph
+
+# Local build and test artifacts. Vercel installs dependencies and builds fresh,
+# so none of these should travel in the upload.
+dist
+node_modules
+test-results
+playwright-report

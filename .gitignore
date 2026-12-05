@@ -69,3 +69,7 @@ deno.lock
 # AGENTS.md already says so; the ignore makes it mechanical instead of memory.
 skills-lock.json
 stack-diagram-output/
+
+# Vercel project link written by `vercel link`. It holds project and org ids,
+# not secrets, but it is per-machine state: a fresh clone should link itself.
+.vercel
