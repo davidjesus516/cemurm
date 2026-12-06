@@ -93,8 +93,10 @@ the data loss would be. Comments are stripped before the scan, because `0046` ex
 revoked grant included `TRUNCATE` and a raw regex read that sentence as a truncate statement.
 
 **The counts are now a gate too.** `check-doc-counts.sh` reads the migration count, the smoke
-count, the feature and scenario counts and the next free migration number from `AGENTS.md` and
-`docs/master-plan.md`, and compares each against the tree. It exists because the numbers in this
+count, the feature and scenario counts and the next free migration number from `AGENTS.md`,
+`docs/master-plan.md` and `docs/features-overview.md`, and compares each against the tree. For
+`features-overview.md` it also sums the per-feature table's `Scenarios` column, so a feature file
+cannot land without a row and a stale row cannot hide behind a correct header. It exists because the numbers in this
 file have been wrong every time anybody re-counted them — five times, most recently on 2026-11-01 —
 and each drift was found by hand. Fixing a number is a PR's work; this stops the next drift. If it
 fails, fix the document: the tree is the fact and the prose is a copy.

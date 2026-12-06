@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
-# Fail when a count stated in AGENTS.md or docs/master-plan.md disagrees with the tree.
+# Fail when a count stated in AGENTS.md, docs/master-plan.md or docs/features-overview.md
+# disagrees with the tree.
 #
 # Those two files tell the next agent how many migrations and smoke scripts exist and which
 # number is free. The numbers have been wrong every time anybody re-counted them -- five times
@@ -99,6 +100,22 @@ chk "master-plan feature files" \
   "$(doc_num "$plan" 'Feature files \| \*\*[0-9]+')" "$features"
 chk "master-plan scenarios" \
   "$(doc_num "$plan" 'Feature files \| \*\*[0-9]+\*\*, [0-9]+ scenarios')" "$scenarios"
+
+# --- docs/features-overview.md ----------------------------------------------
+# Its header states the same two totals, and its per-feature table has to add up to them. The
+# sum matters as much as the header: when #591 landed `module-activation` the header was still
+# wrong, and a header-only fix would have left the new feature without a row. Checking the sum
+# is what forces every feature file to be listed and counted.
+
+overview=docs/features-overview.md
+
+chk "features-overview feature files" \
+  "$(doc_num "$overview" '\*\*[0-9]+ feature files')" "$features"
+chk "features-overview scenarios" \
+  "$(doc_num "$overview" '\*\*[0-9]+ feature files, [0-9]+ scenarios\*\*')" "$scenarios"
+chk "features-overview table sum" \
+  "$(awk -F'|' '/^\|/ {gsub(/ /,"",$3); if ($3 ~ /^[0-9]+$/) s+=$3} END {print s+0}' "$overview")" \
+  "$scenarios"
 
 if [ "$fail" -ne 0 ]; then
   printf '\nA document states a count the tree does not have.\n'
