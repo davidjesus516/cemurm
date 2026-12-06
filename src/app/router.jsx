@@ -50,6 +50,7 @@ const Gigs = lazy(() => import('../features/gigs/pages/Gigs.jsx'))
 const GigDetail = lazy(() => import('../features/gigs/pages/GigDetail.jsx'))
 const Bandmates = lazy(() => import('../features/bandmates/pages/Bandmates.jsx'))
 const Organizations = lazy(() => import('../features/orgs/pages/Organizations.jsx'))
+const OrganizationMembers = lazy(() => import('../features/orgs/pages/OrganizationMembers.jsx'))
 const Services = lazy(() => import('../features/services/pages/Services.jsx'))
 const ServiceDetail = lazy(() => import('../features/services/pages/ServiceDetail.jsx'))
 const SubstitutionAssignment = lazy(() => import('../features/services/pages/SubstitutionAssignment.jsx'))
@@ -69,9 +70,23 @@ const Profile = lazy(() => import('../features/library/pages/Profile.jsx'))
 const Moderation = lazy(() => import('../features/moderation/pages/Moderation.jsx'))
 const Storage = lazy(() => import('../features/settings/pages/Storage.jsx'))
 const Settings = lazy(() => import('../features/settings/pages/Settings.jsx'))
+// S3 analytics (T6–T8): four lazy surfaces behind the same auth/consent guards
+// as the rest of the app. Kept in one contiguous block so the parallel-writer
+// merge of this file stays a single, reviewable hunk.
+const Analytics = lazy(() => import('../features/analytics/pages/Analytics.jsx'))
+const OrgAnalytics = lazy(() => import('../features/analytics/pages/OrgAnalytics.jsx'))
+const RepertoireInsights = lazy(() => import('../features/analytics/pages/RepertoireInsights.jsx'))
+const Engagement = lazy(() => import('../features/analytics/pages/Engagement.jsx'))
+const AccountSettings = lazy(() => import('../features/settings/pages/AccountSettings.jsx'))
 const FeedbackTriagePage = lazy(() => import('../features/feedback-triage/pages/FeedbackTriagePage.jsx'))
 const NotFound = lazy(() => import('../features/shell/pages/NotFound.jsx'))
 const Landing = lazy(() => import('../features/landing/pages/Landing.jsx'))
+// S2 onboarding: setup wizard is lazy like every other route element; the two
+// transient tooltip wrappers are small and apply to existing pages we must not
+// edit, so they are mounted as route-level decorators around those elements.
+const Setup = lazy(() => import('../features/onboarding/pages/Setup.jsx'))
+import SetlistTooltip from '../features/onboarding/components/SetlistTooltip.jsx'
+import PerformanceTooltip from '../features/onboarding/components/PerformanceTooltip.jsx'
 // Dashboard template subtree (U3/S3, odd/tasks/gerencial-template-import.md).
 // Mounted at "dashboard" as a sibling of the app's own route subtrees: it
 // carries its own layout chrome (FullLayout), so it must NOT nest inside
@@ -132,14 +147,16 @@ const router = createBrowserRouter([
               { path: '/library', element: defer(<PublicLibrary />) },
               { path: '/moderation', element: defer(<Moderation />) },
               { path: '/profile/:userId', element: defer(<Profile />) },
-              { path: '/setlists', element: defer(<Setlists />) },
+              { path: '/setlists', element: defer(<SetlistTooltip><Setlists /></SetlistTooltip>) },
               { path: '/setlists/:id', element: defer(<SetlistDetail />) },
-              { path: '/setlists/:id/stage', element: defer(<StageMode />) },
+              { path: '/setlists/:id/stage', element: defer(<PerformanceTooltip><StageMode /></PerformanceTooltip>) },
               { path: '/exports', element: defer(<ExportHistory />) },
               { path: '/gigs', element: defer(<Gigs />) },
               { path: '/gigs/:id', element: defer(<GigDetail />) },
               { path: '/bandmates', element: defer(<Bandmates />) },
               { path: '/organizations', element: defer(<Organizations />) },
+              { path: '/onboarding/setup', element: defer(<Setup />) },
+              { path: '/organization/members', element: defer(<OrganizationMembers />) },
               { path: '/services', element: defer(<Services />) },
               { path: '/services/:id', element: defer(<ServiceDetail />) },
               { path: '/services/:id/projection', element: defer(<Projection />) },
@@ -148,7 +165,12 @@ const router = createBrowserRouter([
               { path: '/rehearsals/:id', element: defer(<RehearsalDetail />) },
               { path: '/notifications', element: defer(<Notifications />) },
               { path: '/settings', element: defer(<Settings />) },
+              { path: '/settings/accounts', element: defer(<AccountSettings />) },
               { path: '/settings/storage', element: defer(<Storage />) },
+              { path: '/analytics', element: defer(<Analytics />) },
+              { path: '/analytics/organization', element: defer(<OrgAnalytics />) },
+              { path: '/analytics/repertoire', element: defer(<RepertoireInsights />) },
+              { path: '/analytics/engagement', element: defer(<Engagement />) },
               {
                 element: <RequireSystemAdmin />,
                 children: [{ path: '/feedback-triage', element: defer(<FeedbackTriagePage />) }],

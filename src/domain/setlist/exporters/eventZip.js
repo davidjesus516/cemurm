@@ -40,12 +40,12 @@ function uniqueName(filename, used) {
   const stem = dot > 0 ? filename.slice(0, dot) : filename
   const extension = dot > 0 ? filename.slice(dot) : ''
 
-  let candidate = ''
   let suffix = 2
-  do {
-    candidate = `${stem}-${suffix}${extension}`
+  let candidate = `${stem}-${suffix}${extension}`
+  while (used.has(candidate)) {
     suffix += 1
-  } while (used.has(candidate))
+    candidate = `${stem}-${suffix}${extension}`
+  }
 
   used.add(candidate)
   return candidate
