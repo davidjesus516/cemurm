@@ -113,6 +113,204 @@ class ClockSyncTest(unittest.TestCase):
             self.assertTrue(all(r['role'] == 'master' for r in rows))
             self.assertEqual([int(r['seq']) for r in rows], list(range(len(rows))))
 
+    def test_hostile_sync_is_rejected_without_affecting_normal_reply(self):
+        with tempfile.TemporaryDirectory(prefix='p2p-hostile-') as tmp:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as receiver:
+                receiver.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                receiver.bind(('', 6000))
+                receiver.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP,
+                                   socket.inet_aton('239.255.0.2') + socket.inet_aton('127.0.0.1'))
+                receiver.settimeout(2)
+                master = subprocess.Popen([str(self.binary), '--duration', '3', '--output',
+                                           str(pathlib.Path(tmp) / 'master.csv')],
+                                          stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+                try:
+                    _, peer = receiver.recvfrom(512)
+                    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as query:
+                        query.settimeout(0.08)
+                        for value in ('1e308', 'nan', 'inf', '-1', '1e999', '12 garbage',
+                                      '9223372036854775808', '123' + ' ' * 200 + 'garbage'):
+                            with self.subTest(value=value):
+                                query.sendto(f'SYNC 1 {value}'.encode(), peer)
+                                with self.assertRaises(socket.timeout):
+                                    query.recvfrom(65535)
+                        query.sendto(b'SYNC 2 123.000000000', peer)
+                        reply, sender = query.recvfrom(512)
+                        self.assertEqual(sender, peer)
+                        parts = reply.decode().split()
+                        self.assertEqual(parts[:3], ['SYNC', '2', '123.000000000'])
+                        self.assertEqual(len(parts), 5)
+                        self.assertLessEqual(float(parts[3]), float(parts[4]))
+                    stdout, stderr = master.communicate(timeout=4)
+                    self.assertEqual((master.returncode, stdout, stderr), (0, b'', b''))
+                finally:
+                    if master.poll() is None:
+                        master.terminate()
+                    master.communicate(timeout=3)
+
+    def test_analyze_rejects_fifo_and_symlink_without_touching_input(self):
+        for kind in ('fifo', 'symlink'):
+            with self.subTest(kind=kind), tempfile.TemporaryDirectory(prefix='p2p-analysis-') as tmp:
+                root = pathlib.Path(tmp)
+                target = root / 'evidence.csv'
+                target.write_bytes(b'prior evidence\n')
+                path = root / 'input.csv'
+                if kind == 'fifo':
+                    os.mkfifo(path)
+                else:
+                    path.symlink_to(target)
+                before = path.lstat()
+                run = subprocess.Popen(['bash', str(ROOT / 'test_heartbeat.sh'),
+                                        '--analyze', str(path)], stdout=subprocess.PIPE,
+                                       stderr=subprocess.PIPE, text=True, start_new_session=True)
+                try:
+                    try:
+                        stdout, stderr = run.communicate(timeout=2)
+                    except subprocess.TimeoutExpired:
+                        self.fail('analysis blocked on nonregular input')
+                finally:
+                    import signal
+                    try:
+                        os.killpg(run.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    run.communicate(timeout=2)
+                self.assertEqual((run.returncode, stdout, stderr),
+                                 (1, '❌ INVALID: analysis input must be a regular file, not a symlink\n', ''))
+                self.assertEqual(target.read_bytes(), b'prior evidence\n')
+                after = path.lstat()
+                self.assertEqual((after.st_ino, after.st_mode, after.st_mtime_ns),
+                                 (before.st_ino, before.st_mode, before.st_mtime_ns))
+                self.assertEqual(set(p.name for p in root.iterdir()), {'evidence.csv', 'input.csv'})
+
+    def test_sigterm_to_harness_cancels_supervisor_and_children(self):
+        import signal
+        for stage in ('ready', 'master'):
+            with self.subTest(stage=stage), tempfile.TemporaryDirectory(prefix='p2p-cancel-') as tmp:
+                root = pathlib.Path(tmp)
+                peer = root / 'peer'
+                peer.write_text('''#!/usr/bin/env python3
+import os, pathlib, signal, sys
+node = sys.argv[sys.argv.index('--node-id') + 1] if '--node-id' in sys.argv else 'master'
+pathlib.Path(os.environ['PID_LOG'], node).write_text(str(os.getpid()))
+pathlib.Path(os.environ['PID_LOG'], 'supervisor').write_text(str(os.getppid()))
+signal.signal(signal.SIGTERM, signal.SIG_IGN)
+if '--ready' in sys.argv and os.environ['CANCEL_STAGE'] == 'master':
+    print('READY', flush=True)
+while True:
+    signal.pause()
+''')
+                peer.chmod(0o755)
+                compiler = root / 'cc'
+                compiler.write_text('''#!/usr/bin/env python3
+import os, shutil, sys
+shutil.copyfile(os.environ['PEER_STUB'], sys.argv[sys.argv.index('-o') + 1])
+os.chmod(sys.argv[sys.argv.index('-o') + 1], 0o755)
+''')
+                compiler.chmod(0o755)
+                env = dict(os.environ, PATH=str(root) + os.pathsep + os.environ['PATH'],
+                           PEER_STUB=str(peer), PID_LOG=str(root), CANCEL_STAGE=stage)
+                run = subprocess.Popen(['bash', str(ROOT / 'test_heartbeat.sh'), '600',
+                                        str(root / 'run.csv')], env=env, stdout=subprocess.PIPE,
+                                       stderr=subprocess.PIPE, text=True, start_new_session=True)
+                try:
+                    marker = root / ('slave1' if stage == 'ready' else 'master')
+                    deadline = time.monotonic() + 4
+                    while not marker.exists() or not marker.stat().st_size:
+                        self.assertLess(time.monotonic(), deadline)
+                        time.sleep(0.01)
+                    # Only the public shell PID receives TERM, not its process group.
+                    run.terminate()
+                    try:
+                        stdout, stderr = run.communicate(timeout=7)
+                    except subprocess.TimeoutExpired:
+                        self.fail('harness ignored SIGTERM while waiting for supervisor')
+                    self.assertEqual((run.returncode, stdout, stderr),
+                                     (1, '❌ INVALID: cancelled\n', ''))
+                    self.assertEqual((root / 'run.csv').read_bytes(), b'')
+                    for name in ('supervisor', 'slave1', 'slave2', 'master'):
+                        if (root / name).exists():
+                            with self.assertRaises(ProcessLookupError, msg=name):
+                                os.kill(int((root / name).read_text()), 0)
+                finally:
+                    try:
+                        os.killpg(run.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    run.communicate(timeout=3)
+
+    def test_real_harness_sigterm_has_exact_cancellation_output(self):
+        import signal
+        with tempfile.TemporaryDirectory(prefix='p2p-real-cancel-') as tmp:
+            output = pathlib.Path(tmp) / 'run.csv'
+            run = subprocess.Popen(['bash', str(ROOT / 'test_heartbeat.sh'), '600', str(output)],
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                   text=True, start_new_session=True)
+            try:
+                deadline = time.monotonic() + 5
+                while True:
+                    # Observe only PID relationships, never process arguments or environment.
+                    listing = subprocess.run(['ps', '-e', '-o', 'pid=,ppid='],
+                                             capture_output=True, text=True, check=True)
+                    pairs = [tuple(map(int, row.split())) for row in listing.stdout.splitlines()]
+                    supervisors = [pid for pid, parent in pairs if parent == run.pid]
+                    peers = [pid for pid, parent in pairs if parent in supervisors]
+                    raw = [pathlib.Path(str(output) + '.' + node)
+                           for node in ('master', 'slave1', 'slave2')]
+                    if (len(supervisors) == 1 and len(peers) == 3 and
+                            all(path.exists() and path.read_bytes().count(b'\n') >= 2
+                                for path in raw)):
+                        break
+                    self.assertLess(time.monotonic(), deadline, 'real peers never started')
+                    time.sleep(0.01)
+                started = time.monotonic()
+                run.terminate()  # Send only to the public harness PID.
+                stdout, stderr = run.communicate(timeout=5)
+                elapsed = time.monotonic() - started
+                self.assertLess(elapsed, 5)
+                self.assertEqual((run.returncode, stdout, stderr),
+                                 (1, '❌ INVALID: cancelled\n', ''))
+                self.assertEqual(output.read_bytes(), b'')
+                for pid in supervisors + peers:
+                    with self.assertRaises(ProcessLookupError, msg=str(pid)):
+                        os.kill(pid, 0)
+            finally:
+                if run.poll() is None:
+                    run.terminate()
+                    try:
+                        run.communicate(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        os.killpg(run.pid, signal.SIGKILL)
+                run.communicate(timeout=3)
+
+    def test_cancelled_real_peers_exit_nonzero_without_missing_end_diagnostic(self):
+        import signal
+        for role in ('master', 'slave'):
+            with self.subTest(role=role), tempfile.TemporaryDirectory(prefix='p2p-peer-cancel-') as tmp:
+                output = pathlib.Path(tmp) / 'peer.csv'
+                args = [str(self.binary), '--role', role, '--duration', '600',
+                        '--session', 'cancel-peer', '--output', str(output)]
+                if role == 'slave':
+                    args += ['--managed', '--ready']
+                peer = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                try:
+                    deadline = time.monotonic() + 3
+                    while not output.exists() or not output.stat().st_size:
+                        self.assertLess(time.monotonic(), deadline)
+                        time.sleep(0.01)
+                    if role == 'slave':
+                        with selectors.DefaultSelector() as selector:
+                            selector.register(peer.stdout, selectors.EVENT_READ)
+                            self.assertTrue(selector.select(timeout=2))
+                        self.assertEqual(peer.stdout.readline(), 'READY\n')
+                    peer.send_signal(signal.SIGTERM)
+                    stdout, stderr = peer.communicate(timeout=3)
+                    self.assertEqual((peer.returncode, stdout, stderr), (1, '', ''))
+                finally:
+                    if peer.poll() is None:
+                        peer.kill()
+                    peer.communicate(timeout=2)
+
     def test_stale_reply_does_not_consume_current_request(self):
         with tempfile.TemporaryDirectory(prefix='p2p-stale-') as tmp:
             output = pathlib.Path(tmp) / 'slave.csv'

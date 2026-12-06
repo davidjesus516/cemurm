@@ -27,6 +27,10 @@
 #include <sys/select.h>
 #include <netinet/in.h>
 #include <time.h>
+#include <math.h>
+
+/* Fixed-point wire timestamps: nonnegative, at most signed 64-bit seconds. */
+#define MAX_WIRE_SECONDS 0x1p63
 
 #define MCAST_ADDR "239.255.0.2"
 #define MCAST_PORT 6000
@@ -78,7 +82,9 @@ int main(int argc, char *argv[])
 			     " [--session token] [--managed] [--ready]");
 			puts("--session: isolate multicast runs (1-63 non-whitespace characters).\n"
 			     "--managed: requires --session; missing END fails after duration + 10s.\n"
-			     "--ready: slave prints READY after joining multicast.");
+			     "--ready: slave prints READY after joining multicast.\n"
+			     "INT/TERM: exit 1 without a missing-END diagnostic; cancelled masters do not send END.\n"
+			     "SYNC requests require a finite timestamp in [0, 2^63) seconds; malformed requests are ignored.");
 			return 0;
 		}
 	}
@@ -158,19 +164,27 @@ int main(int argc, char *argv[])
 				ssize_t n = recvfrom(sock, request, sizeof(request) - 1, 0,
 				                     (struct sockaddr *)&peer, &plen);
 				double t2 = now_seconds();
-				if (n <= 0) continue;
+				/* A full buffer may be a truncated datagram, never parse its prefix. */
+				if (n <= 0 || (size_t)n >= sizeof(request) - 1 ||
+				    memchr(request, '\0', (size_t)n)) continue;
 				request[n] = '\0';
 				int sample;
 				double t1;
-				if (sscanf(request, "SYNC %d %lf", &sample, &t1) != 2) continue;
+				char trailing;
+				if (sscanf(request, "SYNC %d %lf %c", &sample, &t1, &trailing) != 2 ||
+				    !isfinite(t1) || t1 < 0 || t1 >= MAX_WIRE_SECONDS) continue;
 				double t3 = now_seconds();
 				int size = snprintf(reply, sizeof(reply), "SYNC %d %.9f %.9f %.9f",
 				                    sample, t1, t2, t3);
+				/* snprintf returns the required length, not bytes in reply. */
+				if (size < 0 || (size_t)size >= sizeof(reply)) continue;
 				if (sendto(sock, reply, (size_t)size, 0, (struct sockaddr *)&peer, plen) < 0) {
 					perror("send SYNC"); close(sock); fclose(csv); return 1;
 				}
 			}
 		}
+		/* Cancellation is not completion of the measurement window. */
+		if (!running) { close(sock); fclose(csv); return 1; }
 		/* Explicit end of the master's measurement window. Slaves were ready
 		 * before seq=0 and remain alive through this final datagram. */
 		char end_message[80];
@@ -268,12 +282,13 @@ int main(int argc, char *argv[])
 		}
 		close(sync_sock);
 		if (managed && !ended) {
-			fprintf(stderr, "Missing managed END\n");
+			/* The supervisor reports cancellation; only natural expiry is missing END. */
+			if (running) fprintf(stderr, "Missing managed END\n");
 			close(sock); fclose(csv); return 1;
 		}
 	}
 
 	close(sock);
 	fclose(csv);
-	return 0;
+	return running ? 0 : 1;
 }

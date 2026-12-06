@@ -11,7 +11,8 @@ if [[ "${1:-}" == --help ]]; then
   echo 'All output artifacts must be regular, non-symlink files; no sidecar lock files.'
   echo 'Managed peers receive the requested duration (default 600s).'
   echo 'READY/END timeout is 5s; teardown escalates TERM to KILL after 1s per peer.'
-  echo 'Analysis requires exactly 8 columns in every CSV row and never modifies input.'
+  echo 'Analysis requires a regular non-symlink input, exactly 8 columns per row, and never modifies input.'
+  echo 'INT/TERM to the harness cancels its supervisor and peers with bounded teardown.'
   exit 0
 fi
 
@@ -29,6 +30,7 @@ else
   BUILD_DIR="$(mktemp -d)"
   PIDS=()
   cleanup() {
+    trap '' INT TERM
     for pid in "${PIDS[@]}"; do kill "$pid" 2>/dev/null || true; done
     for pid in "${PIDS[@]}"; do wait "$pid" 2>/dev/null || true; done
     python3 -c 'import shutil,sys; shutil.rmtree(sys.argv[1])' "$BUILD_DIR"
@@ -38,11 +40,14 @@ else
   cc -Wall -Wextra -Werror -O2 "${SCRIPT_DIR}/heartbeat_test.c" -o "${BUILD_DIR}/heartbeat_test"
 fi
 
-python3 - "${BUILD_DIR}" "$DURATION" "$OUTPUT_CSV" <<'PY'
+# An asynchronous child plus wait lets Bash run TERM traps immediately.
+PIDS=()
+python3 - "${BUILD_DIR}" "$DURATION" "$OUTPUT_CSV" <<'PY' &
 import os
 import stat
 import fcntl
 import selectors
+import signal
 import subprocess
 import sys
 import time
@@ -97,15 +102,35 @@ if binary_dir:
     raw_path = lambda node: '/dev/fd/' + str(handles[output + '.' + node])
     session = uuid.uuid4().hex
     peers = []
+
+    def cancel(signum, frame):
+        # Do not let repeated cancellation interrupt the bounded finally cleanup.
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        raise RuntimeError('cancelled')
+
+    def start_peer(*args, **kwargs):
+        # Defer cancellation until Popen's child is registered for teardown.
+        previous = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM, signal.SIGINT})
+        try:
+            peer = subprocess.Popen(
+                *args, **kwargs,
+                preexec_fn=lambda: signal.pthread_sigmask(signal.SIG_SETMASK, previous))
+            peers.append(peer)
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, previous)
+        return peer
+
     try:
+        signal.signal(signal.SIGTERM, cancel)
+        signal.signal(signal.SIGINT, cancel)
         for node in ('slave1', 'slave2'):
-            peer = subprocess.Popen([binary, '--role', 'slave', '--node-id', node,
+            peer = start_peer([binary, '--role', 'slave', '--node-id', node,
                                      '--master-ip', '127.0.0.1', '--session', session,
                                      '--duration', duration, '--managed', '--ready',
                                      '--output', raw_path(node)],
                                     pass_fds=(handles[output + '.' + node],),
                                     stdout=subprocess.PIPE)
-            peers.append(peer)
             with selectors.DefaultSelector() as selector:
                 selector.register(peer.stdout, selectors.EVENT_READ)
                 deadline = time.monotonic() + 5
@@ -120,10 +145,9 @@ if binary_dir:
                     readiness += chunk
                 if readiness != b'READY\n':
                     raise RuntimeError(node + ': readiness failed')
-        master = subprocess.Popen([binary, '--role', 'master', '--duration', duration,
+        master = start_peer([binary, '--role', 'master', '--duration', duration,
                                    '--session', session, '--output', raw_path('master')],
                                   pass_fds=(handles[output + '.master'],))
-        peers.append(master)
         if master.wait(timeout=int(duration) + 10) != 0:
             raise RuntimeError('master failed')
         for peer in peers[:-1]:
@@ -133,6 +157,8 @@ if binary_dir:
         print(f'❌ INVALID: {error}')
         sys.exit(1)
     finally:
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
         for peer in peers:
             if peer.poll() is None:
                 peer.terminate()
@@ -158,7 +184,10 @@ try:
             os.lseek(fd, 0, os.SEEK_SET)
             stream = os.fdopen(fd)
         else:
-            stream = open(path)
+            try:
+                stream = os.fdopen(regular_open(path, os.O_RDONLY))
+            except (OSError, ValueError):
+                raise ValueError('analysis input must be a regular file, not a symlink') from None
         with stream:
             reader = csv.reader(stream, strict=True)
             if next(reader, None) != fields:
@@ -230,3 +259,13 @@ except (OSError, ValueError, KeyError, TypeError, InvalidOperation, csv.Error) a
     print(f'❌ INVALID: {error}')
     sys.exit(1)
 PY
+PIDS=("$!")
+# Analyze has no build tree/peers, but still must be reaped if interrupted.
+if [[ -z "$BUILD_DIR" ]]; then
+  trap 'for pid in "${PIDS[@]}"; do kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; done' EXIT
+  trap 'exit 1' INT TERM
+fi
+result=0
+wait "${PIDS[0]}" || result=$?
+PIDS=()
+exit "$result"

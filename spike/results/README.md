@@ -40,6 +40,19 @@ solo sabe convertir a veredicto lo que encuentra en CSV:
   de argumentos con peers controlados cubre 620 s sin ejecutarlos. El esclavo managed
   sin END falla por sí mismo tras duración + 10 s. El reanálisis exige ocho columnas
   por fila (también rechaza filas vacías) y conserva el CSV byte por byte.
+  T9 añade rechazo silencioso de SYNC con timestamps no finitos/fuera de `[0, 2^63)`,
+  peticiones malformadas/truncadas y longitudes de respuesta que no caben en el buffer.
+  `--analyze` también exige entrada regular no symlink con apertura no bloqueante y `fstat`:
+  FIFO/symlink produce salida 1, stdout `❌ INVALID: analysis input must be a regular file, not a symlink`,
+  stderr vacío, sin leer/modificar el contenido. TERM al PID del harness cancela supervisor y peers
+  mediante teardown acotado (salida 1, `❌ INVALID: cancelled`, stderr vacío), no espera los 600 s.
+  Los peers reales cancelados salen 1 sin el diagnóstico de END ausente; la expiración natural
+  sin END sigue fallando con `Missing managed END`. La regresión real observa los tres peers,
+  envía TERM solo al shell y exige su desaparición y salida exacta en menos de 5 s.
+  READY ya estaba después de multicast join (R2-001 falsa). END no está autenticado;
+  un END forjado puede causar INVALID por muestras faltantes, no aprobar evidencia incompleta
+  (R1-002, riesgo de DoS conservado). Las 22 regresiones incluyen las 20 previas;
+  detalles de causalidad y límites: documento §3 S2.1.
   FAIL añade `failing_seq` y `lower_bound_ms` como evidencia decisiva.
   Las regresiones locales incluyen dos ejecuciones simultáneas y arranque retrasado;
   no constituyen una medición de hardware ni un PASS de 600 s en CI.
