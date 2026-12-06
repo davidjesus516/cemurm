@@ -12,7 +12,7 @@ if [[ "${1:-}" == --help ]]; then
   echo 'Managed peers receive the requested duration (default 600s).'
   echo 'READY/END timeout is 5s; teardown escalates TERM to KILL after 1s per peer.'
   echo 'Analysis requires a regular non-symlink input, exactly 8 columns per row, and never modifies input.'
-  echo 'INT/TERM to the harness cancels its supervisor and peers with bounded teardown.'
+  echo 'INT/TERM cancels peers and analysis with bounded teardown: INVALID cancelled, exit 1.'
   exit 0
 fi
 
@@ -57,6 +57,23 @@ binary_dir, duration, output = sys.argv[1:]
 binary = os.path.join(binary_dir, 'heartbeat_test')
 paths = [output] + [output + '.' + node for node in ('master', 'slave1', 'slave2')]
 handles = {}
+cancelled = False
+pending_cancel = False
+
+def cancel(signum, frame):
+    global cancelled
+    if not cancelled:
+        cancelled = True
+        print('❌ INVALID: cancelled')
+    sys.exit(1)
+
+def defer_cancel(signum, frame):
+    # Remember cancellation without interrupting peer reaping. Never discard it.
+    global pending_cancel
+    pending_cancel = True
+
+signal.signal(signal.SIGTERM, cancel)
+signal.signal(signal.SIGINT, cancel)
 
 def regular_open(path, flags):
     # NONBLOCK prevents a swapped-in FIFO from hanging; NOFOLLOW rejects final symlinks.
@@ -102,12 +119,6 @@ if binary_dir:
     raw_path = lambda node: '/dev/fd/' + str(handles[output + '.' + node])
     session = uuid.uuid4().hex
     peers = []
-
-    def cancel(signum, frame):
-        # Do not let repeated cancellation interrupt the bounded finally cleanup.
-        signal.signal(signal.SIGTERM, signal.SIG_IGN)
-        signal.signal(signal.SIGINT, signal.SIG_IGN)
-        raise RuntimeError('cancelled')
 
     def start_peer(*args, **kwargs):
         # Defer cancellation until Popen's child is registered for teardown.
@@ -157,8 +168,8 @@ if binary_dir:
         print(f'❌ INVALID: {error}')
         sys.exit(1)
     finally:
-        signal.signal(signal.SIGTERM, signal.SIG_IGN)
-        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        signal.signal(signal.SIGTERM, defer_cancel)
+        signal.signal(signal.SIGINT, defer_cancel)
         for peer in peers:
             if peer.poll() is None:
                 peer.terminate()
@@ -170,6 +181,10 @@ if binary_dir:
                 peer.wait(timeout=3)
             if peer.stdout:
                 peer.stdout.close()
+        signal.signal(signal.SIGTERM, cancel)
+        signal.signal(signal.SIGINT, cancel)
+        if pending_cancel:
+            cancel(None, None)
 
 import csv
 from collections import Counter

@@ -283,6 +283,89 @@ os.chmod(sys.argv[sys.argv.index('-o') + 1], 0o755)
                         os.killpg(run.pid, signal.SIGKILL)
                 run.communicate(timeout=3)
 
+    def test_cancel_during_analysis_keeps_evidence_and_reaps_descendants(self):
+        import signal
+        for stage in ('read', 'write', 'analyze'):
+            with self.subTest(stage=stage), tempfile.TemporaryDirectory(prefix='p2p-analysis-cancel-') as tmp:
+                root = pathlib.Path(tmp)
+                output = root / 'run.csv'
+                # Valid deterministic evidence for read-only reanalysis.
+                with output.open('w') as stream:
+                    writer = csv.writer(stream)
+                    writer.writerow(FIELDS)
+                    writer.writerow(['master', 'master', 1, 10, '', '', '', ''])
+                    for node in ('slave1', 'slave2'):
+                        writer.writerow(['slave', node, 1, 10, '', '', '', ''])
+                        writer.writerow(['sync', node, 1, 10, 10, 10.0001, 10.0002, 10.0003])
+                before = output.read_bytes()
+                # Inject only latency through Python's startup hook, not a harness
+                # branch or weakened measurement gate. No extra child processes.
+                (root / 'sitecustomize.py').write_text('''import csv, os, pathlib, time
+root = pathlib.Path(os.environ['ANALYSIS_SCRATCH'])
+def pause():
+    (root / 'analysis.pid').write_text(str(os.getpid()))
+    while not (root / 'release').exists():
+        time.sleep(0.01)
+if os.environ['ANALYSIS_STAGE'] == 'write':
+    original = csv.DictWriter.writerows
+    def slow(self, rows):
+        pause()
+        return original(self, rows)
+    csv.DictWriter.writerows = slow
+else:
+    original = csv.reader
+    def slow(*args, **kwargs):
+        pause()
+        return original(*args, **kwargs)
+    csv.reader = slow
+''')
+                env = dict(os.environ, PYTHONPATH=str(root), PYTHONDONTWRITEBYTECODE='1',
+                           ANALYSIS_SCRATCH=str(root), ANALYSIS_STAGE=stage)
+                args = ['--analyze', str(output)] if stage == 'analyze' else ['1', str(output)]
+                run = subprocess.Popen(['bash', str(ROOT / 'test_heartbeat.sh'), *args], env=env,
+                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                       text=True, start_new_session=True)
+                try:
+                    marker = root / 'analysis.pid'
+                    deadline = time.monotonic() + 6
+                    while not marker.exists() or not marker.stat().st_size:
+                        self.assertLess(time.monotonic(), deadline, 'analysis hook not reached')
+                        time.sleep(0.01)
+                    supervisor = int(marker.read_text())
+                    listing = subprocess.run(['ps', '-e', '-o', 'pid=,ppid='],
+                                             capture_output=True, text=True, check=True)
+                    self.assertFalse(any(int(row.split()[1]) == supervisor
+                                         for row in listing.stdout.splitlines()), 'peers not reaped')
+                    raw_before = {p.name: p.read_bytes() for p in root.glob('run.csv.*')}
+                    started = time.monotonic()
+                    run.terminate()
+                    try:
+                        stdout, stderr = run.communicate(timeout=2)
+                    except subprocess.TimeoutExpired:
+                        # Release injected latency to collect the broken result,
+                        # without waiting 600s or leaving an orphan on RED.
+                        (root / 'release').touch()
+                        stdout, stderr = run.communicate(timeout=4)
+                        self.fail(f'cancel ignored during {stage}: exit={run.returncode}, '
+                                  f'stdout={stdout!r}, stderr={stderr!r}')
+                    self.assertLess(time.monotonic() - started, 2)
+                    self.assertEqual((run.returncode, stdout, stderr),
+                                     (1, '❌ INVALID: cancelled\n', ''))
+                    self.assertNotIn('PASS', stdout)
+                    self.assertEqual({p.name: p.read_bytes() for p in root.glob('run.csv.*')}, raw_before)
+                    if stage != 'write':
+                        self.assertEqual(output.read_bytes(), before)
+                    else:
+                        self.assertNotEqual(output.read_bytes(), before, 'report must be incomplete')
+                    with self.assertRaises(ProcessLookupError):
+                        os.kill(supervisor, 0)
+                finally:
+                    try:
+                        os.killpg(run.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    run.communicate(timeout=3)
+
     def test_cancelled_real_peers_exit_nonzero_without_missing_end_diagnostic(self):
         import signal
         for role in ('master', 'slave'):
