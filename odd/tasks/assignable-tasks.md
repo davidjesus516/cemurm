@@ -42,28 +42,25 @@ One table, its permissions, and one screen.
 
 ## Verification
 
-Executed in an isolated worktree checked out at `origin/main` (`51b11bf`) with
-`node_modules` symlinked from the repo. The lockfile is unchanged, so the symlink does
-not affect what is being verified — the AGENTS.md warning about symlinked `node_modules`
-concerns dependency bumps.
+Re-verified in the PR worktree after merging `origin/main` (`0129127`). The worktree has
+its own lockfile-installed `node_modules`; the local Supabase stack was reset before the
+single smoke run.
 
 | Gate | Result |
 |---|---|
-| `pnpm test` | 37 files / 573 tests passed |
+| `pnpm test` | 51 files / 646 tests passed |
 | `pnpm test:gherkin` | 5 files / 44 tests passed |
 | `pnpm typecheck` | exit 0 |
 | `pnpm lint` | exit 0 |
-| `pnpm build` | exit 0 (the pre-existing >500 kB chunk warning is unchanged) |
-| `bash scripts/check-visual-contract.sh` | OK, 12 rules; rule 02 at 240/240 (no new dead accents) |
-| `bash scripts/check-doc-counts.sh` | OK — 49 migrations, 27 smokes, 50 features, 797 scenarios |
-| `bash scripts/check-migrations-unique.sh` | OK, 47 files |
-| `node scripts/check-migrations-destructive.mjs` | OK, 0 unexcused |
+| `pnpm build` | exit 0 (the pre-existing >500 kB chunk warning remains) |
 | `bash scripts/check-test-integrity.sh` | OK |
-
-**Not verified:** `scripts/smoke/0052-assignable-tasks.sql` was written but not executed —
-this environment has no Supabase CLI and no Docker socket. The RLS policies have therefore
-not been exercised against a live database. A reviewer with the local stack should run
-`supabase db reset` first, then the command in the smoke header, and expect 15 PASS / 0 FAIL.
+| `bash scripts/check-migrations-unique.sh` | OK, 49 files |
+| `node scripts/check-migrations-destructive.mjs` | OK, 0 unexcused |
+| `bash scripts/check-doc-counts.sh` | OK — 49 migrations, 27 smokes, 51 features, 814 scenarios |
+| `node scripts/check-supabase-config.mjs` | OK |
+| `bash scripts/check-visual-contract.sh` | OK, 12 rules, 0 failing |
+| `pnpm exec supabase db reset` | exit 0; all 49 migrations applied, including `0052` |
+| `scripts/smoke/0052-assignable-tasks.sql` | 15 PASS / 0 FAIL on the fresh reset |
 
 ## Size exception
 
