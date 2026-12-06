@@ -240,11 +240,29 @@ os.chmod(sys.argv[sys.argv.index('-o') + 1], 0o755)
                     run.communicate(timeout=3)
 
     def test_real_harness_sigterm_has_exact_cancellation_output(self):
+        self.check_real_cancellation()
+
+    def test_second_signal_during_cleanup_handler_switch_reaps_peers(self):
+        self.check_real_cancellation(second_signal=True)
+
+    def check_real_cancellation(self, second_signal=False):
         import signal
         with tempfile.TemporaryDirectory(prefix='p2p-real-cancel-') as tmp:
             output = pathlib.Path(tmp) / 'run.csv'
+            env = dict(os.environ)
+            if second_signal:
+                (pathlib.Path(tmp) / 'sitecustomize.py').write_text('''import os, signal
+original = signal.signal
+def switch(signum, handler):
+    result = original(signum, handler)
+    if signum == signal.SIGTERM and getattr(handler, '__name__', '') == 'defer_cancel':
+        os.kill(os.getpid(), signal.SIGINT)
+    return result
+signal.signal = switch
+''')
+                env.update(PYTHONPATH=tmp, PYTHONDONTWRITEBYTECODE='1')
             run = subprocess.Popen(['bash', str(ROOT / 'test_heartbeat.sh'), '600', str(output)],
-                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                   env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                    text=True, start_new_session=True)
             try:
                 deadline = time.monotonic() + 5
@@ -275,17 +293,15 @@ os.chmod(sys.argv[sys.argv.index('-o') + 1], 0o755)
                     with self.assertRaises(ProcessLookupError, msg=str(pid)):
                         os.kill(pid, 0)
             finally:
-                if run.poll() is None:
-                    run.terminate()
-                    try:
-                        run.communicate(timeout=5)
-                    except subprocess.TimeoutExpired:
-                        os.killpg(run.pid, signal.SIGKILL)
+                try:
+                    os.killpg(run.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
                 run.communicate(timeout=3)
 
     def test_cancel_during_analysis_keeps_evidence_and_reaps_descendants(self):
         import signal
-        for stage in ('read', 'write', 'analyze'):
+        for stage in ('read', 'write', 'analyze', 'publish'):
             with self.subTest(stage=stage), tempfile.TemporaryDirectory(prefix='p2p-analysis-cancel-') as tmp:
                 root = pathlib.Path(tmp)
                 output = root / 'run.csv'
@@ -300,13 +316,20 @@ os.chmod(sys.argv[sys.argv.index('-o') + 1], 0o755)
                 before = output.read_bytes()
                 # Inject only latency through Python's startup hook, not a harness
                 # branch or weakened measurement gate. No extra child processes.
-                (root / 'sitecustomize.py').write_text('''import csv, os, pathlib, time
+                (root / 'sitecustomize.py').write_text('''import csv, os, pathlib, sys, time
 root = pathlib.Path(os.environ['ANALYSIS_SCRATCH'])
 def pause():
     (root / 'analysis.pid').write_text(str(os.getpid()))
     while not (root / 'release').exists():
         time.sleep(0.01)
-if os.environ['ANALYSIS_STAGE'] == 'write':
+if os.environ['ANALYSIS_STAGE'] == 'publish':
+    original = sys.stdout.write
+    def slow(text):
+        if 'slave2: ' in text:
+            pause()
+        return original(text)
+    sys.stdout.write = slow
+elif os.environ['ANALYSIS_STAGE'] == 'write':
     original = csv.DictWriter.writerows
     def slow(self, rows):
         pause()
@@ -321,7 +344,7 @@ else:
 ''')
                 env = dict(os.environ, PYTHONPATH=str(root), PYTHONDONTWRITEBYTECODE='1',
                            ANALYSIS_SCRATCH=str(root), ANALYSIS_STAGE=stage)
-                args = ['--analyze', str(output)] if stage == 'analyze' else ['1', str(output)]
+                args = ['--analyze', str(output)] if stage in ('analyze', 'publish') else ['1', str(output)]
                 run = subprocess.Popen(['bash', str(ROOT / 'test_heartbeat.sh'), *args], env=env,
                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                        text=True, start_new_session=True)

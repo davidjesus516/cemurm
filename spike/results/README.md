@@ -54,10 +54,15 @@ solo sabe convertir a veredicto lo que encuentra en CSV:
   (R1-002, riesgo de DoS conservado). T10 confirma y corrige TERM ignorado tras recoger
   peers: INT/TERM sigue activo durante consolidación y reanálisis, con la misma salida
   exacta de cancelación y sin PASS. Durante teardown se recuerda y difiere la cancelación,
-  no se descarta. La prueba pública pausa lectura/escritura CSV con inyección temporal,
+  no se descarta. Los handlers INT/TERM se cambian juntos bajo máscara de señales;
+  una segunda señal durante el cambio no puede saltarse el reap. Una prueba real lo cubre.
+  Los dos veredictos se preparan en memoria y publican en una única escritura sin buffer:
+  cancelar antes de publicar no expulsa un PASS parcial. La escritura es el límite de publicación;
+  no se promete retractar salida ni atomicidad ante señales posteriores o cualquier dispositivo.
+  La prueba pública pausa lectura/escritura CSV y publicación de slave2 con inyección temporal,
   usa peers reales de 1 s y exige salida en menos de 2 s sin descendientes; conserva crudos
   y entrada de reanálisis. El consolidado puede quedar incompleto si se interrumpe su escritura:
-  no se debe tratar como informe válido. Las 23 regresiones conservan las 22 anteriores;
+  no se debe tratar como informe válido. Las 24 regresiones conservan las 22 anteriores;
   detalles de causalidad y límites: documento §3 S2.1.
   FAIL añade `failing_seq` y `lower_bound_ms` como evidencia decisiva.
   Las regresiones locales incluyen dos ejecuciones simultáneas y arranque retrasado;

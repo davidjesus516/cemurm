@@ -13,6 +13,8 @@ if [[ "${1:-}" == --help ]]; then
   echo 'READY/END timeout is 5s; teardown escalates TERM to KILL after 1s per peer.'
   echo 'Analysis requires a regular non-symlink input, exactly 8 columns per row, and never modifies input.'
   echo 'INT/TERM cancels peers and analysis with bounded teardown: INVALID cancelled, exit 1.'
+  echo 'Both verdicts are staged and published together; cancellation before publication emits no PASS.'
+  echo 'Signals after publication begins cannot retract already published output.'
   exit 0
 fi
 
@@ -42,7 +44,7 @@ fi
 
 # An asynchronous child plus wait lets Bash run TERM traps immediately.
 PIDS=()
-python3 - "${BUILD_DIR}" "$DURATION" "$OUTPUT_CSV" <<'PY' &
+python3 -u - "${BUILD_DIR}" "$DURATION" "$OUTPUT_CSV" <<'PY' &
 import os
 import stat
 import fcntl
@@ -72,8 +74,17 @@ def defer_cancel(signum, frame):
     global pending_cancel
     pending_cancel = True
 
-signal.signal(signal.SIGTERM, cancel)
-signal.signal(signal.SIGINT, cancel)
+def switch_handlers(handler):
+    # Install both dispositions as one masked transition: a second signal must
+    # not escape between TERM and INT setup and skip peer reaping.
+    previous = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM, signal.SIGINT})
+    try:
+        signal.signal(signal.SIGTERM, handler)
+        signal.signal(signal.SIGINT, handler)
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, previous)
+
+switch_handlers(cancel)
 
 def regular_open(path, flags):
     # NONBLOCK prevents a swapped-in FIFO from hanging; NOFOLLOW rejects final symlinks.
@@ -168,8 +179,7 @@ if binary_dir:
         print(f'❌ INVALID: {error}')
         sys.exit(1)
     finally:
-        signal.signal(signal.SIGTERM, defer_cancel)
-        signal.signal(signal.SIGINT, defer_cancel)
+        switch_handlers(defer_cancel)
         for peer in peers:
             if peer.poll() is None:
                 peer.terminate()
@@ -181,8 +191,7 @@ if binary_dir:
                 peer.wait(timeout=3)
             if peer.stdout:
                 peer.stdout.close()
-        signal.signal(signal.SIGTERM, cancel)
-        signal.signal(signal.SIGINT, cancel)
+        switch_handlers(cancel)
         if pending_cancel:
             cancel(None, None)
 
@@ -267,8 +276,13 @@ try:
         reports.append((verdict, f'{node}: {verdict} samples={len(samples)} '
                         f'offset_ms={worst[0]:.3f} uncertainty_ms={worst[1]:.3f} '
                         f'bound_ms={abs(worst[0]) + worst[1]:.3f} target_ms=0.500' + diagnostic))
-    for _, report in reports:
-        print(report)
+    # Stage the entire verdict before touching stdout. In particular there is
+    # no buffered slave1 PASS for cancel() or interpreter shutdown to flush.
+    # Unbuffered stdout publishes this small batch in one write, not per line.
+    # This is the output commit boundary, not a rollback guarantee for signals
+    # delivered after the write has begun (or for arbitrary output devices).
+    publication = ''.join(report + '\n' for _, report in reports)
+    sys.stdout.write(publication)
     sys.exit(0 if all(v == '✅ PASS' for v, _ in reports) else 1)
 except (OSError, ValueError, KeyError, TypeError, InvalidOperation, csv.Error) as error:
     print(f'❌ INVALID: {error}')
