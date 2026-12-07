@@ -71,9 +71,15 @@ test.describe('@smoke E2E Harness Fixtures', () => {
     });
   });
 
-  test.describe('Auth fixtures structure', () => {
-    test('loginViaApi is a function', () => {
-      expect(typeof loginViaApi).toBe('function');
+  test.describe('Auth fixtures', () => {
+    test('loginViaApi authenticates the seeded demo user against local GoTrue', async ({ request }) => {
+      const session = await loginViaApi(request, demoUser);
+
+      expect(session.accessToken).toEqual(expect.any(String));
+      expect(session.accessToken.length).toBeGreaterThan(0);
+      expect(session.refreshToken).toEqual(expect.any(String));
+      expect(session.refreshToken.length).toBeGreaterThan(0);
+      expect(session.user.id).toBe(demoUser.id);
     });
 
     test('injectSession is a function', () => {

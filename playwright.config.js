@@ -6,8 +6,8 @@ import { dirname, join } from 'node:path';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 // Load the developer's local env for test runs. `dotenv.config` does not
-// override variables that are already set, so the CI workflow's `env:`
-// block (which carries VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY) wins.
+// override variables that are already set, so the CI workflow's environment
+// (which carries VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY) wins.
 dotenv.config({ path: '.env.local' });
 
 function resolvePath(relativePath) {

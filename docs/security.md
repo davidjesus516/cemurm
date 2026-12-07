@@ -30,8 +30,8 @@ file it comes from, so nothing has to be taken on trust.
 |---|---|
 | Provider | GoTrue (Supabase Auth) inside the **local** stack — `docs/local-dev.md:3` |
 | Endpoint | `http://127.0.0.1:54321` (`docs/local-dev.md`, Environment variables) |
-| Client | `src/data/supabase.js` — `createClient(url, anonKey, { auth: { persistSession: true, autoRefreshToken: true } })` |
-| Missing config | `src/data/supabase.js:7-9` **throws** without `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` — there is no silent degraded mode |
+| Client | `src/data/supabase.js` — `createClient(url, publishableKey, { auth: { persistSession: true, autoRefreshToken: true } })` |
+| Missing config | `src/data/supabase.js:7-9` **throws** without `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` — there is no silent degraded mode |
 | Sign-in / sign-up / session | `src/data/repositories/auth.js` — `signIn` → `supabase.auth.signInWithPassword` (line 141), plus `signUp`, `signOut`, `getSession`, `getCurrentUser` |
 | UI | `src/features/auth/pages/Auth.jsx` |
 | Route guards | `src/app/providers/AuthGuards.jsx` (`RequireAuth`) wired in `src/app/router.jsx` |
@@ -165,7 +165,7 @@ by the schema.
 | Variable | Required | Public? | Notes |
 |---|---|---|---|
 | `VITE_SUPABASE_URL` | yes | **public** | Local API `http://127.0.0.1:54321` |
-| `VITE_SUPABASE_ANON_KEY` | yes | **public by design** | Safe only because RLS (§2) gates every row |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | yes | **public by design** | Publishable key (`sb_publishable_…`), not the legacy `anon` JWT; safe only because RLS (§2) gates every row |
 | `VITE_SPOTIFY_CLIENT_ID` | no | **public** | Absent → deterministic mock |
 | `VITE_SPOTIFY_CLIENT_SECRET` | no | **public** | See warning below |
 | `VITE_MUSICBRAINZ_LIVE` | no | public (boolean) | Absent → mock |
@@ -267,7 +267,6 @@ Recorded so a reader does not propagate them. Fixing them is out of scope for th
 
 | Source | Claim | Reality |
 |---|---|---|
-| `AGENTS.md` (Env paragraph) | client is `src/lib/supabase.js` | It is `src/data/supabase.js`; `src/lib/` holds only `storage.js` |
 | `docs/local-dev.md:29` | "two confirmed users" | `supabase/seed.sql` creates three |
 | `docs/local-dev.md` | `src/lib/spotify.js`, `musicbrainz.js`, `lrclib.js`, `planningcenter.js`, `importers/urlImport.js` | These live under `src/integrations/` |
 | `docs/local-dev.md:3` | "owner-scoped RLS" as the whole story | Org/branch-scoped policies exist (`0016`, `0018`, `0019`) |

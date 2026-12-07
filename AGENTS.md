@@ -21,10 +21,13 @@ pnpm typecheck   # tsc --noEmit  (see "Type checking" below)
 
 Tests run on Vitest in the `node` environment — no jsdom and no testing-library, so nothing
 mounts JSX. `vite.config.js` carries no `test` block; **`vitest.config.js` is the only test
-config** and pins `environment: 'node'`, `include: ['src/**/*.test.js']` and the `tests/e2e/**`
-exclusion. Playwright (`@playwright/test`) is a separate E2E tier over `tests/e2e/specs/`, driven
-by `playwright.config.js` and never by `pnpm test`. Unit tests are colocated as `<module>.test.js`
-beside the module under test, and **characterization tests now guard the domain layer**
+config** and pins `environment: 'node'`, `include: ['src/**/*.test.{js,jsx}']` and the
+`tests/e2e/**` exclusion. The `.jsx` half exists because the design suites are `.test.jsx` (they
+render through `renderToStaticMarkup`); before that pattern the runner collected none of them.
+Playwright (`@playwright/test`) is a separate E2E tier over `tests/e2e/specs/`, driven
+by `playwright.config.js` and never by `pnpm test`. Unit tests are colocated as
+`<module>.test.{js,jsx}` beside the module under test, and **characterization tests now guard the
+domain layer**
 (`src/domain/**`, `src/integrations/spotify.js`): they assert what the code does *today*, so a
 failure is a finding to report, never a reason to edit the source or weaken the assertion.
 "Verification" for JS work = `pnpm test && pnpm typecheck && pnpm lint && pnpm build`.
@@ -131,7 +134,7 @@ the same regex selects zero tests while still exiting green — `chromium` there
 `grep`, and `@chromium-only` is expressed by excluding it from the other two.
 
 `vitest.config.js` keeps `tests/e2e/**` out of the unit tier and pins the `node` environment and
-the `src/**/*.test.js` include pattern that `vite.config.js` does not declare. The orphaned
+the `src/**/*.test.{js,jsx}` include pattern that `vite.config.js` does not declare. The orphaned
 `spike/**` exclusion is not on `main`; add it there only if a `spike/` directory actually exists.
 
 ## Type checking
@@ -263,7 +266,7 @@ sibling directory). Never push the seed with `supabase db push`.
 
 (`docs/local-dev.md` says "two confirmed users" — stale, there are three.) Seed gotchas: GoTrue v2 scans token/phone columns as plain strings, so they must be `''` and never `NULL` or login fails; `profiles` rows are created by the `0006` trigger, so the seed only `UPDATE`s them.
 
-Env (`.env.local`, gitignored): `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` are the only required vars — `src/lib/supabase.js` throws without both. Local API is `http://127.0.0.1:54321`. Optional live-provider flags (default = mock, no silent fallback): `VITE_SPOTIFY_CLIENT_ID`, `VITE_SPOTIFY_CLIENT_SECRET`, `VITE_MUSICBRAINZ_LIVE=true`, `VITE_LRCLIB_LIVE=true`.
+Env (`.env.local`, gitignored): `VITE_SUPABASE_URL` + `VITE_SUPABASE_PUBLISHABLE_KEY` (the `sb_publishable_…` key, not the legacy `anon` JWT) are the only required vars — `src/data/supabase.js` throws without both. Local API is `http://127.0.0.1:54321`. Optional live-provider flags (default = mock, no silent fallback): `VITE_SPOTIFY_CLIENT_ID`, `VITE_SPOTIFY_CLIENT_SECRET`, `VITE_MUSICBRAINZ_LIVE=true`, `VITE_LRCLIB_LIVE=true`.
 
 Schema contract: `supabase/migrations/` is authoritative; `docs/database-schema-v2.md` is the model/design origin. Its §3.1 org/branch visibility matrix is a **design target, not live** — implemented RLS is owner-scoped only.
 
@@ -295,7 +298,7 @@ Four layers run in this repo. They are not interchangeable — putting an artifa
 
 | Layer | Owns | Home |
 |---|---|---|
-| **BDD** | Product truth. 49 `.feature` files, 789 scenarios. The source of what to build | `features/*.feature` |
+| **BDD** | Product truth. 50 `.feature` files, 806 scenarios. The source of what to build | `features/*.feature` |
 | **Milestones** | Temporal sequencing. Hitos 1–6, and the verified slice plan | `docs/master-plan.md`, `docs/mvp-scope.md` |
 | **SDD (OpenSpec)** | **Capabilities and delta specs.** One spec per capability, archived when the change closes | `openspec/specs/`, `openspec/changes/` |
 | **ODD** | **Execution records.** One file per work unit, with commit SHAs and verification evidence | `odd/tasks/*.md` |
