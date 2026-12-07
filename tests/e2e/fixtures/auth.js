@@ -1,7 +1,7 @@
 // Authentication fixtures for Playwright E2E tests
 
 import { demoUser, isolationUser, outsiderUser } from './users.js';
-import { supabaseApiUrl, supabaseAnonKey, supabaseStorageKey } from '../utils/supabase-url.js';
+import { supabaseApiUrl, supabasePublishableKey, supabaseStorageKey } from '../utils/supabase-url.js';
 
 /**
  * Login via the Supabase Auth API (programmatic login)
@@ -14,7 +14,7 @@ export async function loginViaApi(request, user) {
   const response = await request.post(`${supabaseApiUrl()}/auth/v1/token?grant_type=password`, {
     headers: {
       'Content-Type': 'application/json',
-      apikey: supabaseAnonKey(),
+      apikey: supabasePublishableKey(),
     },
     data: {
       email: user.email,
