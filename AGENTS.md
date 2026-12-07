@@ -21,10 +21,13 @@ pnpm typecheck   # tsc --noEmit  (see "Type checking" below)
 
 Tests run on Vitest in the `node` environment — no jsdom and no testing-library, so nothing
 mounts JSX. `vite.config.js` carries no `test` block; **`vitest.config.js` is the only test
-config** and pins `environment: 'node'`, `include: ['src/**/*.test.js']` and the `tests/e2e/**`
-exclusion. Playwright (`@playwright/test`) is a separate E2E tier over `tests/e2e/specs/`, driven
-by `playwright.config.js` and never by `pnpm test`. Unit tests are colocated as `<module>.test.js`
-beside the module under test, and **characterization tests now guard the domain layer**
+config** and pins `environment: 'node'`, `include: ['src/**/*.test.{js,jsx}']` and the
+`tests/e2e/**` exclusion. The `.jsx` half exists because the design suites are `.test.jsx` (they
+render through `renderToStaticMarkup`); before that pattern the runner collected none of them.
+Playwright (`@playwright/test`) is a separate E2E tier over `tests/e2e/specs/`, driven
+by `playwright.config.js` and never by `pnpm test`. Unit tests are colocated as
+`<module>.test.{js,jsx}` beside the module under test, and **characterization tests now guard the
+domain layer**
 (`src/domain/**`, `src/integrations/spotify.js`): they assert what the code does *today*, so a
 failure is a finding to report, never a reason to edit the source or weaken the assertion.
 "Verification" for JS work = `pnpm test && pnpm typecheck && pnpm lint && pnpm build`.
@@ -131,7 +134,7 @@ the same regex selects zero tests while still exiting green — `chromium` there
 `grep`, and `@chromium-only` is expressed by excluding it from the other two.
 
 `vitest.config.js` keeps `tests/e2e/**` out of the unit tier and pins the `node` environment and
-the `src/**/*.test.js` include pattern that `vite.config.js` does not declare. The orphaned
+the `src/**/*.test.{js,jsx}` include pattern that `vite.config.js` does not declare. The orphaned
 `spike/**` exclusion is not on `main`; add it there only if a `spike/` directory actually exists.
 
 ## Type checking
