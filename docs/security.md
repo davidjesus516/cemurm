@@ -54,18 +54,17 @@ with password `password1234`** — this is a local dev fixture, never a producti
 | `10000000-…-0002` | `isolation@cemurm.app` | outsider; **accepted** view-only collaborator |
 | `10000000-…-0003` | `outsider@cemurm.app` | outsider; **pending** collaborator (`accepted_at IS NULL`) |
 
-Documented in the `AGENTS.md` seed table and in `docs/local-dev.md`, which now states **three**
-confirmed users (the "two confirmed users" sentence it carried was corrected on 2026-09-30). Seed
-gotchas live in `AGENTS.md` (GoTrue v2 needs `''`, never `NULL`, in the
+Documented in the `AGENTS.md` seed table. `docs/local-dev.md:29` still says "two confirmed users" —
+stale; there are three. Seed gotchas live in `AGENTS.md` (GoTrue v2 needs `''`, never `NULL`, in the
 token/phone columns; `profiles` rows come from the `0006` trigger, so the seed only `UPDATE`s them).
 
 ---
 
 ## 2. Authorization — RLS is the client-side gate
 
-**There is no API server.** The browser talks to PostgREST, Storage and RPCs directly with the
-publishable key (`sb_publishable_…`) plus the user's JWT, so Row Level Security *is* the
-application's authorization layer — not a backup for one. `AGENTS.md` states it as "RLS is the client-side gate".
+**There is no API server.** The browser talks to PostgREST, Storage and RPCs directly with the anon
+key plus the user's JWT, so Row Level Security *is* the application's authorization layer — not a
+backup for one. `AGENTS.md` states it as "RLS is the client-side gate".
 
 ### Deny-by-default baseline
 
@@ -268,11 +267,13 @@ Recorded so a reader does not propagate them. Fixing them is out of scope for th
 
 | Source | Claim | Reality |
 |---|---|---|
-| `docs/local-dev.md` | `src/lib/spotify.js`, `musicbrainz.js`, `lrclib.js`, `planningcenter.js`, `importers/urlImport.js`, `songs.js`, `pdfCharts.js` | ✅ **repaired 2026-12-04** — these now point at `src/integrations/` and `src/data/repositories/` |
+| `docs/local-dev.md:29` | "two confirmed users" | `supabase/seed.sql` creates three |
+| `docs/local-dev.md` | `src/lib/spotify.js`, `musicbrainz.js`, `lrclib.js`, `planningcenter.js`, `importers/urlImport.js` | These live under `src/integrations/` |
 | `docs/local-dev.md:3` | "owner-scoped RLS" as the whole story | Org/branch-scoped policies exist (`0016`, `0018`, `0019`) |
 | `AGENTS.md` | "implemented RLS is owner-scoped only" | Baseline yes; blanket claim is stale for the tables listed in §2 |
 | `docs/database-schema-v2.md:3` | `Status: IMPLEMENTED` | True for the DDL; §3.1's matrix is explicitly a target (line 798) |
 | `0027_pdf_chart_storage.sql:24` | app guard is `src/lib/pdfCharts.js` | It is `src/data/repositories/pdfCharts.js` |
+| `README.md:14` | hosted project `kspnacfcietqikbufcka.supabase.co` | Stale; `docs/local-dev.md` is authoritative — local only |
 
 ## Next step
 
