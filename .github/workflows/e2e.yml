@@ -27,22 +27,8 @@ env:
   SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
 
 jobs:
-  setup:
-    name: Setup — emit deterministic anon key
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      anon-key: ${{ steps.emit-key.outputs.anon-key }}
-    steps:
-      - name: Emit deterministic anon key
-        id: emit-key
-        run: |
-          # Local Supabase uses a fixed JWT secret, so the anon key is always:
-          echo "anon-key=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS1kZW1vIiwicm9sZSI6ImFub24iLCJleHAiOjE5ODM4MTI5OTZ9.CRXP1A7WOeoJeXxjNni43kdQwgnWNReilDMblYTn_I0" >> $GITHUB_OUTPUT
-
   e2e-chromium:
     name: E2E Chromium
-    needs: setup
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -89,11 +75,23 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Start Supabase and export the publishable key
+        run: |
+          # The local publishable key is minted per stack, so it cannot be a
+          # constant the way the legacy anon JWT was. Read it from the stack that
+          # tests/e2e/global-setup.js reuses (its own `supabase start` no-ops).
+          pnpm exec supabase start
+          key="$(pnpm exec supabase status -o env | grep -E '^PUBLISHABLE_KEY=' | head -1 | cut -d= -f2- | tr -d '\"' || true)"
+          if [ -z "$key" ]; then
+            echo "::error::supabase status -o env returned no PUBLISHABLE_KEY"
+            exit 1
+          fi
+          echo "VITE_SUPABASE_PUBLISHABLE_KEY=$key" >> "$GITHUB_ENV"
+
       - name: Run E2E tests (Chromium)
         run: pnpm test:e2e:ci --project=chromium
         env:
           VITE_SUPABASE_URL: http://127.0.0.1:54321
-          VITE_SUPABASE_ANON_KEY: ${{ needs.setup.outputs.anon-key }}
 
       - name: Upload Playwright report
         if: always()
@@ -121,7 +119,7 @@ jobs:
 
   e2e-firefox:
     name: E2E Firefox
-    needs: [setup, e2e-chromium]
+    needs: e2e-chromium
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -168,11 +166,23 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Start Supabase and export the publishable key
+        run: |
+          # The local publishable key is minted per stack, so it cannot be a
+          # constant the way the legacy anon JWT was. Read it from the stack that
+          # tests/e2e/global-setup.js reuses (its own `supabase start` no-ops).
+          pnpm exec supabase start
+          key="$(pnpm exec supabase status -o env | grep -E '^PUBLISHABLE_KEY=' | head -1 | cut -d= -f2- | tr -d '\"' || true)"
+          if [ -z "$key" ]; then
+            echo "::error::supabase status -o env returned no PUBLISHABLE_KEY"
+            exit 1
+          fi
+          echo "VITE_SUPABASE_PUBLISHABLE_KEY=$key" >> "$GITHUB_ENV"
+
       - name: Run E2E tests (Firefox)
         run: pnpm test:e2e:ci --project=firefox
         env:
           VITE_SUPABASE_URL: http://127.0.0.1:54321
-          VITE_SUPABASE_ANON_KEY: ${{ needs.setup.outputs.anon-key }}
 
       - name: Upload Playwright report
         if: always()
@@ -200,7 +210,7 @@ jobs:
 
   e2e-webkit:
     name: E2E WebKit
-    needs: [setup, e2e-firefox]
+    needs: e2e-firefox
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -247,11 +257,23 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Start Supabase and export the publishable key
+        run: |
+          # The local publishable key is minted per stack, so it cannot be a
+          # constant the way the legacy anon JWT was. Read it from the stack that
+          # tests/e2e/global-setup.js reuses (its own `supabase start` no-ops).
+          pnpm exec supabase start
+          key="$(pnpm exec supabase status -o env | grep -E '^PUBLISHABLE_KEY=' | head -1 | cut -d= -f2- | tr -d '\"' || true)"
+          if [ -z "$key" ]; then
+            echo "::error::supabase status -o env returned no PUBLISHABLE_KEY"
+            exit 1
+          fi
+          echo "VITE_SUPABASE_PUBLISHABLE_KEY=$key" >> "$GITHUB_ENV"
+
       - name: Run E2E tests (WebKit)
         run: pnpm test:e2e:ci --project=webkit
         env:
           VITE_SUPABASE_URL: http://127.0.0.1:54321
-          VITE_SUPABASE_ANON_KEY: ${{ needs.setup.outputs.anon-key }}
 
       - name: Upload Playwright report
         if: always()
