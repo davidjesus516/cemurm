@@ -10,7 +10,13 @@
  *   node scripts/capture-ui.mjs --out /tmp/after.png --click '[aria-label="Edit home"]'
  *   node scripts/capture-ui.mjs --out /tmp/after-undo.png --click '[aria-label="Edit home"]' \
  *     --then '[role="switch"][aria-checked="true"]'
- *   gh pr comment 123 --body-file body.md --attach /tmp/before.png --attach /tmp/after.png
+ *   # `gh pr comment --attach` needs `gh` >= 2.90 and the `<file>#<alt text>` form:
+ *   gh pr comment 123 --body-file body.md \
+ *     --attach /tmp/before.png#Before \
+ *     --attach /tmp/after.png#After
+ *
+ * With an older `gh`, drag both PNGs into the comment box on github.com instead:
+ * GitHub uploads them and inserts the markdown image links into the body.
  *
  * Usage:
  *   node scripts/capture-ui.mjs --out <file.png> [--click <selector>] [--then <selector>]
