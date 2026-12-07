@@ -49,7 +49,7 @@ Verificado contra el árbol, no contra la documentación anterior.
 | Políticas RLS | 189 `create policy` en el árbol | En vigor |
 | Organizaciones y sedes | `0001_init.sql` → `organizations`, `branches` | Existen |
 | Membresía | `0001_init.sql` → `org_memberships(user_id, org_id, branch_id, role, status)` | Existe |
-| Roles | `0001_init.sql` → enum `role` (10 valores) + `user_roles` (roles de sistema) | Existe |
+| Roles | `0001_init.sql` → `org_memberships.role` es `text NOT NULL` (línea 32; el enum `role` de la línea 60 es otro tipo, el de eventos) y `user_roles(role text)` para roles de sistema | Existe |
 | Escritores de membresía | `0021_identity_account_lifecycle.sql` → `add_org_member`, `change_member_role`, `remove_org_member`, `admin_audit_log` | **Entregado** |
 | UI de membresía | `src/features/orgs/pages/OrganizationMembers.jsx`, `src/data/repositories/orgMembers.js` | **Entregado** |
 | Catálogo de permisos | No existe tabla; la autorización son arrays hardcodeados en las policies (`session_role_in`: 13 usos; `session_org_ids`: 19 usos) | **Ausente** |
@@ -176,8 +176,9 @@ Si H10 no extiende `events`, va a inventar un segundo calendario. Ese es el erro
 **Objetivo.** Que un usuario pueda tener varios roles, elegir contexto, y que un delegado no pueda
 superar su propio ámbito.
 
-**Punto de partida entregado.** `org_memberships`, enum `role`, `user_roles`, `admin_audit_log` y los
-tres RPC de membresía ya existen. H8 **extiende** eso; no lo reconstruye.
+**Punto de partida entregado.** `org_memberships` (con `role text NOT NULL`, **sin** CHECK), `user_roles`,
+`admin_audit_log` y los tres RPC de membresía ya existen. El enum `role` de `0001_init.sql` es el de
+los roles de evento, no el de membresía. H8 **extiende** eso; no lo reconstruye.
 
 **Entregables.**
 - Catálogo de permisos y mapeo rol → permiso, con los roles base sembrados para equivalencia exacta.
