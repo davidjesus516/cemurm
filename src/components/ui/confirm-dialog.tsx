@@ -3,6 +3,12 @@ import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import {
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 
 interface ConfirmDialogProps
   extends Omit<AlertDialogPrimitive.Root.Props, "onOpenChange" | "children"> {
@@ -19,6 +25,12 @@ interface ConfirmDialogProps
   children?: React.ReactNode
 }
 
+/**
+ * A confirmation is a modal, so it mounts inside the shared alert-dialog layer:
+ * `AlertDialogContent` supplies the portal, the backdrop and the centering
+ * transform that a bare `Popup` cannot. Rendering the popup on its own left it
+ * in the page flow, where a scrolled list could clip or cover it.
+ */
 function ConfirmDialog({
   open,
   onOpenChange,
@@ -39,22 +51,20 @@ function ConfirmDialog({
       onOpenChange={onOpenChange}
       {...props}
     >
-      <AlertDialogPrimitive.Portal />
-      <AlertDialogPrimitive.Backdrop />
-      <AlertDialogPrimitive.Popup
-        data-size={size}
+      <AlertDialogContent
+        size={size}
         className={cn("max-w-sm sm:max-w-md", className)}
       >
-        <AlertDialogPrimitive.Title className="text-base font-semibold">
-          {title}
-        </AlertDialogPrimitive.Title>
-        {description && (
-          <AlertDialogPrimitive.Description
-            className="text-sm text-cem-secondary-elevated leading-snug"
-          >
-            {description}
-          </AlertDialogPrimitive.Description>
-        )}
+        <AlertDialogHeader>
+          <AlertDialogTitle className="text-base font-semibold">
+            {title}
+          </AlertDialogTitle>
+          {description && (
+            <AlertDialogDescription className="leading-snug">
+              {description}
+            </AlertDialogDescription>
+          )}
+        </AlertDialogHeader>
         {children}
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end pt-2">
           <Button
@@ -78,7 +88,7 @@ function ConfirmDialog({
             {action}
           </Button>
         </div>
-      </AlertDialogPrimitive.Popup>
+      </AlertDialogContent>
     </AlertDialogPrimitive.Root>
   )
 }
