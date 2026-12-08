@@ -379,6 +379,7 @@ export default function Songs() {
               : `Retire "${confirmSong.title}"? It won't appear in the active list.`
           }
           action={confirmKind === 'delete' ? 'Delete' : 'Retire'}
+          cancelLabel="Cancel"
           onAction={handleConfirm}
         />
       )}
