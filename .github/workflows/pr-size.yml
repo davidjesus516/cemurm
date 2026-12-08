@@ -22,9 +22,29 @@ jobs:
     name: authored-lines
     runs-on: ubuntu-latest
     steps:
+      # The HEAD ref, NOT the merge commit `actions/checkout` defaults to.
+      #
+      # `pull_request` checks out `refs/pull/N/merge`, which merges the head into
+      # whatever `main` is *now*. The `--base` below, by contrast, is the base SHA
+      # captured in the event payload — the base branch as it was when the event
+      # fired. When `main` advances between the event and this run, the two no
+      # longer describe the same diff: `git diff base...merge-commit` also counts
+      # every commit `main` gained in between, so the check measures the branch's
+      # new work plus the base branch's, and reports a PR as far over budget when
+      # it is not.
+      #
+      # It is not hypothetical. On 2026-12-08, PR #585 (214 authored lines against
+      # its merge base) was reported as **2373** authored lines, because `main` had
+      # moved 28 commits since the event that triggered the run. The failure looked
+      # like a real size violation and was a false positive.
+      #
+      # Checking out the head ref makes `git diff base...HEAD` the PR's diff and
+      # nothing else, for a base that moved and for one that did not. `fetch-depth: 0`
+      # is what makes the three-dot diff resolve its merge base.
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
 
       - uses: actions/setup-node@v4
         with:
