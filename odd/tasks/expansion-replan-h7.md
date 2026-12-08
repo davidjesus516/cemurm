@@ -66,7 +66,8 @@ PR and reversible.
 
 ## Size exception
 
-This PR is ~516 authored lines against a ~400 budget. It is **one decision, not four documents**:
+This PR is ~611 authored lines against a ~400 budget (516 at review round 1; the review-round
+corrections and this table added the rest). It is **one decision, not four documents**:
 ADR-013 cites the plan, the plan cites the archive, and the archive README indexes the decisions that
 survive. Slicing it leaves `main` with pointers to files that do not exist yet — the archive would
 ship before the plan that names it, or the ADR before both. The 394-line roadmap is also the content
