@@ -46,7 +46,7 @@ Verificado contra el árbol, no contra la documentación anterior.
 | Elemento | Evidencia | Estado |
 |---|---|---|
 | Migraciones | `supabase/migrations/` — 48 archivos, `0001`–`0051` con huecos | Aplicadas localmente |
-| Políticas RLS | 189 `create policy` en el árbol | En vigor |
+| Políticas RLS | 190 `create policy` en el árbol | En vigor |
 | Organizaciones y sedes | `0001_init.sql` → `organizations`, `branches` | Existen |
 | Membresía | `0001_init.sql` → `org_memberships(user_id, org_id, branch_id, role, status)` | Existe |
 | Roles | `0001_init.sql` → `org_memberships.role` es `text NOT NULL` (línea 32; el enum `role` de la línea 60 es otro tipo, el de eventos) y `user_roles(role text)` para roles de sistema | Existe |
@@ -63,7 +63,7 @@ Dos consecuencias directas de esa tabla:
 
 - **El módulo académico tiene cero código.** Su diseño se puede corregir ahora sin migrar datos, sin
   rollback y sin tocar producción. Es la ventana más barata que va a existir.
-- **El modelo de autorización es el cuello de botella.** Hay 189 policies y ninguna consulta un
+- **El modelo de autorización es el cuello de botella.** Hay 190 policies y ninguna consulta un
   catálogo de permisos. Cualquier requisito de permisos granulares es un cambio transversal, no
   aditivo.
 
@@ -80,7 +80,7 @@ necesita, ese hito se construye dos veces.
 `private.session_role_in(auth.uid(), org_id, array['org_owner','org_admin'])`. Eso hace imposible
 crear un rol personalizado por organización, o un permiso por operación, sin editar SQL.
 
-**El riesgo.** RF-14 pide no romper H1–H6. Reescribir 189 policies de golpe para introducir permisos
+**El riesgo.** RF-14 pide no romper H1–H6. Reescribir 190 policies de golpe para introducir permisos
 es exactamente cómo se rompe H1–H6.
 
 **La estrategia.** Capa aditiva con equivalencia probada, en este orden:

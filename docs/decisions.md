@@ -344,7 +344,7 @@ current tree before being written; where a claim could not be verified it says s
 - **Date:** 2026-12-02
 - **Context:** ADR-012 chose to build the institutional surface natively and indexed the design in
   `docs/database-schema-ampliacion.md` (now `docs/archive/database-schema-ampliacion-F0-F8.md`),
-  sequenced as F0–F8. Fourteen months of that plan produced
+  sequenced as F0–F8. Eighteen days of that plan produced
   exactly one code unit: F1 (`0021_identity_account_lifecycle.sql`, `orgMembers.js`,
   `OrganizationMembers.jsx`, `organization-members.feature`), merged 2026-11-17. The academic
   surface itself has **zero** code — no `src/domain/education`, no reference to `education` in
@@ -352,7 +352,7 @@ current tree before being written; where a claim could not be verified it says s
   separate planning package (`cemurm-expansion`, 18 documents) arrived with two requirements the
   archived plan does not cover: granular per-operation permissions with base and organization-owned
   custom roles, scoped to the active context (RF-07/08/10), and fully configurable assessment models
-  including non-numeric scales (RF-11). The archived DDL cannot express either: authorization is 189
+  including non-numeric scales (RF-11). The archived DDL cannot express either: authorization is 190
   policies calling `private.session_role_in` with hardcoded role arrays, and `education_evaluations`
   fixes `kind in ('exam','assignment')` with `education_grades.score numeric not null`.
 - **Decision:** Replan the expansion as **H7–H13** in `docs/roadmap-expansion.md`, and archive the
@@ -360,7 +360,7 @@ current tree before being written; where a claim could not be verified it says s
   Four commitments carry the change: (1) **F1 is delivered, not a phase** — H8 extends the
   membership base instead of rebuilding it; (2) granular permissions land as an **additive,
   equivalence-proven layer** — catalog, role→permission seed reproducing today's arrays, then policy
-  by policy with the existing suite as proof — because rewriting 189 policies in one step is how
+  by policy with the existing suite as proof — because rewriting 190 policies in one step is how
   H1–H6 break; (3) the **assessment model is designed before any academic DDL exists**, which is
   the cheapest moment it will ever be; (4) **one identity stays one identity** — `auth.users` and
   `profiles`, referenced by enrollment; separate per-domain person records are rejected as an
@@ -388,4 +388,3 @@ current tree before being written; where a claim could not be verified it says s
   the new schema document must be written before H9 or that DDL gets reconstructed by memory; and
   H7–H13 is a hypothesis about capacity, not an approved commitment — each hito still opens with its
   own `odd/tasks/` record.
-

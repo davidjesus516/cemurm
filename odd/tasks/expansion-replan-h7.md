@@ -1,9 +1,9 @@
 # Expansion replan — F0–F8 archived, H7–H13 adopted
 
-**Branch:** `docs/expansion-h7-h13`  
-**Unit:** ADR-013 — replace the F0–F8 phase sequence with H7–H13  
-**Risk:** Low for code (no source touched), high for planning (it changes the vocabulary every
-future hito is measured against)
+- **Branch:** `docs/expansion-h7-h13`
+- **Unit:** ADR-013 — replace the F0–F8 phase sequence with H7–H13
+- **Risk:** Low for code (no source touched), high for planning (it changes the vocabulary every
+  future hito is measured against)
 
 ---
 
@@ -21,7 +21,7 @@ since 2026-11-17.
 | The academic surface has zero code | No `src/domain/education`; zero occurrences of `education` under `src/`; no academic migration in `supabase/migrations/` |
 | The academic surface is specified | 4 `features/education-*.feature`, 67 scenarios |
 | F1 is delivered, not pending | `0021_identity_account_lifecycle.sql`, `src/data/repositories/orgMembers.js`, `src/features/orgs/pages/OrganizationMembers.jsx`, `features/organization-members.feature` |
-| Granular permissions are a cross-cutting change | 189 `create policy`; `session_role_in` 13 uses, `session_org_ids` 19 uses; no permission catalog table |
+| Granular permissions are a cross-cutting change | 190 `create policy` statements; `session_role_in` 13 uses, `session_org_ids` 19 uses; no permission catalog table |
 | The archived evaluation DDL cannot meet RF-11 | `education_evaluations.kind in ('exam','assignment')`, `education_grades.score numeric not null` — no weight, scale or aggregation |
 
 ## Specs
@@ -56,7 +56,9 @@ PR and reversible.
 
 ## Verification
 
-- `bash scripts/check-doc-counts.sh` → `OK (48 migrations, 26 smokes, 49 features, 789 scenarios, 0047 free)`.
+- `bash scripts/check-doc-counts.sh` → `OK (48 migrations, 26 smokes, 50 features, 806 scenarios, 0047 free)`.
+  (The first run of this check, when the unit was written, printed 49/789 — `module-activation`
+  landed between then and the review round, so the numbers below are the re-measured ones.)
 - Docs-only: no JS gate can move. `pnpm test`, `typecheck`, `lint`, `build` are not run because no
   source file changed.
 - No migration added, so `check-migrations-unique.sh` and `check-migrations-destructive.mjs` are
@@ -74,3 +76,20 @@ a reviewer must actually read, not boilerplate. Precedent for a docs unit above 
 If the maintainer prefers the stack instead, the honest split is PR1 = archive + archive README
 (37 lines) and PR2 = ADR + roadmap + pointer updates, stacked; that order keeps every merged state
 self-consistent, at the cost of two reviews of the same decision.
+
+## Review round — 2026-12-07
+
+Two facts in ADR-013 were wrong, and both are the kind a plan of record cannot carry:
+
+| Claim | Was | Verified |
+|---|---|---|
+| Elapsed time between ADR-012 and ADR-013 | "Fourteen months" | ADR-012 is dated 2026-11-14, ADR-013 2026-12-02 → **18 days**. Corrected in `docs/decisions.md`; the sentence now reads "Eighteen days of that plan produced exactly one code unit". |
+| `create policy` statements in the tree | 189 | `grep -hoiE '^[[:space:]]*create policy' supabase/migrations/*.sql \| wc -l` = **190**. Corrected in `docs/decisions.md` (×2), `docs/roadmap-expansion.md` (×3) and this record (×1). |
+
+The 191st unanchored match is `0041_gig_shared_read.sql:50`, a comment that mentions
+`drop policy if exists` + `create policy` in prose — anchored at line start, the count is exactly
+190, so the prose number is the statement count and not the string count.
+
+Also cleaned for `git diff --check`: the record's header used two-space Markdown hard breaks
+(converted to a bullet list, same rendering, no trailing whitespace) and `docs/decisions.md` carried
+an extra blank line at EOF.
