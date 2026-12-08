@@ -93,7 +93,7 @@ end $$;
 
 
 -- Keep the existing publish RPC and all its guards unchanged. At insert time,
--- recorded provenance takes precedence over optional caller-supplied lineage.
+-- reject any explicit lineage that conflicts with recorded provenance.
 -- A withdrawn source still establishes provenance but yields no source metadata.
 create function private.record_public_copy_lineage() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -102,6 +102,9 @@ declare
 begin
   select source_id into v_source from private.public_copy_provenance
   where song_id = new.song_id;
+  if found and new.lineage is not null and new.lineage <> v_source then
+    raise exception 'Lineage conflicts with the recorded source.';
+  end if;
   if found then new.lineage := v_source; end if;
   return new;
 end $$;

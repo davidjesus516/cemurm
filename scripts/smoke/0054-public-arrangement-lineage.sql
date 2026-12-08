@@ -1,4 +1,4 @@
--- S1: transaction-only public RPC/catalog regression; expects 10 PASS / 0 FAIL.
+-- S1: transaction-only public RPC/catalog regression; expects 11 PASS / 0 FAIL.
 -- Run on a migrated, seeded database with psql -X -v ON_ERROR_STOP=1.
 -- Always rolls back; never reset a user's stack for this smoke.
 begin;
@@ -16,6 +16,7 @@ declare
   source_id uuid;
   copied_id uuid;
   derivative_id uuid;
+  alternate_id uuid;
   recorded uuid;
   before_count integer;
 begin
@@ -70,6 +71,24 @@ begin
   perform set_config('request.jwt.claims', '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
   if (select count(*) from public.public_songs) <> before_count then raise exception 'FAIL: rejected owner changed catalog'; end if;
   raise notice 'PASS: owner safeguard preserved';
+  alternate_id := public.publish_song_to_library(
+    '20000000-0000-0000-0000-000000000002', 'CC-BY-4.0', true, source_id);
+  if not exists (select 1 from public.public_songs where id = alternate_id and lineage = source_id) then
+    raise exception 'FAIL: prior optional-lineage contract changed';
+  end if;
+  raise notice 'PASS: prior four-argument publish shape preserved';
+  before_count := (select count(*) from public.public_library_entries);
+  begin
+    perform public.publish_song_to_library(copied_id, 'CC-BY-4.0', true, alternate_id);
+    raise exception 'FAIL: conflicting lineage accepted';
+  exception when others then
+    if sqlerrm <> 'Lineage conflicts with the recorded source.' then raise; end if;
+  end;
+  if (select count(*) from public.public_library_entries) <> before_count
+     or exists (select 1 from public.public_songs where song_id = copied_id) then
+    raise exception 'FAIL: conflicting publish created an entry';
+  end if;
+  raise notice 'PASS: conflicting lineage is rejected without publication';
   derivative_id := public.publish_song_to_library(copied_id, 'CC-BY-4.0', true);
   select lineage into recorded from public.public_songs where id = derivative_id;
   if recorded is distinct from source_id then raise exception 'FAIL: copied contribution lost lineage'; end if;
@@ -80,12 +99,6 @@ begin
   select lineage into recorded from public.public_songs where id = source_id;
   if recorded is not null then raise exception 'FAIL: original contribution became derivative'; end if;
   raise notice 'PASS: original publish remains standalone';
-  recorded := public.publish_song_to_library(
-    '20000000-0000-0000-0000-000000000002', 'CC-BY-4.0', true, source_id);
-  if not exists (select 1 from public.public_songs where id = recorded and lineage = source_id) then
-    raise exception 'FAIL: prior optional-lineage contract changed';
-  end if;
-  raise notice 'PASS: prior four-argument publish shape preserved';
   begin
     perform public.publish_song_to_library(copied_id, 'CC-BY-4.0', true);
     raise exception 'FAIL: duplicate accepted';
