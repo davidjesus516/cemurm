@@ -156,7 +156,6 @@ const router = createBrowserRouter([
               { path: '/profile/:userId', element: defer(<Profile />) },
               { path: '/setlists', element: defer(<SetlistTooltip><Setlists /></SetlistTooltip>) },
               { path: '/setlists/:id', element: defer(<SetlistDetail />) },
-              { path: '/setlists/:id/stage', element: defer(<PerformanceTooltip><StageMode /></PerformanceTooltip>) },
               { path: '/exports', element: defer(<ExportHistory />) },
               { path: '/gigs', element: defer(<Gigs />) },
               { path: '/gigs/:id', element: defer(<GigDetail />) },
@@ -222,6 +221,31 @@ const router = createBrowserRouter([
       // signed-out page that happens to carry a one-shot capability.
       { path: '/guardian/confirm', element: defer(<GuardianConfirm />) },
       { path: '*', element: defer(<NotFound />) },
+    ],
+  },
+  // Stage mode — the musician's tablet during a performance. OUTSIDE AppLayout
+  // because `.app-nav` is `position: absolute` (cardNav.css) and floats over the
+  // page: on this screen the bar covers the transport controls. What is dropped
+  // is the shell only — the bar, the footer, and `<main>`'s `pt-10`/`max-w-7xl`
+  // container. AppLayout mounts no provider, so nothing else is lost.
+  //
+  // The guards are UNCHANGED and still wrap it: RequireAuth, then
+  // RequireGuardianConsent (Hito 4 — a minor without an active consent still
+  // gets the lock screen here, not a direct route past it).
+  //
+  // PerformanceTooltip STAYS. It is the "what's new in Live Performance Mode"
+  // banner (features/onboarding/components/PerformanceTooltip.jsx), a shipped
+  // onboarding surface, not chrome — an earlier draft of this move dropped it
+  // with the shell.
+  {
+    element: defer(<RequireAuth />),
+    children: [
+      {
+        element: defer(<RequireGuardianConsent />),
+        children: [
+          { path: '/setlists/:id/stage', element: defer(<PerformanceTooltip><StageMode /></PerformanceTooltip>) },
+        ],
+      },
     ],
   },
   // Login-less clean view for a second screen or projector (Hito 5 #65).
