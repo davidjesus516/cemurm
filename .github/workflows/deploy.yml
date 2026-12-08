@@ -22,14 +22,21 @@ permissions:
 # Two merges in a row can finish CI out of order. Serialising stops them racing, and
 # `cancel-in-progress: false` means a deploy already talking to Vercel is never
 # killed halfway through, which would leave the site in an unknown state.
-concurrency:
-  group: deploy-production
-  cancel-in-progress: false
 
 jobs:
   deploy:
     if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
+    # Concurrency lives on the job, not on the workflow. GitHub keeps a single
+    # pending run per group and replaces it when another arrives, and a
+    # workflow-level group is entered before the job's `if` is considered — so a
+    # failed CI run could take the pending slot from the successful run of a
+    # newer commit, which would then never deploy. The job's `if` is evaluated
+    # before the job's concurrency group, so an ineligible run never takes the
+    # slot at all.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
     steps:
       # The commit CI actually verified — not whatever `main` points at right now.
       # They differ whenever a second merge lands while CI is still running, and
