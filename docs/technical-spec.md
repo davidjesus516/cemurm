@@ -71,7 +71,7 @@ Authoritative schema: **implemented in `supabase/migrations/`** — `0001_init.s
 
 ### What supersedes what (from the v2 doc's mapping clause)
 
-- **§1 inventory (44 entities)** supersedes the old 5-table sketch (`users`, `songs`, `setlists`, `setlist_items`, `annotations`, `collections`, `collection_songs`). Every entity the 49 `.feature` files (789 scenarios) actually require is enumerated there with its visibility scope.
+- **§1 inventory (44 entities)** supersedes the old 5-table sketch (`users`, `songs`, `setlists`, `setlist_items`, `annotations`, `collections`, `collection_songs`). Every entity the 50 `.feature` files (806 scenarios) actually require is enumerated there with its visibility scope.
 - **§2 DDL** is the implementation contract. The tech-spec's former single `tenant_id` column is replaced by the `org_id` + `branch_id` (nullable) scope pair, because owner-org ≠ branch-scope (a Sede Lima branch under Academia Musical needs both). RLS scope columns live on the rows where the v2 matrix (§3.1) says they do.
 - **§3 RLS matrix** supplies the per-entity policies the old "Similar policies for setlists, annotations, collections" hand-waved past — org/branch/user/system visibility, event matrices, public-library scopes.
 - **§4 decisions (D1–D7, A1–A8)** carry forward the tech-spec's own §10.9.1 requirement ("every core table carries a tenant identifier") in a form the features can actually enforce.
@@ -111,7 +111,7 @@ cemurm/
 │   ├── wasm/                  ~  # dir does not exist yet (future phase)
 │   └── store/                 # does NOT exist — state lives in React context and hooks
 ├── supabase/                  @  # migrations/ (48 files), functions/, seed.sql, config.toml
-├── features/                  @  # 49 Gherkin .feature files (789 scenarios)
+├── features/                  @  # 50 Gherkin .feature files (806 scenarios)
 ├── tests/e2e/                 @  # Playwright fixtures, global setup, specs/
 ├── scripts/                   @  # CI gates, hooks/, smoke/ (26 manual SQL files)
 ├── docs/                      @
