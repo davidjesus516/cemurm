@@ -172,6 +172,16 @@ run_gate "$STUBPATH" STUB_DELETE=22
 expect_exit 0 "ratchet below the line passes"
 expect_out "Ratchet can be tightened" "ratchet below the line"
 
+# --- 04b warning 04 names the tables it counts ------------------------------
+# #429 asked for the names, not just the count: a number does not tell a reader which grant to
+# review. Nothing else queries the detail list here, so anything printed is rule 04's.
+run_gate "$STUBPATH" STUB_UPDATE=2 STUB_DETAIL=$'aa_updated\nbb_updated'
+expect_exit 0 "table-level UPDATE stays a warning"
+expect_out "WARN  04" "table-level UPDATE"
+expect_out "2 tables" "table-level UPDATE keeps the count"
+expect_out "aa_updated" "table-level UPDATE names the tables it counts"
+expect_out "bb_updated" "table-level UPDATE names every table it counts"
+
 # --- 05 findings are capped, the count is the finding -----------------------
 LIST="$(printf 'zz%02d\n' 1 2 3 4 5 6 7 8 9 10 11 12)"
 run_gate "$STUBPATH" STUB_UNSAFE=12 STUB_DETAIL="$LIST"

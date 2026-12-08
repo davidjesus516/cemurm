@@ -230,7 +230,9 @@ reset role;
 do $$
 declare v_total int; v_failed int;
 begin
-  select count(*), count(*) filter (where not ok) into v_total, v_failed from tmp_smoke_asserts;
+  -- `where not ok` drops a NULL result from the failure count, so an assertion that evaluated to
+  -- NULL printed [FAIL] and still let the run exit 0. `ok is not true` counts it as a failure.
+  select count(*), count(*) filter (where ok is not true) into v_total, v_failed from tmp_smoke_asserts;
   if v_total <> 11 then
     raise exception 'smoke 0043: expected 11 assertions, % ran', v_total;
   end if;

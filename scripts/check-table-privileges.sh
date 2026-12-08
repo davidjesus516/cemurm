@@ -221,7 +221,16 @@ fi
 
 # --- 04 ---------------------------------------------------------------------
 warn 04 "authenticated table-level UPDATE" "$UPDATE_COUNT tables (visibility only)"
+if [ "$UPDATE_COUNT" -gt 0 ]; then
+  # The count alone does not tell a reader which grant to review, and #429 asked for the names.
+  # Same predicate as the count above, same cap as every other findings list in this file.
+  psql_raw "select c.relname $TABLES and $(has authenticated UPDATE) order by c.relname" \
+    | awk -v max="$FINDINGS_MAX" -v total="$UPDATE_COUNT" \
+      'NR <= max { print } END { if (total > max) printf "... and %d more not shown\n", total - max }' \
+    | while IFS= read -r line; do note "$line"; done
+fi
 note "Columnar UPDATE (feedback, 0046) is the shape to copy; this rule does not fail on it."
+note "Every table above still needs a policy that covers UPDATE, or the grant is wider than RLS."
 
 printf '\n'
 if [ "$FAILED" -eq 0 ]; then
