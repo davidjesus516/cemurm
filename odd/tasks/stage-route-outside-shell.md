@@ -58,6 +58,37 @@ fail-closes until the next reload. The same sequence passed on the following run
 and the guard code is untouched by this branch; recorded so nobody re-discovers it
 as a regression here.
 
+## Review response — guardian state across the route boundary
+
+The move duplicated the guard chain, so it also remounted `RequireGuardianConsent`:
+going from an admitted setlist into stage mode re-ran `my_age_status`, and an
+unreadable answer fail-closes to `DateOfBirthRequired` (`AuthGuards.jsx`) — the
+date-of-birth screen in the middle of a performance.
+
+`src/app/providers/guardianSession.js` keeps the **positive** outcome of that check
+for the rest of the session, per user id:
+
+- Only an adult, or a minor whose consent reads back `active`, is recorded. A failed
+  read or an unknown date of birth is never stored, so the fail-closed first check
+  still runs on the next mount, and a reload still starts from nothing.
+- The record is module memory keyed by user id; `RequireAuth` forgets it on sign-out,
+  so one account cannot inherit another's verification.
+- Nothing writes it from `user_metadata`, which is the bypass the guard exists to
+  close.
+
+In `RequireGuardianConsent` the admitted case returns `<Outlet />` *before* the
+pending and fail-closed branches, so a remount neither flashes "Checking age
+requirements…" nor needs a read it cannot get.
+
+Verified: `src/app/providers/guardianSession.test.js` (5 cases — no admission before
+a check, survives a remount, does not cross accounts, never treats a missing id as
+verified, cleared on sign-out) plus `pnpm lint / typecheck / test / build`.
+
+**Not verified:** the warm setlist → stage transition with the RPC actually down in a
+browser. The behaviour is asserted at the cache, not end-to-end: the E2E harness has
+no dev server (`playwright.config.js` has no `webServer`, #458), and the earlier
+browser evidence in this record predates this change.
+
 ## Not verified
 
 The stage's own look at tablet size beyond the assertions above (this branch changes
