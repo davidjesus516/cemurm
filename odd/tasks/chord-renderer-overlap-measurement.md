@@ -1,13 +1,20 @@
-# Chord layout — measured, and no fix is warranted
+# Chord layout — measured on Chromium fixtures, and no fix is warranted there
 
 - **Change:** none to `src/`. This record exists so the measurement is not repeated (and not
   re-litigated from intuition) by the next agent who opens `ChordProRenderer.jsx`.
 - **Branch:** `docs/chord-renderer-overlap-record`, from `main` = `2317780`.
 - **TDD:** not applicable. The candidate change was reverted before any test could describe it; the
   evidence is browser geometry, not an assertion.
-- **Verdict:** the "chord overlap" is real only in the unmerged #561 variant. `main` has no overlap
-  and near-zero letter displacement, and the candidate fix measured **no better** — marginally
-  worse on the one fixture where the layout has to give.
+- **Verdict, scoped:** across the four fixtures measured below, in **Chromium** with the system font,
+  the "chord overlap" is real only in the unmerged #561 variant. In those fixtures `main` has no
+  overlap and no letter displacement, and the candidate fix measured **no better** — marginally
+  worse on the one fixture where the layout has to give. This is **not** a universal guarantee that
+  the renderer never overlaps: no fixture outside that set was measured, and no browser other than
+  Chromium was.
+- **Provenance of the numbers:** they are **historical evidence**, not something this PR can
+  re-run. The throwaway probe page and script were deleted with the branch (see "Reproducing this
+  without the harness"). Treat every figure below as a measurement taken once, on
+  `main` = `2317780`, rather than as a reproducible harness output.
 
 ## Problem, as it was reported
 
@@ -54,7 +61,7 @@ identical CSS (640 px card, viewport 1100×1200). Metrics, all from `getBounding
 |---|---|---|---|---|
 | `Amazing grace how sweet the sound` | 0 / 0 | **0 / 0** | 0 / 0 | 275.7 / 275.7 |
 | mixed, incl. a one-letter word | 0 / 0 | **0 / 0** | 0 / 0 | 253.4 / 253.4 |
-| line that wraps (8 chords, 60 chars) | 0 (new) | 0 | 0 | 450.3 |
+| line that wraps (8 chords, 60 chars) | **— / 0** (baseline not captured) | **— / 0** | **— / 0** | **— / 450.3** |
 | `degreeView` on the first fixture | 0 / 0 | **0 / 0** | 0 / 0 | 275.7 / 275.7 |
 | dense: one chord per letter (10 chords) | 0 / 0 | 20.1 / **22.0** | 54.2 / **65.0** | 170.5 / **181.4** |
 | `degreeView` on the dense fixture | 0 / 0 | 20.1 / **22.0** | 54.2 / **65.0** | 170.5 / **181.4** |
@@ -62,11 +69,18 @@ identical CSS (640 px card, viewport 1100×1200). Metrics, all from `getBounding
 `old / new` throughout. "Chord on letter" was 0 in every row, both sides: `main` does not paint
 chords over lyrics in degree mode either, because its column reserves the room by stacking.
 
+The wrapped-line row is the exception: only the candidate side was measured. The baseline number was
+not captured before the probe was deleted, so that row carries `—` rather than an implied 0. It is
+there as evidence that the candidate did not break a wrapped line; it is not a baseline comparison,
+and it should not be read as one.
+
 ## Why it was reverted
 
-1. **There is nothing to fix in the normal case.** `main` displaces the lyric by exactly 0 px on
-   realistic lines, including `degreeView`. The 14 px figure reproduced earlier came from a fixture
-   of one-letter syllables, which is the dense row below.
+1. **There is nothing to fix in the fixtures that behave normally.** `main` displaced the lyric by
+   0 px on the four realistic fixtures measured above, including `degreeView`. The 14 px figure
+   reproduced earlier came from a fixture of one-letter syllables, which is the dense row below.
+   That is the whole sample: a shape outside these fixtures was not measured, so the finding is
+   "no fix for these", not "no fix exists".
 2. **In the dense case the candidate loses.** A chord name is physically wider than a one-letter
    syllable; something must move. `main` widens the column, so the chord stays over its syllable
    and the price is letter spacing (chords end up touching: `AmG7Dm7C`). The candidate keeps the
@@ -79,9 +93,10 @@ chords over lyrics in degree mode either, because its column reserves the room b
    imperative margin per segment, in a component rendered inside three pages, to buy 0 px on real
    lines. YAGNI applies; the entry rule in `docs/engineering-review-backlog.md:5` does too.
 
-Screenshots of the dense fixture confirm it: `main` renders `AmG7Dm7C` as a touching run over
-`a b c   def g hi j`; the candidate renders `Am G7 Dm7 C` over slightly wider letters. Neither
-reads well, because ten chords over ten letters is not a lyric line.
+Screenshots of the dense fixture — also deleted with the probe, and likewise not re-derivable from
+this PR — showed `main` rendering `AmG7Dm7C` as a touching run over `a b c   def g hi j`, and the
+candidate rendering `Am G7 Dm7 C` over slightly wider letters. Neither reads well, because ten
+chords over ten letters is not a lyric line.
 
 ## If the dense look still bothers someone
 
