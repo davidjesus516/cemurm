@@ -66,6 +66,26 @@ pnpm lint                                          # exit 0
 bash scripts/check-test-integrity.sh               # exit 0 — no .only/.skip/.todo
 ```
 
+## Review response — no shell in the test
+
+The first version built a `bash -c` command string with `JSON.stringify` around the script path.
+CodeQL alert #34 was right: quoting a path for a shell is not a boundary, and the fixture carried a
+shell dependency it did not need.
+
+- `workflowArgv()` parses the `run:` line into **argv** (`--flag`, `value`) and the test invokes the
+  checked script with `spawnSync(process.execPath, argv)` and `shell: false`. There is no command
+  string and no `JSON.stringify`.
+- The parse is strict on purpose: a line that is not a single `node scripts/<gate>.mjs --flag "value"`
+  invocation throws, so a workflow that grows a pipeline makes the test red instead of silently
+  matching nothing.
+- The fixture git runs with `GIT_CONFIG_GLOBAL` pointing at an empty file, `GIT_CONFIG_NOSYSTEM=1`,
+  `HOME`/`XDG_CONFIG_HOME` inside the scratch directory, and `-c commit.gpgsign=false -c tag.gpgsign=false
+  -c core.hooksPath=/dev/null`, so a developer's signing key or hooks cannot change a test result.
+
+The workflow itself is unchanged from the original commit: both steps still pass the event head SHA,
+which is the shape #617 also asked for. #617's checkout-the-PR-tip alternative is not used, because
+it would run stale gate code from the branch under review.
+
 ## Origin
 
 Split out of #599 at the reviewer's request on 2026-12-07: the degree-map fix and this CI change are
