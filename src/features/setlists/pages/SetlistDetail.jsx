@@ -270,6 +270,7 @@ export default function SetlistDetail() {
       title: 'Transfer ownership',
       description: `Transfer ownership of "${setlist.name}" to ${label}?`,
       action: 'Transfer',
+      cancelLabel: 'Cancel',
       onAction: async () => {
         setBusy(true)
         setError('')

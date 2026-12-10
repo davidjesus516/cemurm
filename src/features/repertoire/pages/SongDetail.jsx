@@ -457,6 +457,7 @@ export default function SongDetail() {
       title: 'Retire song',
       description: `Retire "${song.title}"? It won't appear in the active list.`,
       action: 'Retire',
+      cancelLabel: 'Cancel',
       onAction: async () => {
         const retired = await retireSong(id)
         setSong(retired)
@@ -533,6 +534,7 @@ export default function SongDetail() {
       title: 'Withdraw from public library',
       description: `Withdraw "${song.title}" from the public library? Copies others already added stay theirs.`,
       action: 'Withdraw',
+      cancelLabel: 'Cancel',
       onAction: async () => {
         setContributionError('')
         try {
@@ -654,6 +656,7 @@ export default function SongDetail() {
       title: 'Delete comment',
       description: 'Delete your comment? It will disappear for everyone.',
       action: 'Delete',
+      cancelLabel: 'Cancel',
       onAction: async () => {
         try {
           await comments.remove(comment)
