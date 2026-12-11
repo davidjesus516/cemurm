@@ -261,8 +261,8 @@ through `0051`, including `0050_onboarding_invite_redemption.sql` and
 `0049_audience_view.sql`, `0050_onboarding_invite_redemption.sql` and
 `0051_onboarding_org_creation.sql`.
 **The next free number is `0048`** — free on `main`, but claimed by open PR #460
-(`0048_setlist_collaborator_read.sql`). #451 and #460 are the last two slots in flight; a slot is
-consumed when the PR carrying it lands, which is the "free on `main` is not free for you" rule in
+(`0048_setlist_collaborator_read.sql`). #460 and this branch's own `0052` are the slots in flight; a
+slot is consumed when the PR carrying it lands, which is the "free on `main` is not free for you" rule in
 the paragraph below happening live.
 
 Re-count rather than trusting this paragraph: it has been wrong five times, most recently on
