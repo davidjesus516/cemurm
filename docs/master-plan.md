@@ -120,7 +120,8 @@ re-verified 2026-11-04 after #430 merged `0046`):
 | Next free migration number | **`0048`**, free on `main` but claimed by open PR #460 (`0048_setlist_collaborator_read.sql`). `0021` is taken (#523), `0022` remains deliberately free; everything from `0036` to `0051` is taken except `0048` (`0036_guardian_approve_public_sharing.sql`, `0037_offline_tie_break.sql`, `0038_offboarding_cascade.sql`, `0039_leave_handoff_guard.sql`, `0040_fix_migration_chain_rls.sql`, `0041_gig_shared_read.sql`, `0042_account_export.sql`, `0043_account_erasure.sql`, `0044_account_import.sql`, `0045_respond_member_guard.sql`, `0046_feedback_triage_and_github_link.sql`, `0047_public_table_privileges.sql`, `0049_audience_view.sql`, `0050_onboarding_invite_redemption.sql`, `0051_onboarding_org_creation.sql`) |
 | Smoke scripts on `main` | **26**, `scripts/smoke/` from `0021-identity-account-lifecycle.sql` / `0021-plan-freeze.sql` to `0051-onboarding-org-creation.sql`. Not in CI and not wired to any pnpm script — manual, and a smoke filename is not a migration number |
 | Hito 5 | **complete and merged.** Migrations up to `0035` all on `main`; plan-freeze and projection landed as `0034_plan_freeze.sql` / `0035_projection.sql` (renumbered in `07522a0`); #360 added `0036_guardian_approve_public_sharing.sql` |
-| Hito 6 | **privacy slice shipped, four features unstarted** — `offboarding-cascade` (`0038`/`0039`, recorded in `odd/tasks/offboarding-cascade.md`) and `account-data-export-and-erasure` (`0042`–`0044`, all slices closed in `odd/tasks/account-data-export-and-erasure.md`) are on `main`; `export-and-sharing`, `user-onboarding`, `analytics-and-insights` and `cross-organization-event-collaboration` have no implementation |
+| Hito 6 | **in progress** — privacy, export and sharing, onboarding and analytics have shipped slices. Cross-organization event coordination and beta checks are pending. See the [feature status table](mvp-scope.md#hito-6--beta-polish-months-1112). |
+| Hito 7 / F1 | **partially implemented.** `0021_identity_account_lifecycle.sql` ships the three membership RPCs and `admin_audit_log`; `/organization/members` is live and the manual smoke recorded 21 PASS / 0 FAIL (`odd/tasks/f1-0021-smoke.md`). `/settings/accounts` is caller-only and read-only. Account creation, profile lifecycle status, role constraints, broader `FORCE RLS` and administrator suspension/reactivation remain |
 | `// @ts-check` opt-ins | **48** files (`git grep -l '@ts-check' origin/main -- 'src/**/*.js'`); `tsc --listFiles` reached **62** `src/` files at `c14e977` and has not been re-measured since |
 | `docs/design-system.md` | superseded in part by `skills/cemurm-visual-system/` (PR #235, commit `5547150`); banner added in #238 |
 
@@ -530,6 +531,9 @@ took its own PR. Three of them hid a **product decision** that no amount of read
 
 `docs/mvp-scope.md` marks Hito 6 "not started". Verified: no implementation exists for any of
 its six features.
+
+> **Correction (2026-12-03).** This section records the 2026-09-30 measurement. See the
+> [current feature status](mvp-scope.md#hito-6--beta-polish-months-1112) for the slices now on `main`.
 
 | Feature | Scenarios | Note |
 |---|---|---|
