@@ -65,6 +65,8 @@ The gates run after `test` and `build` on purpose: under `set -euo pipefail` a f
 ## Documentation
 
 - [Master Plan](docs/master-plan.md) — **authoritative sequencing** for what is not yet on `main`
+- [Expansion Roadmap H7–H13](docs/roadmap-expansion.md) — institutional/academic expansion; one hito per GitHub milestone
+- [Archived plans](docs/archive/README.md) — superseded plans and the technical decisions they still record
 - [Local Development](docs/local-dev.md) — local Supabase stack, reset procedure, seed identities
 - [Technical Specification](docs/technical-spec.md) *(deployment section superseded — see its status note)*
 - [Database Schema v2](docs/database-schema-v2.md)
