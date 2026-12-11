@@ -163,3 +163,72 @@ Feature: Education Course Enrollment
     When the org admin enrols Lucia in "Guitar Fundamentals" again
     Then there is still exactly one enrolment for Lucia in that course
     And the repeated request does not fail the operation that carried it
+
+  ──────────────────────────────────────────────
+  PENSUM PAIRING, AGE BANDS, PLACEMENT (levantamiento Voces Que Se Unen, S4-S6)
+  ──────────────────────────────────────────────
+
+  Scenario: Enrolling in a specialty suggests its general chair but does not block
+    Given the course "Piano I" belongs to "Academia Musical"
+    And its paired general chair for level I is "Lenguaje Musical I"
+    When the org admin enrols Lucia in "Piano I" without "Lenguaje Musical I"
+    Then Lucia is enrolled in "Piano I"
+    And the enrolment carries a visible missing-pairing notice for "Lenguaje Musical I"
+
+  Scenario: A second specialty of the same level does not duplicate the general chair
+    Given Lucia is enrolled in "Piano I" and in "Lenguaje Musical I"
+    And the course "Bateria I" belongs to "Academia Musical"
+    When the org admin enrols Lucia in "Bateria I"
+    Then Lucia is enrolled in "Bateria I"
+    And she still has exactly one enrolment in "Lenguaje Musical I"
+
+  Scenario: A child cannot enrol in a group for ages 12 and up
+    Given Lucia is 9 years old
+    And the group "Canto General" of "Academia Musical" admits ages 12 and up
+    When the org admin tries to enrol Lucia in "Canto General"
+    Then the request is refused and Lucia is not enrolled
+
+  Scenario: A placement result enrols the student already at the assigned level
+    Given Marco has three years of guitar experience
+    And instructor "Pedro" recorded a placement for Marco at level II of "Guitarra"
+    When the org admin enrols Marco following that placement
+    Then Marco is enrolled in "Guitarra II"
+    And the placement record shows its level, evaluator and date
+
+  Scenario: Formalization at the branch is recorded on the enrolment
+    Given Lucia is enrolled in "Piano I"
+    And no formalization evidence is attached yet
+    When her representative signs the commitment act at the branch
+    And administration uploads the scanned act
+    Then the enrolment shows the formalization as registered with its evidence attached
+    And before the upload it showed as pending
+
+  ──────────────────────────────────────────────
+  TRANSFERS, PAUSES, WITHDRAWALS, RE-ENTRY (S14)
+  ──────────────────────────────────────────────
+
+  Scenario: Changing teacher is a transfer, and the origin stays in the history
+    Given Lucia is enrolled in "Piano I" with instructor "Pedro" in the morning group
+    When administration transfers her to instructor "Ana" for schedule reasons
+    Then the "Piano I" morning enrolment is closed with reason "schedule"
+    And a new enrolment under "Ana" is created
+    And her history still shows the closed morning enrolment
+
+  Scenario: Changing specialty closes one chair and opens another without erasing either
+    Given Lucia is enrolled in "Piano I"
+    When administration moves her from "Piano I" to "Canto I"
+    Then the "Piano I" enrolment is closed with reason "specialty change"
+    And she is enrolled in "Canto I"
+    And her Piano history remains consultable
+
+  Scenario: A temporary pause differs from a definitive withdrawal
+    Given Sofia is enrolled in "Guitarra I"
+    When administration marks her enrolment as paused for this period
+    Then her enrolment reads "paused" and she keeps her place in the recorrido
+    And when a definitive withdrawal is recorded instead it reads "withdrawn" with its reason
+
+  Scenario: Re-entry after withdrawal keeps the earlier history
+    Given Sofia withdrew from "Guitarra I" two periods ago with her history preserved
+    When she re-enrols in "Guitarra I"
+    Then a new enrolment is created for Sofia
+    And her earlier withdrawn enrolment and its grades remain in her history
