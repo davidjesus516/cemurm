@@ -13,6 +13,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAuth } from '../../../app/providers/useAuth.jsx'
 import * as orgRepertoire from '../../../data/repositories/orgRepertoire.js'
 import * as songs from '../../../data/repositories/songs.js'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { useConfirm } from '../../../hooks/shared/useConfirm.js'
 
 const ELEVATED_ROLES = ['instructor', 'branch_admin', 'org_admin', 'org_owner']
 
@@ -134,6 +136,7 @@ export default function Organizations() {
   const [actionError, setActionError] = useState('')
   const [pendingSongId, setPendingSongId] = useState('')
   const [leavingOrgId, setLeavingOrgId] = useState('')
+  const { requestConfirm, confirmProps } = useConfirm()
 
   const loadMemberships = useCallback(async () => {
     if (!user) return
@@ -208,25 +211,33 @@ export default function Organizations() {
     return runAction(orgRepertoire.demoteSong, songId)
   }
 
-  async function handleLeave(orgId) {
-    if (!window.confirm('Are you sure you want to leave this organization?')) return
-    setActionError('')
-    setLeavingOrgId(orgId)
-    try {
-      await orgRepertoire.leaveOrganization(orgId)
-      await loadMemberships()
-      // Also refresh repertoire: leaving an org changes the set of elevated
-      // memberships, so the visible songs must be re-fetched (issue #154).
-      if (elevatedActive.length > 1) {
-        await loadSongs()
-      } else {
-        setVisibleSongs([])
-      }
-    } catch (e) {
-      setActionError(e.message)
-    } finally {
-      setLeavingOrgId('')
-    }
+  function handleLeave(orgId) {
+    const org = memberships.find((m) => m.orgId === orgId)
+    requestConfirm({
+      title: 'Leave organization',
+      description: `Are you sure you want to leave${org?.org?.name ? ` ${org.org.name}` : ' this organization'}?`,
+      action: 'Leave',
+      cancelLabel: 'Cancel',
+      onAction: async () => {
+        setActionError('')
+        setLeavingOrgId(orgId)
+        try {
+          await orgRepertoire.leaveOrganization(orgId)
+          await loadMemberships()
+          // Also refresh repertoire: leaving an org changes the set of elevated
+          // memberships, so the visible songs must be re-fetched (issue #154).
+          if (elevatedActive.length > 1) {
+            await loadSongs()
+          } else {
+            setVisibleSongs([])
+          }
+        } catch (e) {
+          setActionError(e.message)
+        } finally {
+          setLeavingOrgId('')
+        }
+      },
+    })
   }
 
   const renderSongRow = (song) => (
@@ -349,6 +360,7 @@ export default function Organizations() {
           )}
         </>
       )}
+      {confirmProps && <ConfirmDialog {...confirmProps} />}
     </div>
   )
 }

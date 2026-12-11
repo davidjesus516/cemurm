@@ -20,6 +20,8 @@ import EnrichmentPanel from '../components/EnrichmentPanel.jsx'
 import LyricsPanel from '../components/LyricsPanel.jsx'
 import { getDuplicateGroup } from '../../../data/repositories/duplicates.js'
 import { PDF_SIZE_MESSAGE, PDF_TYPE_MESSAGE, validatePdfFile } from '../../../data/repositories/pdfCharts.js'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { useConfirm } from '../../../hooks/shared/useConfirm.js'
 
 /* eslint-disable react/prop-types */
 
@@ -222,6 +224,7 @@ export default function SongDetail() {
   const [replacing, setReplacing] = useState(false)
   const [replaceNote, setReplaceNote] = useState('')
   const [replaceError, setReplaceError] = useState('')
+  const { requestConfirm, confirmProps } = useConfirm()
   const replaceInputRef = useRef(null)
   const [annotations, setAnnotations] = useState([])
   const [versionId, setVersionId] = useState('')
@@ -450,9 +453,16 @@ export default function SongDetail() {
   }
 
   async function handleRetire() {
-    if (!window.confirm(`Retire "${song.title}"? It won't appear in the active list.`)) return
-    const retired = await retireSong(id)
-    setSong(retired)
+    requestConfirm({
+      title: 'Retire song',
+      description: `Retire "${song.title}"? It won't appear in the active list.`,
+      action: 'Retire',
+      cancelLabel: 'Cancel',
+      onAction: async () => {
+        const retired = await retireSong(id)
+        setSong(retired)
+      },
+    })
   }
 
   async function handleReactivate() {
@@ -520,13 +530,20 @@ export default function SongDetail() {
 
   async function handleWithdraw() {
     if (!myEntry) return
-    if (!window.confirm(`Withdraw "${song.title}" from the public library? Copies others already added stay theirs.`)) return
-    setContributionError('')
-    try {
-      await library.withdrawEntry(myEntry.id)
-    } catch (err) {
-      setContributionError(err.message)
-    }
+    requestConfirm({
+      title: 'Withdraw from public library',
+      description: `Withdraw "${song.title}" from the public library? Copies others already added stay theirs.`,
+      action: 'Withdraw',
+      cancelLabel: 'Cancel',
+      onAction: async () => {
+        setContributionError('')
+        try {
+          await library.withdrawEntry(myEntry.id)
+        } catch (err) {
+          setContributionError(err.message)
+        }
+      },
+    })
   }
 
   // Minor publish gate: disabled (helper text) unless an ACTIVE consent with
@@ -635,12 +652,19 @@ export default function SongDetail() {
 
   /** Soft-delete the author's own comment (spec R8). */
   async function handleDelete(comment) {
-    if (!window.confirm('Delete your comment? It will disappear for everyone.')) return
-    try {
-      await comments.remove(comment)
-    } catch (err) {
-      setCommentError(err.message)
-    }
+    requestConfirm({
+      title: 'Delete comment',
+      description: 'Delete your comment? It will disappear for everyone.',
+      action: 'Delete',
+      cancelLabel: 'Cancel',
+      onAction: async () => {
+        try {
+          await comments.remove(comment)
+        } catch (err) {
+          setCommentError(err.message)
+        }
+      },
+    })
   }
 
   if (loading) return <p className="text-sm text-cem-secondary">Loading song…</p>
@@ -1132,6 +1156,7 @@ export default function SongDetail() {
           </form>
         </div>
       )}
+      {confirmProps && <ConfirmDialog {...confirmProps} />}
     </div>
   )
 }
