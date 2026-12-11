@@ -1,9 +1,12 @@
 # Change Proposal: education-institutional-modules
 
-> **Status:** Accepted (2026-11-14) — ADR-012
+> **Status:** Accepted (2026-11-14) — ADR-012. **Sequencing superseded (2026-12-02) — ADR-013:**
+> the F0–F8 phase order and the schema document this proposal indexes were archived. The native-build
+> decision stands; the plan is now H7–H13 in `docs/roadmap-expansion.md`.
 > **Supersedes:** `ampliar-alcance-institucional` (Moodle integration)
 > **Base:** `main` = `f7d8bdc`, 46 migrations, 48 features / 776 scenarios, 36 routes
-> **Related docs:** `odd/tasks/education-institutional-decisions.md`, `docs/decisions.md` (ADR-012), `docs/roadmap-ampliacion.md` (this change)
+> **Related docs:** `odd/tasks/education-institutional-decisions.md`, `docs/decisions.md` (ADR-012,
+> ADR-013), `docs/roadmap-expansion.md` (current plan), `docs/archive/` (archived plan and schema)
 
 ---
 
@@ -242,7 +245,7 @@ Each phase is independently reversible without data loss:
 
 - ADR-012: `docs/decisions.md` (full context, alternatives, consequences)
 - Decision record: `odd/tasks/education-institutional-decisions.md` (matrices, phases, tables)
-- Roadmap: `docs/roadmap-ampliacion.md` (this change)
+- Roadmap: `docs/roadmap-expansion.md` (current plan); the F0–F8 roadmap this change was written against is archived in `docs/archive/roadmap-ampliacion-F0-F8.md`
 - Audit: `odd/tasks/cemurm-education-audit.md` (original 5-table MVP analysis)
 - Precedent: `0016:360-430` (`promote_song_to_system`), `0002:26-30` (`session_role_in`)
 
