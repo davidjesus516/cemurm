@@ -1,0 +1,9 @@
+# Local tooling state — not part of the build, and the codegraph daemon socket
+# makes the CLI walk fail with ENXIO before upload.
+.codegraph
+.agents
+.freebuff
+.atl
+.claude
+.vercel
+opencode.json
