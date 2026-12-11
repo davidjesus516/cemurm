@@ -50,6 +50,7 @@ const ExportHistory = lazy(() => import('../features/setlists/pages/ExportHistor
 const Gigs = lazy(() => import('../features/gigs/pages/Gigs.jsx'))
 const GigDetail = lazy(() => import('../features/gigs/pages/GigDetail.jsx'))
 const Bandmates = lazy(() => import('../features/bandmates/pages/Bandmates.jsx'))
+const Tasks = lazy(() => import('../features/tasks/pages/Tasks.jsx'))
 const Organizations = lazy(() => import('../features/orgs/pages/Organizations.jsx'))
 const OrganizationMembers = lazy(() => import('../features/orgs/pages/OrganizationMembers.jsx'))
 const Services = lazy(() => import('../features/services/pages/Services.jsx'))
@@ -161,6 +162,7 @@ const router = createBrowserRouter([
               { path: '/gigs', element: defer(<Gigs />) },
               { path: '/gigs/:id', element: defer(<GigDetail />) },
               { path: '/bandmates', element: defer(<Bandmates />) },
+              { path: '/tasks', element: defer(<Tasks />) },
               { path: '/organizations', element: defer(<Organizations />) },
               { path: '/onboarding/setup', element: defer(<Setup />) },
               { path: '/organization/members', element: defer(<OrganizationMembers />) },
