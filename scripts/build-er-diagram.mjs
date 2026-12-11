@@ -69,6 +69,7 @@ const DOMAINS = {
 
 const DOMAIN_OF = {
   // tenancy
+  admin_audit_log: 'tenancy',
   organizations: 'tenancy', branches: 'tenancy', org_memberships: 'tenancy',
   user_roles: 'tenancy', invite_codes: 'tenancy', profiles: 'tenancy',
   user_preferences: 'tenancy', guardian_consents: 'tenancy',
