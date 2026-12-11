@@ -10,6 +10,14 @@
 > Closed items keep their original text and gain a dated note — the reasoning is the record.
 > Nothing was deleted, and no item was closed on a claim I could not check.
 
+> **Status review 2026-12-04 (against `main` = `2317780`).** One premise below is false again and
+> is corrected here rather than in the item text. **Item 8's numbering block is stale**: `main`
+> carries **48 migration files numbered `0001`–`0051`** (`0022` a deliberate free gap; `0047` and
+> `0048` absent because open PRs claim them), `0021_identity_account_lifecycle.sql` exists, and the
+> next free number is **`0047`** — claimed by open PR #451, so free-on-`main` is not free for a new
+> branch. Items #1–#7, #9–#13 stand as last reviewed; nothing was closed on a claim that could not be
+> checked from the tree.
+
 > **Status review 2026-10-12 (against `main` = `bcd7550`).** Re-verified after the PR-queue drain
 > changed three of the premises below. **Item 11 is resolved** — the workflow no longer aborts
 > before `test`/`build`, and `pnpm typecheck`, `check-test-integrity.sh` and `pnpm test:gherkin` are

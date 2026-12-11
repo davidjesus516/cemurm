@@ -72,7 +72,7 @@ const DOMAIN_OF = {
   organizations: 'tenancy', branches: 'tenancy', org_memberships: 'tenancy',
   user_roles: 'tenancy', invite_codes: 'tenancy', profiles: 'tenancy',
   user_preferences: 'tenancy', guardian_consents: 'tenancy',
-  account_erasure_requests: 'tenancy',
+  account_erasure_requests: 'tenancy', admin_audit_log: 'tenancy',
   // repertoire
   songs: 'repertoire', chart_files: 'repertoire', song_versions: 'repertoire',
   tags: 'repertoire', song_tags: 'repertoire', song_duplicates: 'repertoire',
@@ -94,6 +94,9 @@ const DOMAIN_OF = {
   rehearsals: 'practice', rehearsal_items: 'practice', rehearsal_rsvps: 'practice',
   practice_sessions: 'practice', bandmate_links: 'practice',
   notifications: 'practice', notification_preferences: 'practice',
+  // tasks lands with #544 (0052_assignable_tasks.sql); classified here so a
+  // database that already has it does not fail the generator.
+  tasks: 'practice',
   // community
   public_songs: 'community', reports: 'community', moderation_cases: 'community',
   dmca_notices: 'community', follows: 'community', rating_restrictions: 'community',
