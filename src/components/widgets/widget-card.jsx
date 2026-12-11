@@ -1,5 +1,5 @@
+/* eslint-disable react/prop-types */
 import { cn } from "@/lib/utils"
-import PropTypes from "prop-types"
 
 export function WidgetCard({ title, subtitle, children, className }) {
   return (
@@ -17,11 +17,4 @@ export function WidgetCard({ title, subtitle, children, className }) {
       {children}
     </section>
   )
-}
-
-WidgetCard.propTypes = {
-  title: PropTypes.string.isRequired,
-  subtitle: PropTypes.string,
-  children: PropTypes.node,
-  className: PropTypes.string,
 }

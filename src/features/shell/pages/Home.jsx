@@ -1,18 +1,26 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../../../app/providers/useAuth.jsx'
-import { useSongs } from '../../../hooks/shared/useSongs.js'
+import { useSetlists } from '../../../hooks/shared/useSetlists.js'
+import { useGigs } from '../../../hooks/shared/useGigs.js'
+import { rankMostUsedSongs, upcomingGigs } from '../../../domain/dashboard/summary.js'
 import { DASHBOARD_TOUR_STEPS } from '../../../domain/onboarding/content.js'
 import DashboardTour from '../../onboarding/components/DashboardTour.jsx'
 import { CompletionScreen, IncompleteBanner } from '../../onboarding/components/OnboardingStatus.jsx'
 import WelcomeWalkthrough from '../../onboarding/components/WelcomeWalkthrough.jsx'
 import { walkthroughDone } from '../../onboarding/localFlags.js'
 import { useOnboarding } from '../../onboarding/useOnboarding.js'
-import {
-  MostUsedSongsWidget,
-  PracticeHoursWidget,
-  UpcomingEventsWidget,
-} from '@/components/widgets'
+import { MostUsedSongsWidget, UpcomingEventsWidget } from '@/components/widgets'
+
+// The four highlighted dashboard elements the guided tour points at. The ring
+// is index-based (`tourStep`), so removing these while keeping the tour leaves
+// it with nothing to highlight — which is what the widget rewrite did.
+const CARDS = [
+  { key: 'repertoire', to: '/songs', label: 'Repertoire', detail: 'Your song library' },
+  { key: 'setlists', to: '/setlists', label: 'Setlists', detail: 'Plans for every gig' },
+  { key: 'bandmates', to: '/bandmates', label: 'Bandmates', detail: 'Your collaborators' },
+  { key: 'performance', to: '/setlists', label: 'Performance mode', detail: 'Ready for the stage' },
+]
 
 function VisitorHome() {
   if (!walkthroughDone()) return <WelcomeWalkthrough />
@@ -34,7 +42,14 @@ function VisitorHome() {
 
 function MemberDashboard() {
   const { steps, loading, progress, resumeStep, update } = useOnboarding()
-  const { songs: allSongs, loading: songsLoading } = useSongs()
+  const { setlists, loading: setlistsLoading } = useSetlists()
+  const { gigs, venues, loading: gigsLoading } = useGigs()
+
+  // "Most used" means appearances across the user's setlists: the schema has no
+  // play counter, and the dashboard must not invent one.
+  const mostUsed = useMemo(() => rankMostUsedSongs(setlists), [setlists])
+  const upcoming = useMemo(() => upcomingGigs(gigs, venues), [gigs, venues])
+
   const [tourStep, setTourStep] = useState(null)
   const [showCompletion, setShowCompletion] = useState(false)
   const [helpOpen, setHelpOpen] = useState(false)
@@ -96,10 +111,27 @@ function MemberDashboard() {
         <p className="mt-3 text-xs font-medium text-cem-amber">{progress.percent}% complete</p>
       )}
 
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <MostUsedSongsWidget songs={allSongs} loading={songsLoading} />
-        <PracticeHoursWidget hours={0} loading={false} />
-        <UpcomingEventsWidget events={[]} loading={false} />
+      <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        {CARDS.map((card, index) => (
+          <Link
+            key={card.key}
+            to={card.to}
+            data-tour-step={index}
+            className={`rounded-lg border bg-cem-surface p-5 ${
+              tourStep === index
+                ? 'animate-pulse border-cem-amber ring-2 ring-cem-amber'
+                : 'border-cem-elevated'
+            }`}
+          >
+            <h2 className="text-base font-semibold text-cem-text">{card.label}</h2>
+            <p className="mt-1 text-xs text-cem-secondary-elevated">{card.detail}</p>
+          </Link>
+        ))}
+      </div>
+
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <MostUsedSongsWidget songs={mostUsed} loading={setlistsLoading} />
+        <UpcomingEventsWidget events={upcoming} loading={gigsLoading} />
       </div>
 
       {tourStep !== null && (

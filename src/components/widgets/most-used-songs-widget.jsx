@@ -1,11 +1,20 @@
+/* eslint-disable react/prop-types */
 import { Link } from "react-router-dom"
-import PropTypes from "prop-types"
 
 import { Skeleton } from "@/components/ui/skeleton"
 import { EmptyState } from "@/components/ui/empty-state"
-import { Button } from "@/components/ui/button"
 import { WidgetCard } from "./widget-card"
 
+/**
+ * Songs ranked by how many of the user's setlists include them.
+ *
+ * The schema has no play counter, so the count is honest about what it
+ * measures: setlist appearances, not plays. The previous version sliced the
+ * five most recently created songs and printed `0×` next to each one, which
+ * looked like usage data and was not.
+ *
+ * @param {{ songs?: Array<{ id: string, title: string, count: number }>, loading?: boolean }} props
+ */
 export function MostUsedSongsWidget({ songs = [], loading = false }) {
   const top = songs.slice(0, 5)
 
@@ -28,9 +37,16 @@ export function MostUsedSongsWidget({ songs = [], loading = false }) {
     return (
       <WidgetCard title="Most used songs">
         <EmptyState
-          title="No songs yet"
-          description="Add your first song and it will appear here ranked by plays."
-          action={<Button asChild to="/songs">View all</Button>}
+          title="No songs in a setlist yet"
+          description="Add songs to a setlist and they will appear here ranked by use."
+          action={
+            <Link
+              to="/songs"
+              className="text-sm font-medium text-cem-amber hover:underline"
+            >
+              View all songs
+            </Link>
+          }
         />
       </WidgetCard>
     )
@@ -40,15 +56,15 @@ export function MostUsedSongsWidget({ songs = [], loading = false }) {
     <WidgetCard title="Most used songs">
       <ul className="divide-y divide-cem-elevated">
         {top.map((song) => (
-          <li
-            key={song.id}
-            className="flex items-center justify-between px-3 py-2 cursor-pointer hover:text-cem-amber transition-colors"
-          >
-            <Link to={`/songs/${song.id}`} className="flex-1 text-sm text-cem-text">
+          <li key={song.id} className="flex items-center justify-between px-3 py-2">
+            <Link
+              to={`/songs/${song.id}`}
+              className="flex-1 text-sm text-cem-text hover:text-cem-amber"
+            >
               {song.title}
             </Link>
             <span className="text-xs font-medium text-cem-secondary">
-              {song.playCount ?? 0}×
+              {song.count} {song.count === 1 ? "setlist" : "setlists"}
             </span>
           </li>
         ))}
@@ -61,9 +77,4 @@ export function MostUsedSongsWidget({ songs = [], loading = false }) {
       </Link>
     </WidgetCard>
   )
-}
-
-MostUsedSongsWidget.propTypes = {
-  songs: PropTypes.arrayOf(PropTypes.object),
-  loading: PropTypes.bool,
 }
