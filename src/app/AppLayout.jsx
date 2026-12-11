@@ -326,6 +326,10 @@ function AppLayout() {
               </p>
               <NavLink
                 to="/auth"
+<<<<<<< HEAD
+=======
+                state={{ mode: 'signin' }}
+>>>>>>> origin/feat/ios-nav-gate
                 onClick={closeMenu}
                 className="mt-1 flex h-11 items-center justify-center rounded-full bg-cem-amber px-6 text-[15px] font-semibold text-cem-base outline-none transition-opacity duration-150 hover:opacity-90 focus-visible:ring-2 focus-visible:ring-cem-amber/60 focus-visible:ring-offset-2 focus-visible:ring-offset-cem-base"
               >
