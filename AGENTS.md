@@ -354,6 +354,28 @@ The rule of thumb: if you are writing down *what a capability is*, it goes in Op
 
 **Entry rule** (`docs/engineering-review-backlog.md:5`): an item is implemented only when its hito or BDD feature requires it. YAGNI is active. This is the only rule here that does not accumulate debt — do not weaken it in the name of scalability.
 
+## gentle-ai stack from Freebuff
+
+Freebuff is **not** one of gentle-ai's 17 supported agents (`gentle-ai install --agent` rejects it),
+so gentle-ai never configures this runtime directly. Three portable surfaces are wired and usable
+from a Freebuff session:
+
+| Surface | Where it lives | How it reaches the session |
+|---|---|---|
+| Skills library | `~/.agents/skills` — 14 managed (`branch-pr`, `chained-pr`, `cognitive-doc-design`, `comment-writer`, `gentle-ai-bench`, `go-testing`, `issue-creation`, `judgment-day`, `rdd-defect-workflow`, `skill-creator`, `skill-improver`, `skill-registry`, `systemic-issue-triage`, `work-unit-commits`) plus `_shared/` | the `skill` tool reads that root; `gentle-ai skill-registry refresh` keeps `.atl/skill-registry.md` aligned |
+| CLI tools | `gentle-ai` 4.5.0, `gga` 2.10.1, `engram` 3.7.2, `codegraph` 1.6.0 | run them through bash; `gentle-ai doctor` is the health gate |
+| MCP servers | `.agents/mcp.json` (gitignored via `/.agents`) | Freebuff loads `mcp.json` from `./.agents`, `../.agents` and `~/.agents` — `context7` and `engram` are wired there |
+
+- **MCP is resolved at session start.** After editing `.agents/mcp.json`, restart Freebuff; the first start asks to trust the `.agents` files unless launched with `--trust-agents`.
+- Server entries use a **strict** schema: stdio `{type, command, args, env}`, http/sse `{type, url, params, headers}`. gentle-ai's own keys (`directTools`, `lifecycle`) fail validation, so they are omitted.
+- Skills installed for gentle-ai land in the target agent's folder first (`~/.codex/skills` was the vehicle); the copies that matter here are the ones under `~/.agents/skills`.
+- **Not usable from here**: agent plugins/hooks (`opencode-review-transport.ts`, Claude `PreToolUse`), `persona`, `permissions`, `theme`, and the native RDD review transport — it requires `claude-code` or `codex`. `gentle-ai review assess` is read-only and does work.
+
+Working method stays gentle-ai's, applied proportionally: ODD sizing (understood, contained-risk work
+runs inline; a feature document only when the work cannot resume from the diff), test-first when a
+runnable test and a clear expected outcome exist (`pnpm test` here), and RDD review at the depth the
+risk justifies — an automatic review is only due for high-risk candidates.
+
 ## Visual system
 
 **`skills/cemurm-visual-system/SKILL.md` is the single source of visual truth.** Read it before
