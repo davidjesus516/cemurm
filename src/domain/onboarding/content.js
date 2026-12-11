@@ -27,9 +27,11 @@ export const DASHBOARD_TOUR_STEPS = Object.freeze([
   { step: 1, element: 'Repertoire badge', instruction: 'Your song library is here', target: '/songs' },
   { step: 2, element: 'Setlist card', instruction: 'Create your first setlist', target: '/setlists' },
   { step: 3, element: 'Bandmates tab', instruction: 'Invite your collaborators', target: '/bandmates' },
-  // /performance has no route; /setlists is where a musician picks a setlist
-  // to perform, matching the dashboard card's own target.
-  { step: 4, element: 'Performance mode', instruction: 'Prepare for your next gig', target: '/setlists' },
+  // Step 4 used to say "Performance mode" and point at /setlists, which made
+  // it a second ring on the step-2 card: /performance has no route. The Library
+  // catalog is a real, visible dashboard card, so the step highlights its own
+  // element and says what that screen is for.
+  { step: 4, element: 'Library card', instruction: 'Discover songs from other musicians', target: '/library' },
 ])
 
 // The version that introduced "Live Performance Mode". The feature tooltip is
