@@ -83,34 +83,66 @@ export async function injectSession(page, user, session) {
 }
 
 /**
- * Login via UI (fills login form and submits)
+ * Login through the real sign-in form.
+ *
+ * The selectors are the accessible names the page actually exposes: the
+ * `Email` and `Password` labels in `src/features/auth/pages/Auth.jsx` and the
+ * submit button's text. Earlier versions targeted `data-testid` attributes that
+ * exist nowhere outside this harness, so the helper could not have worked even
+ * with a server running.
+ *
+ * `exact: true` on the password is required: the reveal control is labelled
+ * "Show password", which a substring match would also select.
+ *
+ * Authenticated is defined as "the bar offers Log Out", not as a URL. `/auth`
+ * is wrapped in `RedirectIfAuthed`, and the destination after sign-in is
+ * `location.state.from` or `/`, so a URL assertion would encode one path while
+ * the app supports several.
+ *
+ * No `waitForLoadState('networkidle')`: Playwright documents it as a bad
+ * readiness signal, and with a service worker plus realtime channels it is the
+ * most likely source of a flake in the suite.
+ *
  * @param {import('@playwright/test').Page} page
  * @param {import('./users.js').TestUser} user
  * @returns {Promise<void>}
  */
 export async function loginViaUi(page, user) {
   await page.goto('/auth');
-  await page.waitForLoadState('networkidle');
 
-  await page.fill('[data-testid="login-email"]', user.email);
-  await page.fill('[data-testid="login-password"]', user.password);
-  await page.click('[data-testid="login-submit"]');
+  await page.getByLabel('Email', { exact: true }).fill(user.email);
+  await page.getByLabel('Password', { exact: true }).fill(user.password);
+  await page.getByRole('button', { name: 'Sign In' }).click();
 
-  // Wait for redirect to home/dashboard
-  await page.waitForURL('**/', { timeout: 10000 });
-  await page.waitForLoadState('networkidle');
+  await page.waitForURL((url) => !url.pathname.startsWith('/auth'), { timeout: 15000 });
+  await page
+    .getByRole('button', { name: 'Log Out' })
+    .filter({ visible: true })
+    .waitFor({ state: 'visible', timeout: 15000 });
 }
 
 /**
- * Logout via UI
+ * Sign out through the bar.
+ *
+ * `AppLayout` renders the same `SessionControl` twice — once in the bar's CTA
+ * slot and once inside the expanded panel — so a plain `getByRole` would hit two
+ * elements and fail strict mode. Only one is visible at a time, which is what
+ * the visibility filter expresses.
+ *
+ * Signing out navigates to `/` (it does not go to `/auth`): the shell stays,
+ * `SessionControl` swaps to a Sign In link. Asserting that link is the state
+ * check; a URL check would pass even if the session survived.
+ *
  * @param {import('@playwright/test').Page} page
  * @returns {Promise<void>}
  */
 export async function logoutViaUi(page) {
-  // Open user menu and click logout
-  await page.click('[data-testid="user-menu"]');
-  await page.click('[data-testid="logout-button"]');
-  await page.waitForURL('**/auth', { timeout: 5000 });
+  await page.getByRole('button', { name: 'Log Out' }).filter({ visible: true }).click();
+
+  await page
+    .getByRole('link', { name: 'Sign In' })
+    .filter({ visible: true })
+    .waitFor({ state: 'visible', timeout: 10000 });
 }
 
 /**
