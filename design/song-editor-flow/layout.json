@@ -1,0 +1,21 @@
+{
+  "arrangement": "free",
+  "positions": {
+    "system": {
+      "x": 0,
+      "y": 257
+    },
+    "01-pasos-guiados.html": {
+      "x": 1500,
+      "y": 224
+    },
+    "02-lienzo-continuo.html": {
+      "x": 2488,
+      "y": 0
+    },
+    "03-mesa-partida.html": {
+      "x": 3472,
+      "y": 257
+    }
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "title": "Nueva canción · letra y acordes",
+  "brief": "Autoría sencilla de canciones para músicos en móvil/tablet: escribir o pegar letra, añadir segmentos con letra o instrumentales de varias filas y colocar acordes con un selector contextual (rueda por tonalidad, recientes, búsqueda y entrada propia sin restricción diatónica). ChordPro sigue siendo el límite de persistencia y su vista/exportación es secundaria. La detección de acordes sobre letra en texto plano, normalización, clasificación y conversión de alineación quedan explícitamente diferidas a una futura iteración. Ninguna propuesta descartada; no se declara ganadora.",
+  "artboards": [
+    {
+      "file": "01-pasos-guiados.html",
+      "title": "Pasos guiados",
+      "tradeoff": "Dos colaboradores prefieren los pasos guiados: separan letra, acordes y guardado; alternar tareas requiere volver de paso. Ninguna propuesta descartada.",
+      "width": 768,
+      "height": 1024
+    },
+    {
+      "file": "02-lienzo-continuo.html",
+      "title": "Lienzo continuo",
+      "tradeoff": "Los colaboradores creen que el lienzo podría ser más intuitivo para principiantes: menos cambios de modo, pero más desplazamiento con canciones largas. Hipótesis pendiente de prueba; ninguna propuesta descartada.",
+      "width": 1024,
+      "height": 900
+    },
+    {
+      "file": "03-mesa-partida.html",
+      "title": "Mesa de letra y acordes",
+      "tradeoff": "Antony, músico y exprofesor de academia, prefiere la mesa dividida: letra y acordes simultáneos en tablet; en móvil se apilan. Preferencia observada, no elección final.",
+      "width": 1280,
+      "height": 900
+    }
+  ]
+}
