@@ -406,13 +406,14 @@ const NUMSTAT = [
   '14909\t0\tdocs/uml/uc-04-alcance-institucional.html',
   '-\t-\tpublic/icon-512.png',
   '50\t0\tpnpm-lock.yaml',
+  '2515\t116\tdocs/handbook.html',
 ].join('\n');
 
 assert('excludes generated artifacts and binaries from the authored count', () => {
   const { authored, excluded } = parseNumstat(NUMSTAT);
   const total = authored.reduce((sum, file) => sum + file.lines, 0);
   if (total !== 710) return `expected 710 authored lines, got ${total}`;
-  if (excluded.length !== 3) return `expected 3 excluded entries, got ${excluded.length}`;
+  if (excluded.length !== 4) return `expected 4 excluded entries, got ${excluded.length}`;
   return true;
 });
 
