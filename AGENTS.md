@@ -252,7 +252,8 @@ docker exec -i supabase_db_cemurm psql -U postgres -d postgres -X -f - < scripts
 Migrations: **50 files on this branch**, numbered `0001`–`0054`, with **`0022` a
 deliberate free gap** and **`0048` absent because open PR #460 claims it** (`0047` landed on `main`). `main` today is 49
 files through `0051`; this tree adds `0054_public_arrangement_lineage.sql`
-(`0052` is claimed by open PR #544, `0053` by nobody yet) on top of main's `0051_onboarding_org_creation.sql`. The `0020`–`0022` window closed when
+(`0052` is claimed by open PR #544, `0053` by the `feat/home-nextgig-catalog` and
+`feat/home-quick-actions-2` branches) on top of main's `0051_onboarding_org_creation.sql`. The `0020`–`0022` window closed when
 `0034_plan_freeze`
 (#192/#193) and `0035_projection` (#353) landed; `0036_guardian_approve_public_sharing.sql`
 (#360) is followed by `0037_offline_tie_break.sql`, `0038_offboarding_cascade.sql`,
@@ -262,8 +263,9 @@ files through `0051`; this tree adds `0054_public_arrangement_lineage.sql`
 `0049_audience_view.sql`, `0050_onboarding_invite_redemption.sql` and
 `0051_onboarding_org_creation.sql`.
 **The next free number is `0048`** — free on `main`, but claimed by open PR #460
-(`0048_setlist_collaborator_read.sql`). #451 and #460 are the last two slots in flight; a slot is
-consumed when the PR carrying it lands, which is the "free on `main` is not free for you" rule in
+(`0048_setlist_collaborator_read.sql`). #460, #544 and the `feat/home-nextgig-catalog` /
+`feat/home-quick-actions-2` branches are the slots in flight; a slot is consumed when the PR
+carrying it lands, which is the "free on `main` is not free for you" rule in
 the paragraph below happening live.
 
 Re-count rather than trusting this paragraph: it has been wrong five times, most recently on
