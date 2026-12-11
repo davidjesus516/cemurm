@@ -32,7 +32,9 @@ jobs:
 
       # No `pnpm install`: the check only reads git and the rules module, so it
       # stays the cheapest job in the suite.
-      - run: node scripts/check-pr-size.mjs --base "${{ github.event.pull_request.base.sha }}" --head HEAD
+      # Use the event's PR head, not checkout's synthetic merge HEAD: the latter
+      # can include base-branch changes made after the event's base snapshot.
+      - run: node scripts/check-pr-size.mjs --base "${{ github.event.pull_request.base.sha }}" --head "${{ github.event.pull_request.head.sha }}"
         env:
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
 
@@ -41,7 +43,7 @@ jobs:
       # ancestors' files (#204-#213, #244). Same policy as the size check above:
       # an inherited-file violation fails the step, while a missing parent ref
       # is reported and skipped (the parent may have been deleted after merge).
-      - run: node scripts/check-stack-diff.mjs --base "${{ github.event.pull_request.base.sha }}" --head HEAD
+      - run: node scripts/check-stack-diff.mjs --base "${{ github.event.pull_request.base.sha }}" --head "${{ github.event.pull_request.head.sha }}"
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
