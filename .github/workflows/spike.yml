@@ -1,10 +1,19 @@
 # Spike Suite Modular — CI Workflow
 #
-# Matrix por spike (S1/S2/S3) y dispositivo (iOS/Android/Windows).
+# Matrix por spike (S1/S2) y dispositivo (iOS/Android/Windows).
 # Requiere self-hosted runners etiquetados: spike-ios, spike-android, spike-windows
 # Artifacts → spike/results/ (retención 90 días)
 #
 # Uso: push a rama spike/suite-modular o manual workflow_dispatch
+#
+# S3 (MusicXML Layout) está retirado de este workflow. Sus jobs no podían
+# correr: `pnpm install --frozen-lockfile` se ejecutaba en la raíz, donde el
+# spike no es paquete del workspace (pnpm-workspace.yaml no declara
+# `packages:`), `spike/musicxml-layout/` no tiene lockfile ni `index.html`
+# (vite build no tiene entry), falta `generate_reference_pdfs.sh`, y los jobs
+# s3-perf / s3-stress / s3-visual-parity no tenían paso de install. Se
+# retiran en vez de dejar jobs que fallan por configuración. S1 y S2 sí
+# corren. `spike: S3` no selecciona ningún job.
 
 name: Spike Suite Modular
 
@@ -310,156 +319,12 @@ jobs:
           retention-days: ${{ env.ARTIFACT_RETENTION_DAYS }}
 
   # ─────────────────────────────────────────────────────────────────
-  # S3 — MusicXML Layout (Capa 1B)
-  # ─────────────────────────────────────────────────────────────────
-  s3-verovio-build:
-    name: S3 Verovio WASM Custom Build
-    if: github.event.inputs.spike == 'all' || github.event.inputs.spike == 'S3'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install Emscripten
-        uses: mymindstorm/setup-emscripten@v1.4
-        with:
-          version: '3.1.50'
-      - name: Build Verovio WASM (módulos mínimos)
-        run: |
-          cd ${{ env.SPIKE_ROOT }}/musicxml-layout
-          ./build_verovio_wasm.sh --modules musicxml,layout,transpose,mei --output ./wasm/
-      - name: Verify WASM size (< 3 MB gzipped)
-        run: |
-          gzip -c ${{ env.SPIKE_ROOT }}/musicxml-layout/wasm/verovio.wasm | wc -c
-          # Debe ser < 3_145_728 bytes
-      - name: Upload WASM artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: verovio-wasm
-          path: ${{ env.SPIKE_ROOT }}/musicxml-layout/wasm/
-          retention-days: ${{ env.ARTIFACT_RETENTION_DAYS }}
-
-  s3-pwa-integration:
-    name: S3 PWA Integration + Corpus Load
-    if: github.event.inputs.spike == 'all' || github.event.inputs.spike == 'S3'
-    needs: s3-verovio-build
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - name: Download Verovio WASM
-        uses: actions/download-artifact@v4
-        with:
-          name: verovio-wasm
-          path: ${{ env.SPIKE_ROOT }}/musicxml-layout/wasm/
-      - name: Install pnpm & deps
-        uses: pnpm/action-setup@v4
-        with:
-          version: 9
-      - run: pnpm install --frozen-lockfile
-      - name: Build PWA with Verovio local
-        run: |
-          cd ${{ env.SPIKE_ROOT }}/musicxml-layout
-          pnpm build --mode spike
-      - name: Run corpus load test (5 partituras)
-        run: |
-          cd ${{ env.SPIKE_ROOT }}/musicxml-layout
-          pnpm test:corpus-load --output ${{ env.RESULTS_DIR }}/musicxml-render-initial.json
-      - name: Upload render results
-        uses: actions/upload-artifact@v4
-        with:
-          name: musicxml-render-initial.json
-          path: ${{ env.RESULTS_DIR }}/musicxml-render-initial.json
-          retention-days: ${{ env.ARTIFACT_RETENTION_DAYS }}
-
-  s3-perf:
-    name: S3 Performance Benchmarks
-    if: github.event.inputs.spike == 'all' || github.event.inputs.spike == 'S3'
-    needs: s3-pwa-integration
-    runs-on: [spike-ios, spike-android, spike-windows]
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        device: [ios, android, windows]
-    steps:
-      - uses: actions/checkout@v4
-      - name: Download Verovio WASM
-        uses: actions/download-artifact@v4
-        with:
-          name: verovio-wasm
-          path: ${{ env.SPIKE_ROOT }}/musicxml-layout/wasm/
-      - name: Run perf benchmarks (first paint, reflow, transpose)
-        run: |
-          cd ${{ env.SPIKE_ROOT }}/musicxml-layout
-          pnpm test:perf --device ${{ matrix.device }} --iterations 100 --output ${{ env.RESULTS_DIR }}/musicxml-perf-${{ matrix.device }}.csv
-      - name: Upload perf CSV
-        uses: actions/upload-artifact@v4
-        with:
-          name: musicxml-perf-${{ matrix.device }}.csv
-          path: ${{ env.RESULTS_DIR }}/musicxml-perf-${{ matrix.device }}.csv
-          retention-days: ${{ env.ARTIFACT_RETENTION_DAYS }}
-
-  s3-visual-parity:
-    name: S3 Visual Parity vs PDF
-    if: github.event.inputs.spike == 'all' || github.event.inputs.spike == 'S3'
-    needs: s3-pwa-integration
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v4
-      - name: Download Verovio WASM
-        uses: actions/download-artifact@v4
-        with:
-          name: verovio-wasm
-          path: ${{ env.SPIKE_ROOT }}/musicxml-layout/wasm/
-      - name: Generate reference PDFs (MuseScore headless)
-        run: |
-          cd ${{ env.SPIKE_ROOT }}/musicxml-layout
-          ./generate_reference_pdfs.sh --output ./ref-pdfs/
-      - name: Run pixel-diff (ImageMagick / pixelmatch)
-        run: |
-          cd ${{ env.SPIKE_ROOT }}/musicxml-layout
-          pnpm test:visual-parity --ref ./ref-pdfs --threshold 0.02 --output ${{ env.RESULTS_DIR }}/musicxml-visual-parity.csv
-      - name: Upload visual parity CSV + diff screenshots
-        uses: actions/upload-artifact@v4
-        with:
-          name: musicxml-visual-parity
-          path: |
-            ${{ env.RESULTS_DIR }}/musicxml-visual-parity.csv
-            ${{ env.RESULTS_DIR }}/visual-diffs/
-          retention-days: ${{ env.ARTIFACT_RETENTION_DAYS }}
-
-  s3-stress:
-    name: S3 Stress Test (50 páginas)
-    if: github.event.inputs.spike == 'all' || github.event.inputs.spike == 'S3'
-    needs: s3-pwa-integration
-    runs-on: spike-ios  # iPad 8th gen es el baseline de memoria
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - name: Download Verovio WASM
-        uses: actions/download-artifact@v4
-        with:
-          name: verovio-wasm
-          path: ${{ env.SPIKE_ROOT }}/musicxml-layout/wasm/
-      - name: Run 50-page stress test
-        run: |
-          cd ${{ env.SPIKE_ROOT }}/musicxml-layout
-          pnpm test:stress --pages 50 --output ${{ env.RESULTS_DIR }}/musicxml-stress-50pages.csv
-      - name: Upload stress CSV
-        uses: actions/upload-artifact@v4
-        with:
-          name: musicxml-stress-50pages.csv
-          path: ${{ env.RESULTS_DIR }}/musicxml-stress-50pages.csv
-          retention-days: ${{ env.ARTIFACT_RETENTION_DAYS }}
-
-  # ─────────────────────────────────────────────────────────────────
   # Consolidated Report (Gate G2)
   # ─────────────────────────────────────────────────────────────────
   spike-report:
     name: Spike Consolidated Report (Gate G2)
     if: github.event.inputs.spike == 'all'
-    needs: [s1-config-doc, s2-integration, s3-stress, s3-visual-parity]
+    needs: [s1-config-doc, s2-integration]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
