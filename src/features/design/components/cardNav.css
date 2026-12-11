@@ -246,8 +246,16 @@
   display: flex;
   align-items: stretch;
   gap: 12px;
-  flex: 1 1 auto;
-  min-height: 0;
+  /* IT NEVER SHRINKS BELOW ITS CONTENT.
+
+     `1 1 auto` plus `min-height: 0` let this row compress to whatever space
+     the open panel had left. The cards then shrank with it, their links were
+     clipped inside, and `scrollHeight` equalled `clientHeight` — so the
+     `overflow-y: auto` above had nothing to scroll and the last card was
+     unreachable on a short phone. Growing with the content is what gives the
+     panel something to scroll in the first place. */
+  flex: 1 0 auto;
+  min-height: min-content;
 }
 
 .card-nav.open .card-nav-content {
@@ -256,7 +264,10 @@
 }
 
 .nav-card {
-  height: 100%;
+  /* `auto`, not `100%`: the row is stretched by `align-items`, so equal card
+     heights still hold, but the height now comes from the content instead of
+     from a percentage of a box that was itself being squeezed. */
+  height: auto;
   flex: 1 1 0;
   min-width: 0;
   border-radius: calc(0.75rem - 0.2rem);
@@ -362,13 +373,26 @@
   background-color: currentColor;
 }
 
+/* The visitor gate itself is painted with Tailwind utilities in cardNav.jsx,
+   not here: rule 01a forbids a raw colour literal anywhere in `src/` outside
+   the @theme block, and a gradient needs colour values. The stop positions are
+   the point of it: the top ~third stays nearly clear and the fade to almost
+   opaque happens between 28% and 45%, so only the top of the panel reads
+   through and everything under it is practically hidden.
+   It is a sibling of `.card-nav-content`, never a child — the content scrolls
+   on a short phone and a child would scroll away with it. */
+
 /* ---------------------------------------------------------------------------
    nav-user-strip — the FOURTH card, added by the CEMURM app nav.
 
    It is a card, not a full-bleed footer: same padding, same gap and the same
-   radius as the three above, but `flex: 1 1 100%` gives it a full row of the
-   same grid. Sharing `.nav-card` is what makes it read as part of the set
-   instead of a bar bolted underneath.
+   radius as the three above, in a row of its own (`flex: 0 0 auto`, full
+   width). Sharing `.nav-card` is what makes it read as part of the set instead
+   of a bar bolted underneath.
+
+   Log Out is deliberately NOT in it — see `.nav-user-actions`. The card holds
+   the identity and the Feedback control; the action that ends the session is a
+   bare row under the card, so the card does not mix content with an exit.
 
    Colour is `inherit`, never a utility class. The strip paints itself with the
    token pair the caller passes (see `footerBgColor` / `footerTextColor`), and a
@@ -424,20 +448,25 @@
 }
 
 /* The organisation name is the one label that can be arbitrarily long, and the
-   strip shares a row with two buttons. It truncates rather than pushing Log Out
-   off the edge; `title` carries the full string. */
+   strip shares a row with the Feedback control. It truncates rather than pushing
+   that control off the edge; `title` carries the full string. */
 .nav-user-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-@media (max-width: 768px) {
-  .nav-user-strip {
-    flex: 1 1 auto;
-    flex-wrap: wrap;
-    gap: 12px;
-  }
+/* Log Out is NOT inside the strip. It is the strip's own consequence — the one
+   action that leaves the session the card names — so it sits under the card as
+   a bare row, right-aligned. The 24px right inset matches `.nav-card`'s
+   horizontal padding, which puts its right edge on the same line as Feedback's
+   instead of on the panel's edge. No fill, no border: it is an action row, not
+   a fifth card. */
+.nav-user-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-inline: 24px;
+  flex: 0 0 auto;
 }
 
 /* ---------------------------------------------------------------------------
@@ -560,6 +589,16 @@
     min-height: 60px;
     flex: 1 1 auto;
     max-height: none;
+  }
+
+  /* THE STRIP IS NOT ONE OF THE AREA CARDS. This block sits after the one
+     above, so a plain `.nav-user-strip { flex: 0 0 auto }` earlier in the file
+     loses the cascade to this `flex: 1 1 auto`, and the strip then shrinks
+     under its own content and overlaps the row beneath it. The strip takes its
+     height from its content; the three area cards keep the rest of the column.
+     Name and Feedback stay on one row at every width — the name truncates. */
+  .nav-user-strip {
+    flex: 0 0 auto;
   }
 
   .nav-card-label {
