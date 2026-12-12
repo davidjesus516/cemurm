@@ -59,6 +59,10 @@ const DRAG_SLOP = 10
 const EXIT_MS = 170
 const EXIT_EASING = 'cubic-bezier(0.32, 0, 0.67, 0)'
 
+// A conditionally rendered bar has no exit to animate, so its removal waits
+// for this short fade and 4px drop before the state is cleared.
+const UNDO_EXIT_MS = 180
+
 // How far the sheet will follow a downward pull before the band tightens: past
 // this much finger travel the panel has visibly moved, but it can never be
 // dragged off the top of the screen the way a hard 1:1 mapping would allow.
@@ -133,30 +137,10 @@ function EditorRow({
           : ''
       } ${dragging ? 'opacity-0' : ''}`}
     >
-      {/* One line, in the order the list reads: drag, name, move, pin, show.
-          The row is its own darker block, not a band separated by hairlines, so
-          the group holds together and the sheet's surface shows between rows. */}
+      {/* One line, in the order the list reads: name, move, pin, show, drag.
+          The handle trails the row, where iOS edit lists put it; the row is its
+          own darker block, so the group holds together above the sheet. */}
       <div className="flex items-center gap-0.5">
-        {!hidden && (
-          <button
-            type="button"
-            aria-label={`Reorder ${widget.label}. Drag it, or use the arrow keys.`}
-            onPointerDown={(event) => onDragStart(event, keyName)}
-            onPointerMove={onDragMove}
-            onPointerUp={onDragEnd}
-            onPointerCancel={onDragEnd}
-            onKeyDown={(event) => {
-              if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
-              event.preventDefault()
-              onChange(moveWidget(layout, keyName, event.key === 'ArrowUp' ? -1 : 1))
-            }}
-            className={`${ROW_BUTTON} w-6 cursor-grab touch-none active:cursor-grabbing ${
-              dragging ? 'text-cem-amber' : ''
-            }`}
-          >
-            <GripVertical size={16} aria-hidden="true" />
-          </button>
-        )}
         <span
           className={`min-w-0 flex-1 truncate pl-1 text-[14px] leading-5 ${
             hidden ? 'text-cem-secondary' : 'font-medium text-cem-text'
@@ -259,6 +243,26 @@ function EditorRow({
             />
           </span>
         </button>
+        {!hidden && (
+          <button
+            type="button"
+            aria-label={`Reorder ${widget.label}. Drag it, or use the arrow keys.`}
+            onPointerDown={(event) => onDragStart(event, keyName)}
+            onPointerMove={onDragMove}
+            onPointerUp={onDragEnd}
+            onPointerCancel={onDragEnd}
+            onKeyDown={(event) => {
+              if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return
+              event.preventDefault()
+              onChange(moveWidget(layout, keyName, event.key === 'ArrowUp' ? -1 : 1))
+            }}
+            className={`${ROW_BUTTON} w-6 cursor-grab touch-none active:cursor-grabbing ${
+              dragging ? 'text-cem-amber' : ''
+            }`}
+          >
+            <GripVertical size={16} aria-hidden="true" />
+          </button>
+        )}
       </div>
     </li>
   )
@@ -292,28 +296,56 @@ function HomeEditor({ layout, onChange, onClose }) {
   // back, and both are easy to hit by accident with a thumb, so the previous
   // layout is kept for a few seconds behind a status bar.
   const [undo, setUndo] = useState(null)
+  const undoBarRef = useRef(null)
+  const undoExitingRef = useRef(false)
+
+  const dismissUndo = useCallback(() => {
+    if (undoExitingRef.current) return
+    undoExitingRef.current = true
+    const finish = () => {
+      undoExitingRef.current = false
+      setUndo(null)
+    }
+    const bar = undoBarRef.current
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (!bar?.animate || still) return finish()
+    bar
+      .animate(
+        [
+          { opacity: 1, transform: 'translateY(0)' },
+          { opacity: 0, transform: 'translateY(4px)' },
+        ],
+        { duration: UNDO_EXIT_MS, easing: 'ease-out' },
+      )
+      .finished.then(finish, finish)
+  }, [])
 
   useEffect(() => {
     if (!undo) return
-    const timer = setTimeout(() => setUndo(null), 8000)
+    const timer = setTimeout(() => dismissUndo(), 8000)
     return () => clearTimeout(timer)
-  }, [undo])
+  }, [undo, dismissUndo])
+
+  function showUndo(next) {
+    undoExitingRef.current = false
+    setUndo(next)
+  }
 
   function hideWidget(key) {
     const widget = widgetByKey(key)
-    setUndo({ message: `${widget?.label ?? 'Element'} hidden`, layout })
+    showUndo({ message: `${widget?.label ?? 'Element'} hidden`, layout })
     onChange(toggleWidget(layout, key))
   }
 
   function resetLayout() {
-    setUndo({ message: 'Home reset to default', layout })
+    showUndo({ message: 'Home reset to default', layout })
     onChange(normalizeHomeLayout(DEFAULT_HOME_LAYOUT))
   }
 
   function applyUndo() {
     if (!undo) return
     onChange(undo.layout)
-    setUndo(null)
+    dismissUndo()
   }
 
   // The visible rows of the dragged element's own block, in render order. The
@@ -731,8 +763,11 @@ function HomeEditor({ layout, onChange, onClose }) {
             <h2 id="home-editor-title" className="text-[17px] font-semibold text-cem-text">
               Edit home
             </h2>
+            {/* The arrows act inside their own block, so the up arrow is
+                legitimately disabled at the top of the unpinned list even with
+                pinned rows above it; saying so stops it reading as broken. */}
             <p className="mt-0.5 text-[13px] text-cem-secondary">
-              Pinned elements come first. Saved on this device.
+              Pinned elements come first and move in their own group. Saved on this device.
             </p>
           </div>
           <button
@@ -782,7 +817,10 @@ function HomeEditor({ layout, onChange, onClose }) {
         </div>
 
         {undo && (
-          <div className="mt-2 flex items-center justify-between gap-3 border-t border-cem-elevated px-4 pt-1.5">
+          <div
+            ref={undoBarRef}
+            className="mt-2 flex items-center justify-between gap-3 border-t border-cem-elevated px-4 pt-1.5 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1"
+          >
             <p role="status" className="min-w-0 truncate text-[13px] text-cem-secondary">
               {undo.message}
             </p>
@@ -828,10 +866,10 @@ function HomeEditor({ layout, onChange, onClose }) {
             transform: `translate3d(${drag.x}px, ${drag.pointerY - 24}px, 0) scale(1.02)`,
           }}
         >
-          <GripVertical size={16} className="shrink-0 text-cem-amber" aria-hidden="true" />
           <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-cem-text">
             {widgetByKey(drag.key)?.label}
           </span>
+          <GripVertical size={16} className="shrink-0 text-cem-amber" aria-hidden="true" />
         </div>
       )}
     </div>
