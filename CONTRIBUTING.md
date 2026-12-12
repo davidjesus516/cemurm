@@ -75,9 +75,9 @@ pnpm install --frozen-lockfile
 # Start the local Supabase stack (PostgreSQL + auth). Required before you can sign in.
 supabase start
 
-# .env.local (gitignored) needs the local API URL + anon key:
+# .env.local (gitignored) needs the local API URL + publishable key:
 #   VITE_SUPABASE_URL=http://127.0.0.1:54321
-#   VITE_SUPABASE_ANON_KEY=<from `supabase status`>
+#   VITE_SUPABASE_PUBLISHABLE_KEY=<Publishable row from `supabase status`>
 
 # Start dev server
 pnpm dev

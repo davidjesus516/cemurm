@@ -3,7 +3,7 @@
 /* global Buffer */
 
 import { demoUser, demoOrgId, demoBranchId } from './users.js';
-import { restUrl, supabaseAnonKey } from '../utils/supabase-url.js';
+import { restUrl, supabasePublishableKey } from '../utils/supabase-url.js';
 
 // UUID counters for deterministic generation
 let songCounter = 100;
@@ -78,7 +78,7 @@ export async function createSong(request, options, accessToken) {
   const songResponse = await request.post(restUrl('songs'), {
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      apikey: supabaseAnonKey(),
+      apikey: supabasePublishableKey(),
       'Content-Type': 'application/json',
       Prefer: 'return=representation',
     },
@@ -103,7 +103,7 @@ export async function createSong(request, options, accessToken) {
     const chartResponse = await request.post(restUrl('chart_files'), {
       headers: {
         Authorization: `Bearer ${accessToken}`,
-        apikey: supabaseAnonKey(),
+        apikey: supabasePublishableKey(),
         'Content-Type': 'application/json',
         Prefer: 'return=representation',
       },
@@ -126,7 +126,7 @@ export async function createSong(request, options, accessToken) {
     const versionResponse = await request.post(restUrl('song_versions'), {
       headers: {
         Authorization: `Bearer ${accessToken}`,
-        apikey: supabaseAnonKey(),
+        apikey: supabasePublishableKey(),
         'Content-Type': 'application/json',
         Prefer: 'return=representation',
       },
@@ -178,7 +178,7 @@ export async function createSetlist(request, options, accessToken) {
   const setlistResponse = await request.post(restUrl('setlists'), {
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      apikey: supabaseAnonKey(),
+      apikey: supabasePublishableKey(),
       'Content-Type': 'application/json',
       Prefer: 'return=representation',
     },
@@ -208,7 +208,7 @@ export async function createSetlist(request, options, accessToken) {
       const itemResponse = await request.post(restUrl('setlist_items'), {
         headers: {
           Authorization: `Bearer ${accessToken}`,
-          apikey: supabaseAnonKey(),
+          apikey: supabasePublishableKey(),
           'Content-Type': 'application/json',
           Prefer: 'return=representation',
         },
@@ -259,7 +259,7 @@ export async function createGig(request, options, accessToken) {
   const gigResponse = await request.post(restUrl('gigs'), {
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      apikey: supabaseAnonKey(),
+      apikey: supabasePublishableKey(),
       'Content-Type': 'application/json',
       Prefer: 'return=representation',
     },
@@ -304,7 +304,7 @@ export async function createVenue(request, options, accessToken) {
   const venueResponse = await request.post(restUrl('venues'), {
     headers: {
       Authorization: `Bearer ${accessToken}`,
-      apikey: supabaseAnonKey(),
+      apikey: supabasePublishableKey(),
       'Content-Type': 'application/json',
       Prefer: 'return=representation',
     },
