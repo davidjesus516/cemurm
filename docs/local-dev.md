@@ -1,6 +1,6 @@
 # CEMURM — Local Development (Supabase stack)
 
-The app runs against a **local Supabase stack** (PostgreSQL 17, GoTrue auth, owner-scoped RLS). This project is NOT linked to a hosted Supabase project — verification and development are local-only today.
+Development uses a **local Supabase stack** (PostgreSQL 17, GoTrue auth, owner-scoped RLS). Production runs on Vercel against hosted Supabase; the deployment record is in PR #595. This guide covers the local stack only.
 
 ## Prerequisites
 
@@ -22,7 +22,9 @@ Boots Postgres (+ Auth) on the local ports and applies `supabase/migrations/` + 
 supabase db reset
 ```
 
-Re-applies `0001_init.sql` (48 tables) + `0002_rls_core.sql` (RLS) + `seed.sql` from scratch. Use when migrations changed or state is dirty.
+Re-applies the whole chain in `supabase/migrations/` in filename order — **48 files, `0001`–`0051`**, with `0022` a deliberate free gap — and then `seed.sql`, from scratch. Use when migrations changed or state is dirty.
+
+Do not hand-roll this. Dropping only `public` leaves `profiles` empty: the seed inserts users with `on conflict do nothing`, so the `0006` trigger never fires and its `update profiles …` matches zero rows. The full post-mortem is in `docs/master-plan.md` §2.
 
 ## Seed identities
 
@@ -55,7 +57,7 @@ reads them. `src/data/supabase.js` throws if either variable is missing.
 
 Song enrichment (Hito 5 #69) runs against the **Spotify Web API** — or a deterministic **mock** when no Spotify credentials are configured.
 
-- **Mock (default, no credentials):** `src/lib/spotify.js` derives a plausible match from the song title+artist — album-art URL is a fake `i.scdn.co`-style path (the UI shows a placeholder instead of fetching it), BPM 60–179, key 0–11, mode major. Titles containing `unconfident` (case-insensitive) or missing artist → "No confident match". Records land in `external_enrichments`; the connection row lands in `external_connections` (migration 0026), created implicitly on the first enrichment.
+- **Mock (default, no credentials):** `src/integrations/spotify.js` derives a plausible match from the song title+artist — album-art URL is a fake `i.scdn.co`-style path (the UI shows a placeholder instead of fetching it), BPM 60–179, key 0–11, mode major. Titles containing `unconfident` (case-insensitive) or missing artist → "No confident match". Records land in `external_enrichments`; the connection row lands in `external_connections` (migration 0026), created implicitly on the first enrichment.
 - **Real API (with credentials):** add to `.env.local`:
 
   ```env
@@ -73,12 +75,12 @@ PDF scans (Hito 5 #76) upload to the **`charts` Storage bucket** — created by 
 
 - Uploads go through local Supabase Storage: `supabase.storage.from('charts').upload(...)`; the browser never talks to the bucket directly.
 - Reads use **signed URLs** (`createSignedUrl`, 1-hour default) — the bucket stays private by design (no public URL ever).
-- Local upload cap: `supabase/config.toml` `file_size_limit = "50MiB"` (hard server cap). The app additionally enforces the 10 MB product limit before any upload (see `src/lib/pdfCharts.js`).
+- Local upload cap: `supabase/config.toml` `file_size_limit = "50MiB"` (hard server cap). The app additionally enforces the 10 MB product limit before any upload (see `src/data/repositories/pdfCharts.js`).
 - Offline: PDF scans are cached in the browser Cache API under the `pdf` category (`cemurm-pdf-v1`); the Storage screen shows/clears them under "PDF scans".
 
 ### App-side flow
 
-- **Create:** the song form's chart-source toggle selects *PDF scan* (no upload on save — just the file). `addSong` (in `src/lib/songs.js`) validates first (10 MB / type) and only then uploads + writes: `chart_files` row (`format = 'pdf'`), `song_versions` v1 ("Original").
+- **Create:** the song form's chart-source toggle selects *PDF scan* (no upload on save — just the file). `addSong` (in `src/data/repositories/songs.js`) validates first (10 MB / type) and only then uploads + writes: `chart_files` row (`format = 'pdf'`), `song_versions` v1 ("Original").
 - **View:** `PdfChartViewer` renders the scan with the browser's NATIVE PDF viewer (`<iframe>` + signed URL) — no PDF library. Zoom toolbar applies CSS `transform: scale()` (75%–200% + −/+); "Open in new tab" / "Download" are always available (fallback when the browser lacks inline PDF rendering). Text editing is impossible for scans by design; the key shown is the declared key.
 - **Replace:** SongDetail's *Replace scan* uploads a new object and appends v{n+1} ("Corrected scan"); the previous scan and version stay in history (version picker shows "v1 · PDF scan", "v2 · PDF scan").
 - **Stage mode:** full-screen viewer via the same component; transpose controls are hidden for PDF songs ("PDF scans need a new scan to change key"). Offline: the scan blob cached under `pdf` renders from `blob:` (objectURL) without network — cache by opening the song online beforehand.
@@ -90,7 +92,7 @@ Three integration surfaces share the import pipeline (`external_connections` / `
 
 ### MusicBrainz + LRCLIB (metadata + lyrics)
 
-- **Mock (default, no env vars):** `src/lib/musicbrainz.js` and `src/lib/lrclib.js` resolve deterministic dev contracts from the title/artist hash — MusicBrainz yields `{ title, artist, year, genre }`, LRCLIB a template lyric block. Titles containing `unconfident` / `nomatch` (case-insensitive) or missing title/artist → "no confident match" (`{ ok:true, match:null }`, nothing written).
+- **Mock (default, no env vars):** `src/integrations/musicbrainz.js` and `src/integrations/lrclib.js` resolve deterministic dev contracts from the title/artist hash — MusicBrainz yields `{ title, artist, year, genre }`, LRCLIB a template lyric block. Titles containing `unconfident` / `nomatch` (case-insensitive) or missing title/artist → "no confident match" (`{ ok:true, match:null }`, nothing written).
 - **Real API (opt-in, no credentials):** add to `.env.local`:
 
   ```env
@@ -102,7 +104,7 @@ Three integration surfaces share the import pipeline (`external_connections` / `
 
 ### Planning Center (mock only)
 
-Real Planning Center OAuth requires a **server-side callback** (the app is client-only today) — documented limitation, no real connection until a server component lands. The dev mock (`src/lib/planningcenter.js`) is a deterministic contract: connecting upserts the `external_connections` row (provider `'planningcenter'`, `unique(user_id, provider)` — shared with Spotify), and two plans are listed:
+Real Planning Center OAuth requires a **server-side callback** (the app is client-only today) — documented limitation, no real connection until a server component lands. The dev mock (`src/integrations/planningcenter.js`) is a deterministic contract: connecting upserts the `external_connections` row (provider `'planningcenter'`, `unique(user_id, provider)` — shared with Spotify), and two plans are listed:
 
 - **Sunday 10am** — 4 songs: `Way Maker` / `Oceans (Where Feet May Fail)` match seeded demo songs …-001/…-002 (linked), `Goodness of God` / `Kingdom` have no chart (created on import → the SetlistDetail missing-chart flag, S12).
 - **Wednesday Rehearsal** — extra plan for picker coverage.
@@ -111,7 +113,7 @@ Import creates `<name> (from Planning Center)` as an ordinary, editable setlist 
 
 ### URL import — metadata only by design
 
-`src/lib/importers/urlImport.js` NEVER fetches the pasted URL — parsing is a pure `new URL()` + slug-derivation; the only network that may happen is the optional MusicBrainz artist completion (mock by default). Chord-tab domains (`ultimate-guitar.com`, `e-chords.com`, …) are refused with the exact message **"We don't import content from chord sites — paste your own chart"** (S15); other URLs prefill the New Song form's title + best-effort artist, and invalid URLs → `'Enter a valid URL.'`.
+`src/integrations/urlImport.js` NEVER fetches the pasted URL — parsing is a pure `new URL()` + slug-derivation; the only network that may happen is the optional MusicBrainz artist completion (mock by default). Chord-tab domains (`ultimate-guitar.com`, `e-chords.com`, …) are refused with the exact message **"We don't import content from chord sites — paste your own chart"** (S15); other URLs prefill the New Song form's title + best-effort artist, and invalid URLs → `'Enter a valid URL.'`.
 
 ## Export flows (Hito 5 #78)
 
@@ -200,7 +202,7 @@ select 'http://localhost:5173/guardian/confirm?user=' || user_id
   from public.guardian_consents where status = 'pending';
 ```
 
-The revoke link needs the witness as well — 0017's `revoke_guardian_consent` requires the guardian's email next to the token, so the emailed link carries `&email=<guardian_email>`. Both pages strip the whole query string out of browser history the moment they read it (`src/lib/guardianLink.js`), and neither auto-confirms on load: a mail-client link scanner would otherwise spend the one-shot capability.
+The revoke link needs the witness as well — 0017's `revoke_guardian_consent` requires the guardian's email next to the token, so the emailed link carries `&email=<guardian_email>`. Both pages (`src/features/auth/pages/GuardianConfirm.jsx`, `GuardianApprove.jsx`) strip the whole query string out of browser history the moment they read it, and neither auto-confirms on load: a mail-client link scanner would otherwise spend the one-shot capability.
 
 ## Feedback → GitHub issue (`feedback-to-issue`)
 
