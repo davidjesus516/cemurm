@@ -14,6 +14,7 @@ import { useNotifications } from '../hooks/shared/useNotifications.js'
 import { useActiveOrgName } from '../hooks/shared/useActiveOrgName.js'
 import FeedbackForm from '../features/feedback/components/FeedbackForm.jsx'
 import { CardNav } from '../features/design/components/cardNav.jsx'
+import { Toaster } from '@/components/ui/sonner'
 
 // The same thirteen destinations the flat nav carried, grouped into the three
 // cards the component draws. `href` stays the route: CardNav's own anchor is
@@ -363,6 +364,7 @@ function AppLayout() {
       </footer>
 
       {feedbackOpen && <FeedbackForm onClose={() => setFeedbackOpen(false)} />}
+      <Toaster />
     </div>
   )
 }
