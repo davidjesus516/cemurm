@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
+import { DesignPageSkeleton } from '../features/design/components/skeleton.jsx'
 import AppLayout from './AppLayout.jsx'
 import {
   RedirectIfAuthed,
@@ -85,6 +86,12 @@ const Landing = lazy(() => import('../features/landing/pages/Landing.jsx'))
 // transient tooltip wrappers are small and apply to existing pages we must not
 // edit, so they are mounted as route-level decorators around those elements.
 const Setup = lazy(() => import('../features/onboarding/pages/Setup.jsx'))
+
+// Design-system demo (/design). LAZY on purpose: it pulls in Motion (the spring
+// engine behind the 35 interaction components), and no product route should pay
+// for it. A static import here would put the motion library in the chunk every
+// route loads, which is exactly what the ADR in docs/decisions.md warned about.
+const DesignSystem = lazy(() => import('../features/design/pages/DesignSystem.jsx'))
 import SetlistTooltip from '../features/onboarding/components/SetlistTooltip.jsx'
 import PerformanceTooltip from '../features/onboarding/components/PerformanceTooltip.jsx'
 // Dashboard template subtree (U3/S3, odd/tasks/gerencial-template-import.md).
@@ -190,6 +197,22 @@ const router = createBrowserRouter([
       // BroadcastChannel from the operator's device. Verified by loading the URL:
       // it renders "Projection ready — waiting for the operator" without
       // redirecting to /auth.
+      // Design-system demo (/design): the living style guide — tokens, type,
+      // controls, icons, plus the 35 spring-driven interaction components.
+      // OUTSIDE the auth guards deliberately: it is a static review surface with
+      // no data access and no repository calls, so it must open mid-audit without
+      // a session. Not in the product nav on purpose — the nav is product
+      // wayfinding, this is a design tool; reach it by URL. The fallback is the
+      // page skeleton, not `null`, so the loading state has the same shape as the
+      // page it replaces and the layout does not jump when the chunk lands.
+      {
+        path: '/design',
+        element: (
+          <Suspense fallback={<DesignPageSkeleton />}>
+            <DesignSystem />
+          </Suspense>
+        ),
+      },
       { path: '/projection/display', element: defer(<ProjectionDisplay />) },
       // The guardian's confirm link (Hito 4, 0031). Deliberately OUTSIDE
       // RequireAuth and outside RequireGuardianConsent: a guardian has no
