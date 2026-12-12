@@ -110,12 +110,12 @@ and each drift was found by hand. Fixing a number is a PR's work; this stops the
 fails, fix the document: the tree is the fact and the prose is a copy.
 
 **`supabase/config.toml` has its own gate, and it takes two layers.** `supabase config validate`
-(CLI 3.2.0, the devDependency) exits 1 on syntax errors, unknown keys and removed keys — but a
+(CLI 3.5.0, the devDependency) exits 1 on syntax errors, unknown keys and removed keys — but a
 *deprecation* is only a warning with exit 0, so the gate treats any warning as a failure. It is
 also blind to a removed key holding an empty value: `[experimental] orioledb_version = ""`
 reported `✓ … is valid · 0 warnings` on 2026-11-25, which is exactly how that key survived
 the audit before it. So the gate also diffs the key set against the template `supabase init`
-generates with the same binary — generated, never committed, so it cannot drift from the pin.
+generates with the same binary. The gate converts the generated JSONC to TOML in its scratch directory.
 `[functions.<name>]` is exempt because function names are per project. It is local only: no
 Docker, no stack, no network. `check-supabase-config.selftest.mjs` asserts all of it, including
 the empty-value case that layer 1 calls valid.
