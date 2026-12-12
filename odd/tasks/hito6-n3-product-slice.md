@@ -44,8 +44,9 @@ requirement that is not in them.
 | ID | Linked S# | Feature | Route | Commit |
 |---|---|---|---|---|
 | **T1** | S1 | `export-and-sharing` — export formats | inline | `a8966ac` (serializers) + this slice (format menu) |
+| **T2a** | S1 | `export-and-sharing` — share targets: copy link, device share sheet, WhatsApp, Telegram, email | inline | `37b68c3` |
 | **T2** | S1 | `export-and-sharing` — sharing options + integrated targets | — | reopened — draft discarded, see L6 |
-| **T3** | S1 | `export-and-sharing` — audience view + export management | inline | split: T3a `65395b6` (token RPC + smoke), T3b `4acf5f6` (page + timeline). Export management still open |
+| **T3** | S1 | `export-and-sharing` — audience view + export management | inline | split: T3a `65395b6` (token RPC + smoke), T3b `4acf5f6` (page + timeline), T3c export history PR #462, T3d batch ZIP (this slice) |
 | **T4** | S2 | `user-onboarding` — welcome flow + org setup | delegated writer A | `345b1ab` (RPCs) + `85d7f60` (setup/invite/tour UI) |
 | **T5** | S2 | `user-onboarding` — tutorial hints + completion | delegated writer A | `85d7f60` (tooltip decorators, 4-step tour, progress) |
 | **T6** | S3 | `analytics-and-insights` — personal + performance history | delegated writer B | `c4bab39` (rebased on T4/T5) |
@@ -128,6 +129,35 @@ in this unit — it depends on four surfaces being stable and ships separately.
   `pr-size.yml` reported 639 because it diffs the merge base against the merge-ref `HEAD`,
   which pulls in `main` commits that landed after the branch point; the workflow's own base
   choice is the defect, and the PR body says so.
+- **L11** (2026-11-10, orchestrator): **T2a** — the share targets, on branch
+  `feat/hito6-n3-t2-sharing` (from `feat/hito6-n3-t1b-export-menu`). `src/domain/setlist/shareTargets.js`
+  is pure and node-safe — the deep link, the summary and the URL each target needs — and
+  `shareSummary` reuses `orderedSongs` from the exporters, so the order and the missing-song
+  skip are the rules the export already follows. The page adds a Share control: Copy link, the
+  device share sheet where the browser has one, WhatsApp, Telegram and Email, with the email
+  subject the feature names ("Rehearsal Setlist — <name>"). 12 new tests; the link is the
+  setlist route and who may open it is decided by `setlist_collaborators`, not by the link.
+
+  **What this slice does not deliver, and why each is a later unit.** The 7-day token in the
+  link (scenario 1/2) needs a token table with a permission column; `audience_views` already
+  models "QR/embed token; expiry enforced on read" but `0002_rls_core.sql:122` revoked every
+  grant on it and no policy was ever created, so reusing it still costs a full RLS slice. QR
+  needs a QR library — there is none in `package.json`. The embed snippet needs a public route
+  that does not exist. The proximity code has a table (`invite_codes`, kind `proximity`, 24h
+  expiry, `0001_init.sql:48-57`) but own-row RLS and zero client code, so a bandmate cannot
+  resolve one. The chord-chart PNG needs a rasteriser that does not exist. Email's "PDF
+  attachment selected by default" is blocked by the same missing PDF writer as L8. The map also
+  recorded that **no table in this database has an anon SELECT grant** — every public surface
+  is a `SECURITY DEFINER` capability RPC granted to `anon`, which is the pattern
+  `0032_overlay_access_token.sql` shows and the one the audience view has to follow.
+
+  **Verification** on this slice: `pnpm lint` clean, `pnpm typecheck` clean, `pnpm test` 529
+  passed (32 files), `pnpm test:gherkin` 44 passed, `pnpm build` OK, `bash
+  scripts/check-visual-contract.sh` OK (12 rules, 0 failing), `bash scripts/check-doc-counts.sh`
+  OK. The share surface is an inline panel in the page's tier-2 language (`rounded-lg border
+  border-cem-elevated bg-cem-surface p-4 shadow-xs`, `cem.*` tokens only) rather than a modal:
+  `SetlistDetail` is a tier-2 surface and the visual system does not mix tiers inside one
+  component tree.
 
 - **L11** (2026-11-11, orchestrator): T3 audience view rebuilt from the real model. The untracked
   `0049_get_audience_setlist.sql` inherited from an earlier pass was **wrong on three verifiable
@@ -276,3 +306,21 @@ in this unit — it depends on four surfaces being stable and ships separately.
 - **L21** (2026-11-21, orchestrator): the previously blocked SQL smokes are now **run and green**. Docker was reachable after all: `/etc/group` lists this user in `docker` (GID 956) but the session's group set predated it; `newgrp docker -c '...'` activates it without sudo. `pnpm exec supabase db reset` applied all migrations including `0050`/`0051` and the seed (46 → 48 files); each smoke then ran on its own fresh reset via `docker exec -i supabase_db_cemurm psql -U postgres -d postgres -X -v ON_ERROR_STOP=1 -f -`. **0050 = 23 PASS / 0 FAIL (exit 0); 0051 = 11 PASS / 0 FAIL (exit 0)**, matching each file's declared expectation. First executions exposed two *harness* defects, fixed without touching any assertion, expected message, fixture or product migration: (a) 0050 created `tmp_err` while role was `authenticated`, which lacks `CREATE` on `public` — moved into the `postgres` section; the function is `SECURITY INVOKER`, so calls still run as `authenticated` under RLS/RPC guards; (b) 0051 embedded `:'created'` inside `$q$…$q$`, where psql does not interpolate variables, and passed `->>'org_id'` (text) to `add_org_branch(uuid,…)` — the id is now captured once via `\gset` and dynamic SQL built with `format('%L::uuid', …)`. Assertion counts and all expected error strings are byte-identical before/after (0050: 15 `tmp_assert` + 10 `tmp_expect_error`; 0051: 9 + 4). Gates green: migration unique, migration destructive, doc counts. **Risk: none** (test harness only). Recorded here and shipped on the same follow-up branch / PR #549 rather than pushing onto reviewed stack #545, whose native authority was already burned on its exact candidate.
 
 - **L22** (2026-11-27, orchestrator): `main` moved to `a843c2c` (#550 dependency bump, #554 react-table-9) while the stack was open, producing real conflicts in `AGENTS.md` and `docs/master-plan.md`: both sides edited the smoke-count lines. User chose "Resolve it now" (verbatim answer to the conflict question) knowing it invalidates the burned review. Merged `main` into every stack branch in order; the resolved count is **26 smoke scripts** (24 on `main` + 2 here), naming both `0021-identity-account-lifecycle.sql` and `0021-plan-freeze.sql` plus `0050`/`0051`. Downstream conflicts were additive and both sides were kept: `src/app/router.jsx` retains `PerformanceTooltip`, `/exports`, `/onboarding/setup`, `/organization/members`, the four analytics lazy imports and `AccountSettings`; this log retains `main`'s L14 (T3 export) before L15–L21. Fresh native review of the changed #545 candidate: typed consent granted, lineage `review-1f944e7fafbffe2a`, one `review-risk` lens, `inspection.status: completed`, **approved**, authority burned. The OpenCode relay refused to auto-submit again, so the raw reviewer JSON was admitted through `review capture-result --input` after a successful `--preflight`. Two non-blocking advisories are recorded as later work, not corrections and not a reason to re-review this candidate: **R1-1** — the reactivation UPDATE can silently downgrade an existing `org_owner`/`org_admin` to `org_member` in the same org (self-inflicted, `auth.uid()` only); **R1-2** — a NULL `expires_at` would bypass the expiry check (defensive only; schema was outside the frozen view, no claim of nullability). Stack tips are now `5ee12a1` / `6187388` / `19453b3` / `ffe0e32`. Full gates on the final tip with an isolated `pnpm install --frozen-lockfile` (vite 8.3.8 / vitest 5.1.1, not the stale shared `node_modules`): `pnpm test` 48 files / 617 tests, `pnpm typecheck`, `pnpm lint`, `pnpm build`, `pnpm test:gherkin` 44 tests, `deno check` (3 functions), visual contract 12 rules / 0 failing, test integrity, doc counts (48 migrations / 26 smokes / 49 features / 789 scenarios / `0047` free), migration unique/destructive, pre-tool-guard selftest — all exit 0. Merge stays human.
+
+- **L23** (2026-11-12, orchestrator): T3 export management, second half — the event batch ZIP
+  (`features/export-and-sharing.feature:181-186`).
+  **`domain/setlist/exporters/eventZip.js`** takes already-serialized files, not setlists:
+  `buildEventSetlistsZip(eventName, files)` → `{ name, bytes, written }`. The archive therefore
+  carries the exact bytes the single-setlist export would write, and the success notice reports
+  the archive's `written` count rather than the selected count.
+  **The archive name comes from `slugify`**, so `"Weekend Festival 2025"` becomes
+  `Weekend-Festival-2025-setlists.zip`. An unnamed event falls back to `untitled-setlists.zip`,
+  and duplicate filenames gain `-2`, `-3` suffixes instead of being overwritten.
+  **An empty selection throws** `'Select at least one setlist to export.'`. Batch failures use the
+  destructive/error token and `role="alert"`; success uses `role="status"`.
+  **Documented deviation**: the scenario says each setlist is PDF. No PDF writer exists in this
+  build, so the archive carries the selected real format (default ChordPro), not mislabeled bytes.
+  **Batch exports are not written to export history.** An event archive has no single setlist to
+  regenerate from, and multiple rows for one download would misreport what happened.
+  **UI** (`src/features/setlists/pages/Setlists.jsx`): an "Export for event" toggle opens event
+  name, format and setlist selection controls, with every setlist pre-checked.
