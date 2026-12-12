@@ -1122,9 +1122,11 @@ export async function listCollaborators(userId, setlistId) {
 // ─────────────────────────────────────────────────────────────────────────────
 // 2.3 — activity feed (setlists R11, design D6): client-derived from Supabase
 // Realtime broadcast events, no setlist_activity table. Payload carries
-// { action, actor, ts } only. A one-shot sender channel is used per emission
-// (subscribe → send → remove); Realtime does not deliver a broadcast back to
-// its own sender, so the emitting client appends its own event locally.
+// { action, actor, ts } only. With the feed open the emitter broadcasts on the
+// channel the feed already listens on; only when nothing listens does it open a
+// one-shot channel (subscribe → send → remove). Realtime does not deliver a
+// broadcast back to its own sender, so the emitting client appends its own event
+// locally either way.
 
 const ACTIVITY_EVENT = 'setlist-activity'
 /**
@@ -1133,17 +1135,32 @@ const ACTIVITY_EVENT = 'setlist-activity'
  */
 const activityTopic = (setlistId) => `setlist-activity:${setlistId}`
 
+/**
+ * The channel currently listening on each activity topic. `supabase.channel(topic)`
+ * DEDUPES by topic — it returns the existing channel — so a throwaway sender channel
+ * would be the listener's own channel, and removing it after the send would
+ * unsubscribe the feed. Recording it here lets `broadcastActivity` send on the
+ * listening channel instead of opening one it then tears down.
+ * @type {Map<string, import('@supabase/supabase-js').RealtimeChannel>}
+ */
+const activityChannels = new Map()
+
 /** Subscribe to a setlist's activity broadcasts. Returns an unsubscribe fn.
  * @param {string} setlistId
  * @param {(payload: { action: string, actor: string, ts: number }) => void} onActivity
  * @returns {() => void}
  */
 export function subscribeActivity(setlistId, onActivity) {
+  const topic = activityTopic(setlistId)
   const channel = supabase
-    .channel(activityTopic(setlistId))
+    .channel(topic)
     .on('broadcast', { event: ACTIVITY_EVENT }, ({ payload }) => onActivity(payload))
     .subscribe()
-  return () => supabase.removeChannel(channel)
+  activityChannels.set(topic, channel)
+  return () => {
+    if (activityChannels.get(topic) === channel) activityChannels.delete(topic)
+    supabase.removeChannel(channel)
+  }
 }
 
 /**
@@ -1158,7 +1175,17 @@ export function subscribeActivity(setlistId, onActivity) {
  */
 export function broadcastActivity(setlistId, action, actorName) {
   const payload = { action, actor: actorName, ts: Date.now() }
-  const channel = supabase.channel(activityTopic(setlistId))
+  const topic = activityTopic(setlistId)
+  const listening = activityChannels.get(topic)
+  // Sending before the channel has joined is safe: broadcast `send` falls back to
+  // the REST endpoint rather than dropping the event.
+  if (listening) {
+    listening.send({ type: 'broadcast', event: ACTIVITY_EVENT, payload })
+    return payload
+  }
+  // Nothing listens on this topic, so a one-shot channel is the only option and is
+  // safe to remove — no other caller holds it.
+  const channel = supabase.channel(topic)
   let sent = false
   channel.subscribe((status) => {
     if (sent || status !== 'SUBSCRIBED') return
