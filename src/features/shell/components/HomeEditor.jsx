@@ -1,5 +1,5 @@
 /* eslint-disable react/prop-types */
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpToLine, GripVertical, Pin, X } from 'lucide-react'
 import { projectMomentum, releaseVelocity, slotForPosition } from '../dragGesture.js'
 import {
@@ -39,6 +39,19 @@ const MOVE_BUTTON =
 // overshoots, and x(t) = (x0 + (v0 + ω·x0)·t)·e^(−ω·t) starts at the release
 // speed, so the card keeps the motion it already had instead of restarting.
 const SPRING_RESPONSE = 0.34
+
+// A finger landing on the handle almost always jitters a pixel or three, and
+// starting the lift on that jitter made the row jump under the thumb before the
+// user had decided to move it. The drag commits only after a deliberate
+// vertical move; below this the pointer is treated as a tap on the handle.
+const DRAG_SLOP = 10
+
+// The sheet leaves the way it arrived, and faster than it entered: 200ms in,
+// 170ms out, with the same ease-in Apple uses for a dismissal. On a phone it
+// slides off the bottom edge; on a wider screen it is a dialog, so it fades and
+// settles back a hair instead of dropping.
+const EXIT_MS = 170
+const EXIT_EASING = 'cubic-bezier(0.32, 0, 0.67, 0)'
 
 /** @param {number} fromY @param {number} velocity @returns {[Keyframe[], KeyframeAnimationOptions]} */
 function settleAnimation(fromY, velocity) {
@@ -231,8 +244,14 @@ function EditorRow({
 
 function HomeEditor({ layout, onChange, onClose }) {
   const panelRef = useRef(null)
+  const scrimRef = useRef(null)
   const listRef = useRef(null)
   const dragRef = useRef(null)
+  // A drag that has been pressed but has not yet travelled far enough to lift.
+  const pendingRef = useRef(null)
+  // Guards against a second close while the exit animation is still playing.
+  const closingRef = useRef(false)
+  const [closing, setClosing] = useState(false)
   // Set by the drop, read by the settle pass: the row that was thrown and the
   // speed it was thrown at.
   const settleRef = useRef(null)
@@ -283,10 +302,17 @@ function HomeEditor({ layout, onChange, onClose }) {
 
   function startDrag(event, key) {
     if (event.pointerType === 'mouse' && event.button !== 0) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    // Nothing lifts yet — only the press is recorded. moveDrag commits the
+    // gesture once the finger has travelled DRAG_SLOP px, so a tap or a shaky
+    // landing on the handle leaves the row exactly where it was.
+    pendingRef.current = { key, startY: event.clientY }
+  }
+
+  function beginDrag(key, pointerY) {
     const rows = blockRows(key)
     const row = rows.find((entry) => entry.dataset.editorKey === key)
-    if (!row) return
-    event.currentTarget.setPointerCapture(event.pointerId)
+    if (!row) return false
     // The row that stays behind only fades; the lifted copy keeps the row's
     // width but drops the controls, so it reads as the element being carried
     // rather than as a second sheet row. It is held by its centre, 24px below
@@ -295,7 +321,7 @@ function HomeEditor({ layout, onChange, onClose }) {
     dragRef.current = {
       key,
       insertAt: rows.indexOf(row),
-      pointerY: event.clientY,
+      pointerY,
       x: rect.left,
       width: rect.width,
       // The distance between two row tops, not the row's own height: the rows
@@ -311,9 +337,16 @@ function HomeEditor({ layout, onChange, onClose }) {
       samples: [],
     }
     setDrag({ ...dragRef.current })
+    return true
   }
 
   function moveDrag(event) {
+    const pending = pendingRef.current
+    if (pending) {
+      if (Math.abs(event.clientY - pending.startY) < DRAG_SLOP) return
+      pendingRef.current = null
+      if (!beginDrag(pending.key, event.clientY)) return
+    }
     const state = dragRef.current
     if (!state) return
     const rows = blockRows(state.key)
@@ -335,6 +368,7 @@ function HomeEditor({ layout, onChange, onClose }) {
 
   function endDrag() {
     const state = dragRef.current
+    pendingRef.current = null
     dragRef.current = null
     setDrag(null)
     if (!state) return
@@ -430,6 +464,50 @@ function HomeEditor({ layout, onChange, onClose }) {
   // the page behind cannot scroll, and closing returns focus to the button that
   // opened it. Without the trap, `aria-modal="true"` is a promise the DOM does
   // not keep — the next Tab landed in the page behind the scrim.
+  // Closing is a transition, not an unmount: the sheet plays its exit on the
+  // element that is already on screen and only then tells Home to drop it, so
+  // there is no frame where a whole dialog disappears at once. It is a
+  // useCallback because the keydown effect below calls it, and a new identity
+  // every render would re-run that effect — and refocus the dialog — mid-exit.
+  const requestClose = useCallback(() => {
+    if (closingRef.current) return
+    closingRef.current = true
+    const panel = panelRef.current
+    const scrim = scrimRef.current
+    const reduce =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+    // No WAAPI, or the user asked for less motion: close now rather than hold
+    // the screen for an animation we cannot play.
+    if (reduce || typeof panel?.animate !== 'function') {
+      onClose()
+      return
+    }
+    setClosing(true)
+    const timing = { duration: EXIT_MS, easing: EXIT_EASING, fill: 'forwards' }
+    const wide = window.matchMedia?.('(min-width: 640px)').matches === true
+    const leaving = [
+      panel.animate(
+        wide
+          ? [
+              { opacity: 1, transform: 'scale(1)' },
+              { opacity: 0, transform: 'scale(0.98)' },
+            ]
+          : [
+              { opacity: 1, transform: 'translateY(0)' },
+              { opacity: 0, transform: 'translateY(100%)' },
+            ],
+        timing,
+      ),
+    ]
+    if (typeof scrim?.animate === 'function') {
+      leaving.push(scrim.animate([{ opacity: 1 }, { opacity: 0 }], timing))
+    }
+    // `finished` rejects if the animation is cancelled (a fast remount, for
+    // one), and the sheet must still close in that case.
+    Promise.all(leaving.map((animation) => animation.finished.catch(() => {}))).then(onClose)
+  }, [onClose])
+
   useEffect(() => {
     const opener = document.activeElement
     const panel = panelRef.current
@@ -438,15 +516,17 @@ function HomeEditor({ layout, onChange, onClose }) {
     document.body.style.overflow = 'hidden'
 
     function onKey(event) {
+      if (closingRef.current) return
       if (event.key === 'Escape') {
         // Escape cancels a drag in progress instead of closing the sheet, so a
         // dropped-in-the-wrong-place drag does not also throw the editor away.
-        if (dragRef.current) {
+        if (dragRef.current || pendingRef.current) {
+          pendingRef.current = null
           dragRef.current = null
           setDrag(null)
           return
         }
-        onClose()
+        requestClose()
         return
       }
       if (event.key !== 'Tab' || !panel) return
@@ -469,15 +549,16 @@ function HomeEditor({ layout, onChange, onClose }) {
       document.body.style.overflow = previousOverflow
       if (opener instanceof HTMLElement && opener.isConnected) opener.focus()
     }
-  }, [onClose])
+  }, [requestClose])
 
   return (
-    <div className="fixed inset-0 z-50">
+    <div className={`fixed inset-0 z-50 ${closing ? 'pointer-events-none' : ''}`}>
       <button
+        ref={scrimRef}
         type="button"
         tabIndex={-1}
         aria-label="Close editor"
-        onClick={onClose}
+        onClick={requestClose}
         className="absolute inset-0 bg-cem-base/80 motion-safe:animate-in motion-safe:fade-in duration-200"
       />
       <div
@@ -499,7 +580,7 @@ function HomeEditor({ layout, onChange, onClose }) {
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label="Close"
             className="flex size-11 shrink-0 items-center justify-center rounded-full text-cem-secondary-elevated outline-none transition-colors duration-150 hover:bg-cem-elevated hover:text-cem-text focus-visible:ring-2 focus-visible:ring-cem-amber/60"
           >
@@ -568,7 +649,7 @@ function HomeEditor({ layout, onChange, onClose }) {
           </button>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             className="flex h-11 items-center rounded-cem-md bg-cem-amber px-5 text-[13px] font-semibold text-cem-base outline-none transition-[transform,background-color] duration-150 hover:bg-cem-amber/90 focus-visible:ring-2 focus-visible:ring-cem-amber/60 focus-visible:ring-offset-2 focus-visible:ring-offset-cem-surface active:scale-[0.98]"
           >
             Done
