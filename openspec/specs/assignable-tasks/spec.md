@@ -8,7 +8,9 @@ A minimal way to hand one piece of work to one collaborator, from `features/assi
 
 ### Requirement: Assignment is limited to active bandmates
 
-A task MUST be creatable only by its creator, MUST name exactly one assignee, MUST NOT allow self-assignment, and MUST require an `active` `bandmate_links` edge between the two people in either direction.
+A task MUST be creatable only by its creator, MUST name exactly one assignee, MUST NOT allow self-assignment, and MUST require an `active` `bandmate_links` edge between the two people in either direction with DB-owned `invitee_confirmed_at` provenance. Every INSERT MUST independently require `open` status and no completion timestamp; completion UPDATE remains assignee-only.
+
+Historical links MUST keep their status and acceptance timestamp, with confirmation initially null and no backfill. Existing task access and completion MUST remain available. Only the original invitee's existing accept/reconfirm flow may store server confirmation; Bandmates MUST offer “Reconfirm for tasks” for incoming unconfirmed active links. Tasks MUST explain their ineligibility before new assignments. Clients MUST create pending links without acceptance/confirmation and MUST NOT rewrite participant identity. Decline and either-party removal MUST remain available; ordinary active-bandmate behavior outside tasks MUST NOT require confirmation.
 
 #### Scenario: Assign to an active bandmate
 
@@ -57,7 +59,7 @@ The assignee MUST be able to set `status` to `done` or back to `open`, and compl
 
 ### Requirement: Withdrawal and lateness
 
-The creator MUST be able to withdraw (delete) a task; the assignee and third parties MUST NOT. An open task whose due date is strictly before today MUST present as overdue, and completion MUST clear that presentation.
+The creator MUST be able to withdraw (delete) a task through a narrow authenticated RPC with a fixed search path and explicit caller/creator filter; the assignee and third parties MUST NOT. No direct authenticated DELETE grant is added, preserving the table-privilege ratchet. An open task whose due date is strictly before today MUST present as overdue, and completion MUST clear that presentation.
 
 #### Scenario: The creator withdraws the task
 

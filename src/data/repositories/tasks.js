@@ -187,13 +187,13 @@ export function setTaskStatus(taskId, status) {
 }
 
 /**
- * Withdraw a task. Only the creator may do this (0052 `tasks_delete_creator`).
+ * Withdraw a task. Only the creator may do this (0052 `withdraw_task` RPC).
  * @param {string} taskId
  * @returns {Promise<void>}
  */
 export function deleteTask(taskId) {
   return withErrorMapping(async () => {
-    const { error } = await supabase.from('tasks').delete().eq('id', taskId)
+    const { error } = await supabase.rpc('withdraw_task', { p_task_id: taskId })
     if (error) throw error
   })
 }

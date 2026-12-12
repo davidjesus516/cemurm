@@ -90,6 +90,11 @@ export function useBandmates() {
     replaceLink(await bandmates.acceptInvite(user.id, link.userId))
   }
 
+  async function confirmForTasks(link) {
+    const next = await bandmates.confirmBandmateForTasks(user.id, link.userId)
+    replaceLink({ ...next, profile: next.profile ?? link.profile })
+  }
+
   async function decline(link) {
     await bandmates.declineInvite(user.id, link.userId)
     setLinks((prev) => prev.filter((l) => !(l.direction === 'incoming' && l.userId === link.userId)))
@@ -115,6 +120,7 @@ export function useBandmates() {
     resolveById,
     invite,
     accept,
+    confirmForTasks,
     decline,
     remove,
     isBandmate,

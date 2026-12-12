@@ -159,7 +159,7 @@ export default function Tasks() {
   if (!user) return null
 
   const { assignedToMe, assignedByMe } = partitionTasks(tasks, user.id)
-  const options = bandmates.map((link) => ({
+  const options = bandmates.filter((link) => link.inviteeConfirmedAt).map((link) => ({
     id: link.userId,
     label: link.profile?.displayName || link.profile?.username || 'Bandmate',
   }))
@@ -207,7 +207,14 @@ export default function Tasks() {
 
       {options.length === 0 && !loading && (
         <p className="mt-3 text-sm text-cem-secondary">
-          Add a bandmate before assigning work — only active bandmates can be assigned tasks.
+          Add a bandmate before assigning work — only active, invitee-confirmed bandmates can be assigned tasks.
+        </p>
+      )}
+
+      {bandmates.some((link) => !link.inviteeConfirmedAt) && (
+        <p className="mt-3 text-sm text-cem-secondary">
+          Some active links need fresh acceptance before new tasks. The original invitee can choose
+          {' “Reconfirm for tasks” in Bandmates. Existing tasks remain available and completable.'}
         </p>
       )}
 

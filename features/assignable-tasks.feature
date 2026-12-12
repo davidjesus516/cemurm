@@ -9,6 +9,7 @@ Feature: Assignable Tasks
 
   Scenario: I assign a task to an active bandmate
     Given I have an active bandmate "Lucia"
+    And the original invitee has freshly accepted or reconfirmed the link
     When I create the task "Book the rehearsal room" for Lucia with no due date
     Then Lucia can see the task as assigned to her
     And I can see it as a task I assigned
@@ -35,6 +36,11 @@ Feature: Assignable Tasks
     When I try to assign "Book the rehearsal room" to Pedro
     Then the assignment is refused
     And no task is created
+    And an old active link without verifiable invitee confirmation is also ineligible
+    And Tasks explains that the original invitee can reconfirm in Bandmates without deleting the link
+    And existing tasks remain readable and completable before reconfirmation
+    And only the original invitee can reconfirm the existing link
+    And new tasks must be open with no completion timestamp
 
   Scenario: A third party cannot see a task between two other people
     Given I assigned "Book the rehearsal room" to Lucia
