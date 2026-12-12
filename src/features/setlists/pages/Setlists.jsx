@@ -2,6 +2,10 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useSetlists } from '../../../hooks/shared/useSetlists.js'
 import { usePlanningCenter } from '../../../hooks/shared/usePlanningCenter.js'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { Skeleton } from '@/components/ui/skeleton'
+import { EmptyState } from '@/components/ui/empty-state'
+import { Button } from '@/components/ui/button'
 import { buildSetlistFile, EXPORT_FORMATS } from '../../../domain/setlist/exporters/setlistFile.js'
 import { buildEventSetlistsZip } from '../../../domain/setlist/exporters/eventZip.js'
 import { saveFile } from '../../../domain/setlist/exporters/saveFile.js'
@@ -13,6 +17,11 @@ export default function Setlists() {
   const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // The target is the single source of truth for the confirmation: the dialog
+  // is open exactly while a target is set. Keeping a separate boolean let
+  // Cancel/Escape clear the target while leaving the dialog open (and the
+  // confirm handler set it to `false`, which still satisfied `!== null`).
+  const [deleteTarget, setDeleteTarget] = useState(null)
 
   // T3 batch export (features/export-and-sharing.feature:181-186): one ZIP for
   // an event. The selection is explicit because "all my setlists" is not the
@@ -119,9 +128,21 @@ export default function Setlists() {
     }
   }
 
-  async function handleDelete(setlist) {
-    if (!window.confirm(`Delete setlist "${setlist.name}"?`)) return
-    await deleteSetlist(setlist.id)
+  function handleDelete(setlist) {
+    setDeleteTarget(setlist)
+  }
+
+  async function handleConfirmDelete() {
+    // Read the id before awaiting: `ConfirmDialog` calls `onOpenChange(false)`
+    // right after `onAction()`, so the target is cleared while the delete is in
+    // flight. `busy` belongs to the create form and is deliberately untouched.
+    const target = deleteTarget
+    if (!target) return
+    try {
+      await deleteSetlist(target.id)
+    } catch (err) {
+      setError(err.message)
+    }
   }
 
   return (
@@ -303,9 +324,19 @@ export default function Setlists() {
       )}
 
       {loading ? (
-        <p className="mt-6 text-sm text-cem-secondary">Loading setlists…</p>
+        <div className="mt-6 flex flex-col gap-2">
+          <Skeleton className="h-10 w-48" />
+          <Skeleton className="h-6 w-32" />
+          <Skeleton className="h-4 w-20" />
+        </div>
       ) : setlists.length === 0 ? (
-        <p className="mt-6 text-sm text-cem-secondary">No setlists yet. Create your first one above.</p>
+        <EmptyState
+          title="No setlists yet"
+          description="Create your first setlist above and add songs to it."
+          action={
+            <Button onClick={() => setShowForm(true)}>New Setlist</Button>
+          }
+        />
       ) : (
         <ul className="mt-4 divide-y divide-cem-elevated rounded-lg border border-cem-elevated bg-cem-surface shadow-xs">
           {setlists.map((setlist) => (
@@ -355,6 +386,17 @@ export default function Setlists() {
           ))}
         </ul>
       )}
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null)
+        }}
+        title="Delete setlist"
+        description={`Delete "${deleteTarget?.name}"? This cannot be undone.`}
+        action="Delete"
+        onAction={handleConfirmDelete}
+        cancelLabel="Cancel"
+      />
     </div>
   )
 }
