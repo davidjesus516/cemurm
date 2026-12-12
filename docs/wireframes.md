@@ -122,7 +122,7 @@ Shared chrome for every screen (`src/components/layout/AppLayout.jsx`): a horizo
 - Main content column uses the **spacing scale** (§2): `py-8` vertical padding, `px-4` gutters, `gap-4` between widget cards.
 - Widget cards use `rounded-lg border border-cem-elevated bg-cem-surface shadow-sm`, `py-4 px-3`, `mb-4`.
 - **Responsive behavior**: widget grid wraps from 3 → 2 → 1 column per the Tailwind `gap-6` / `gap-4` / full‑width rules. No hamburger menu — the header nav stays visible at all widths.
-- **Privacy gate**: If the user has not accepted consent for data collection (D1 pendiente), the widgets that read practice/analytics data show a placeholder "Consent required — enable in Settings" until consent is granted. RLS on `org_memberships` and `profiles` gates read access per the DDL in `docs/database-schema-ampliacion.md`.
+- **Privacy gate**: If the user has not accepted consent for data collection (D1 pendiente), the widgets that read practice/analytics data show a placeholder "Consent required — enable in Settings" until consent is granted. RLS on `org_memberships` and `profiles` gates read access per the DDL in `docs/archive/database-schema-ampliacion-F0-F8.md`.
 - **Empty/loading states**:
   - **Loading:** skeleton placeholders in each widget region (per ux-spec §3: ≤2s then "Taking longer than expected — check your connection").
   - **No data**: Each widget shows a friendly empty state with copy and a CTA (e.g., "No practice data yet — start your first session", CTA → `/songs/:id/practice`).
@@ -503,7 +503,7 @@ Deliberately open — wireframe level only, and anything that belongs to the oth
 
 > **Status: proposed. None of these routes exist.** This section is a wireframe-level specification written so that BDD and layout can be argued about before a migration is written. It follows the same recipe as §3 and refers to the same shared rules in §4.
 >
-> **Change:** `openspec/changes/ampliar-alcance-institucional` · **Data model:** `docs/database-schema-ampliacion.md`
+> **Change:** `openspec/changes/ampliar-alcance-institucional` · **Data model:** `docs/archive/database-schema-ampliacion-F0-F8.md`
 >
 > **Two corrections to this document's own header, because they are load-bearing here.** §1 names `src/App.jsx` as the source of truth for routes; that file **no longer exists** (post-relocation, the router is `src/app/router.jsx`, `AGENTS.md`). And §3 specifies **8 screens against 26 live routes** — this section does not fix that gap, and neither does pretending §6 is current. What §6 does is add the routes the amplification needs on top of both.
 
@@ -737,7 +737,7 @@ Amber means exactly one thing here — *this is where you are now* — which is 
 - **`Lend` is absent on an asset that is not `available`.** The `asset_loans_one_open_per_asset` partial unique index already guarantees one open loan; rendering the button would invite a write that the database rejects.
 - **The loans screen (`/inventory/loans`) is the only place `condition_out`/`condition_in` are entered**, and they are two separate fields in two separate moments. A single "condition" field would make "it was already broken" unrepresentable, which is the one thing worth representing.
 - **The `Types` screen is admin-only.** `asset_types.specs_schema` drives the add-asset form's technical fields; letting any member edit it means the form's required fields change under them.
-- **Branch scope is decided by data, not by this spec.** If inventory turns out to be org-wide rather than per-branch, the branch filter disappears and `assets.branch_id` goes NULL — the schema supports both and the wireframe cannot choose. Flagged in `database-schema-ampliacion.md` §6.2.
+- **Branch scope is decided by data, not by this spec.** If inventory turns out to be org-wide rather than per-branch, the branch filter disappears and `assets.branch_id` goes NULL — the schema supports both and the wireframe cannot choose. Flagged in `docs/archive/database-schema-ampliacion-F0-F8.md` §6.2.
 
 ---
 
@@ -777,6 +777,6 @@ Amber means exactly one thing here — *this is where you are now* — which is 
 
 ---
 
-*Added 2026-10-13 for `openspec/changes/ampliar-alcance-institucional`. Wireframe level, proposed, unimplemented. Data model in `docs/database-schema-ampliacion.md`; open decisions D1–D9 there gate which of these screens can be built at all.*
+*Added 2026-10-13 for `openspec/changes/ampliar-alcance-institucional`. Wireframe level, proposed, unimplemented. Data model in `docs/archive/database-schema-ampliacion-F0-F8.md`; open decisions D1–D9 there gate which of these screens can be built at all.*
 
 *This document is the layout layer between design-system.md (visual) and ux-spec.md (behavior). Update it when routes, components, or screen regions change in `src/`.*

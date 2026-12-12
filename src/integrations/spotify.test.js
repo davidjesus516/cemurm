@@ -146,7 +146,7 @@ describe('isSpotifyConfigured', () => {
   })
 
   it('is false in this repository, which ships no Spotify credentials', () => {
-    // .env.local defines only VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY, so
+    // .env.local defines only VITE_SUPABASE_URL / VITE_SUPABASE_PUBLISHABLE_KEY, so
     // the mock provider is the default. This is environment-dependent by
     // nature — a developer who adds the vars will see it flip.
     expect(isSpotifyConfigured()).toBe(false)
