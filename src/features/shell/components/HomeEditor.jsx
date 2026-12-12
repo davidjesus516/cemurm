@@ -1,6 +1,7 @@
 /* eslint-disable react/prop-types */
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpToLine, GripVertical, Pin, X } from 'lucide-react'
+import { projectMomentum, releaseVelocity, slotForPosition } from '../dragGesture.js'
 import {
   DEFAULT_HOME_LAYOUT,
   canMoveWidget,
@@ -30,7 +31,34 @@ const ROW_BUTTON =
 // disabled arrow greys out instead of disappearing: the control keeps its
 // place, so the row's layout does not shift at the ends of the list.
 const MOVE_BUTTON =
-  'flex h-10 w-7 shrink-0 items-center justify-center rounded-cem-xs text-cem-secondary-elevated outline-none transition-colors duration-150 hover:bg-cem-elevated hover:text-cem-text focus-visible:ring-2 focus-visible:ring-cem-amber/60 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40'
+  'flex h-11 w-7 shrink-0 items-center justify-center rounded-cem-xs text-cem-secondary-elevated outline-none transition-colors duration-150 hover:bg-cem-elevated hover:text-cem-text focus-visible:ring-2 focus-visible:ring-cem-amber/60 active:scale-[0.97] disabled:pointer-events-none disabled:opacity-40'
+
+// A critically damped spring, sampled into keyframes so the settle can start at
+// the finger's release velocity. WAAPI has no velocity option, but a dense
+// linear timeline of the spring's own curve does: damping 1 means it never
+// overshoots, and x(t) = (x0 + (v0 + ω·x0)·t)·e^(−ω·t) starts at the release
+// speed, so the card keeps the motion it already had instead of restarting.
+const SPRING_RESPONSE = 0.34
+
+/** @param {number} fromY @param {number} velocity @returns {[Keyframe[], KeyframeAnimationOptions]} */
+function settleAnimation(fromY, velocity) {
+  const omega = (2 * Math.PI) / SPRING_RESPONSE
+  const launch = Math.max(-4000, Math.min(4000, velocity))
+  const values = [fromY]
+  for (let step = 1; step < 120; step += 1) {
+    const t = step / 60
+    values.push((fromY + (launch + omega * fromY) * t) * Math.exp(-omega * t))
+    if (t > 0.3 && Math.abs(values[values.length - 1]) < 0.4) break
+  }
+  values.push(0)
+  return [
+    values.map((y, index) => ({
+      transform: `translateY(${y}px)`,
+      offset: index / (values.length - 1),
+    })),
+    { duration: ((values.length - 1) / 60) * 1000, easing: 'linear' },
+  ]
+}
 
 // Everything inside the panel that can hold focus. The scrim is deliberately
 // outside it and tabIndex -1, so Tab never lands on "close" twice.
@@ -205,6 +233,9 @@ function HomeEditor({ layout, onChange, onClose }) {
   const panelRef = useRef(null)
   const listRef = useRef(null)
   const dragRef = useRef(null)
+  // Set by the drop, read by the settle pass: the row that was thrown and the
+  // speed it was thrown at.
+  const settleRef = useRef(null)
   // `insertAt` is a position between rows (0..block length), which is what the
   // pointer measures; it is converted to a final index only when dropped.
   const [drag, setDrag] = useState(null)
@@ -275,6 +306,9 @@ function HomeEditor({ layout, onChange, onClose }) {
           ? Math.abs(rows[1].getBoundingClientRect().top - rows[0].getBoundingClientRect().top)
           : rect.height + 6,
       height: rect.height,
+      // The release velocity is read from the last 100ms of this history, so a
+      // pause before letting go counts as no flick at all.
+      samples: [],
     }
     setDrag({ ...dragRef.current })
   }
@@ -292,6 +326,10 @@ function HomeEditor({ layout, onChange, onClose }) {
     if (insertAt === -1) insertAt = rows.length
     state.insertAt = insertAt
     state.pointerY = event.clientY
+    state.samples.push({ y: event.clientY, t: performance.now() })
+    // A dozen samples is more than the 100ms window can need at 60Hz; the
+    // release reads only the ones inside the window anyway.
+    if (state.samples.length > 12) state.samples.shift()
     setDrag({ ...state })
   }
 
@@ -303,8 +341,26 @@ function HomeEditor({ layout, onChange, onClose }) {
     const rows = blockRows(state.key)
     const from = rows.findIndex((row) => row.dataset.editorKey === state.key)
     if (from < 0) return
-    const to = from < state.insertAt ? state.insertAt - 1 : state.insertAt
-    if (to !== from) onChange(reorderWidget(layout, state.key, to))
+
+    // Where the gesture is going, not where the finger stopped. A flick that
+    // ends a few pixels short of a boundary should still reach the slot it was
+    // aimed at, and a slow release should land exactly under the pointer: with
+    // no velocity the projection is zero and this is the measured position.
+    const velocity = releaseVelocity(state.samples)
+    const centers = rows.map((row) => {
+      const rect = row.getBoundingClientRect()
+      return rect.top + rect.height / 2
+    })
+    const insertAt = slotForPosition(
+      centers,
+      state.pointerY + projectMomentum(velocity),
+    )
+    const to = insertAt > from ? insertAt - 1 : insertAt
+    if (to === from) return
+    // Hand the release velocity to the settle so there is no seam between the
+    // card following the finger and the card arriving in its slot.
+    settleRef.current = { key: state.key, velocity }
+    onChange(reorderWidget(layout, state.key, to))
   }
 
   /**
@@ -340,6 +396,8 @@ function HomeEditor({ layout, onChange, onClose }) {
     const reduced =
       typeof window !== 'undefined' &&
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
+    const settle = settleRef.current
+    settleRef.current = null
     const tops = new Map()
     for (const row of list.querySelectorAll('[data-editor-key]')) {
       const key = row.dataset.editorKey
@@ -354,13 +412,16 @@ function HomeEditor({ layout, onChange, onClose }) {
       // A new frame replaces the animation still running from the last one, so
       // a quick drag does not stack half-finished travels on one row.
       rowAnimationsRef.current.get(key)?.cancel()
-      rowAnimationsRef.current.set(
-        key,
-        row.animate(
-          [{ transform: `translateY(${previous - top}px)` }, { transform: 'translateY(0)' }],
-          { duration: 300, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },
-        ),
-      )
+      // The thrown row continues at the finger's speed; the rows that merely
+      // made room keep the standard state-change curve.
+      const [frames, timing] =
+        settle?.key === key
+          ? settleAnimation(previous - top, settle.velocity)
+          : [
+              [{ transform: `translateY(${previous - top}px)` }, { transform: 'translateY(0)' }],
+              { duration: 300, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' },
+            ]
+      rowAnimationsRef.current.set(key, row.animate(frames, timing))
     }
     rowTopsRef.current = tops
   })
