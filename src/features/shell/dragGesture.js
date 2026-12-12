@@ -42,6 +42,36 @@ export function projectMomentum(velocity, decelerationRate = 0.99) {
 }
 
 /**
+ * iOS rubber-banding: the surface follows the finger 1:1 at first and then gives
+ * less and less, approaching `limit` without ever reaching it. A hard stop at
+ * the edge reads as a broken control; the resistance is what tells the hand the
+ * gesture has run out of room rather than the app out of ideas.
+ * @param {number} distance px the finger has travelled, positive downward
+ * @param {number} limit px of travel the surface will approach but never pass
+ * @returns {number} px the surface should actually be displaced
+ */
+export function rubberBand(distance, limit) {
+  if (!Number.isFinite(distance) || distance <= 0) return 0
+  if (!Number.isFinite(limit) || limit <= 0) return 0
+  return limit * (1 - 1 / (1 + distance / limit))
+}
+
+/**
+ * Whether a released sheet closes or springs back. The distance is the finger's
+ * own travel, not the resisted offset, because that is what the hand meant; a
+ * fast flick counts even when it is short, and it is projected with the same
+ * exponential decay the card drag uses, so both gestures answer a flick alike.
+ * @param {number} distance px the finger travelled down
+ * @param {number} velocity px per second, positive downward
+ * @param {number} height px, the panel's own height
+ * @returns {boolean}
+ */
+export function shouldDismissSheet(distance, velocity, height) {
+  if (!(distance > 0) || !(height > 0)) return false
+  return distance + projectMomentum(velocity) > height * 0.35
+}
+
+/**
  * The insertion point a position belongs to, measured against the centres of
  * the rows that can move together. `0` is above the first row, `centers.length`
  * is below the last one: a position between rows, which is what a drop needs.

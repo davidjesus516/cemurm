@@ -441,6 +441,52 @@ html.light {
 }
 
 /* ===========================================================================
+ * TIER 1: the home editor's sheet is a material, not a plate
+ * ===========================================================================
+ * The Apple-design review of the dashboard asked for a sheet that reads as a
+ * surface floating over the page rather than as an opaque panel on a dimmed
+ * one. Tier 1 allows materials, so the panel carries the blur from its own
+ * markup (`backdrop-blur-2xl backdrop-saturate-150`) and this class supplies
+ * the two things markup cannot: a fill a media query can rewrite, and the
+ * transition that makes the rewrite animate instead of snap.
+ *
+ * WHY NOT REUSE `.cem-material`. Its §14 fallbacks fill with `bg-cem-base`, the
+ * page's own surface. The sheet sits one step lighter (`cem.surface`); under
+ * reduced transparency the header's class would hand the dialog the page's fill
+ * and collapse the hierarchy between the two. The behaviour is deliberately
+ * identical, the token is not.
+ *
+ * THE SCRIM IS NOT A MATERIAL, and that is not an oversight: the visual system
+ * forbids `backdrop-blur` on a scrim. The page behind it must read as "legible,
+ * not usable", and blur is a different word for a different state.
+ * =========================================================================== */
+.cem-sheet-material {
+  transition:
+    background-color var(--cem-duration-base) var(--cem-ease-standard),
+    backdrop-filter var(--cem-duration-material) var(--cem-ease-standard),
+    -webkit-backdrop-filter var(--cem-duration-material) var(--cem-ease-standard);
+}
+
+/* Both transparency signals raise the fill to the flat token and drop the blur:
+   an opaque-but-still-blurred surface is neither, which is the reading
+   `.cem-material` records above. */
+@media (prefers-reduced-transparency: reduce) {
+  .cem-sheet-material {
+    @apply bg-cem-surface;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .cem-sheet-material {
+    @apply bg-cem-surface;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+}
+
+/* ===========================================================================
  * Forced colors (Windows High Contrast), a fourth accessibility mode
  * ===========================================================================
  * The three blocks above answer `prefers-reduced-motion`,
