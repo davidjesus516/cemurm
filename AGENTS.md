@@ -217,7 +217,7 @@ TypeScript is **6.0.3** (downgraded from 7.0.2 for typescript-eslint compatibili
 
 ## SQL smoke tests (manual only)
 
-`scripts/smoke/*.sql` — **26 files**, from `0021-identity-account-lifecycle.sql` and `0021-plan-freeze.sql` through `0051-onboarding-org-creation.sql`
+`scripts/smoke/*.sql` — **27 files**, from `0021-identity-account-lifecycle.sql` and `0021-plan-freeze.sql` through `0055-organization-modules.sql`
 (earlier versions of this line said "6 files, `0023`–`0028`", then "16 files … through `0039`";
 re-count rather than trusting it).
 **The smoke filenames do not track the migration numbers.** `0021-plan-freeze.sql` covers
@@ -248,9 +248,9 @@ docker exec -i supabase_db_cemurm psql -U postgres -d postgres -X -f - < scripts
 
 **Local, not hosted.** `docs/local-dev.md` is authoritative: this project is NOT linked to a hosted Supabase project. `README.md` and `docs/technical-spec.md` still name a hosted project URL — that text is stale, ignore it.
 
-Migrations: **49 files on this branch**, numbered `0001`–`0051`, with **`0022` a
-deliberate free gap** and **`0048` absent because an open PR claims it**. `main` today is 48
-files through `0051`; this tree adds `0047_public_table_privileges.sql` on top of main's
+Migrations: **50 files on this branch**, numbered `0001`–`0055`, with **`0022` a
+deliberate free gap** and **`0048` absent because an open PR claims it**. `main` today is 49
+files through `0051`; this tree adds `0055_organization_modules.sql` on top of main's
 `0049_audience_view.sql`, `0050_onboarding_invite_redemption.sql` and
 `0051_onboarding_org_creation.sql`. The `0020`–`0022` window closed when
 `0034_plan_freeze`
@@ -259,12 +259,12 @@ files through `0051`; this tree adds `0047_public_table_privileges.sql` on top o
 `0039_leave_handoff_guard.sql`, `0040_fix_migration_chain_rls.sql`, `0041_gig_shared_read.sql`,
 `0042_account_export.sql`, `0043_account_erasure.sql`, `0044_account_import.sql`,
 `0045_respond_member_guard.sql`, `0046_feedback_triage_and_github_link.sql` and
-`0049_audience_view.sql`, `0050_onboarding_invite_redemption.sql` and
-`0051_onboarding_org_creation.sql`.
+`0049_audience_view.sql`, `0050_onboarding_invite_redemption.sql`,
+`0051_onboarding_org_creation.sql` and `0055_organization_modules.sql`.
 **The next free number is `0048`** — free on `main`, but claimed by open PR #460
-(`0048_setlist_collaborator_read.sql`). #451 and #460 are the last two slots in flight; a slot is
-consumed when the PR carrying it lands, which is the "free on `main` is not free for you" rule in
-the paragraph below happening live.
+(`0048_setlist_collaborator_read.sql`); `0052` is claimed by PR #544, `0053` by the home-* branches
+and `0054` by PR #613. A slot is consumed when the PR carrying it lands, which is the
+"free on `main` is not free for you" rule in the paragraph below happening live.
 
 Re-count rather than trusting this paragraph: it has been wrong five times, most recently on
 2026-11-01, when it still said 38 files through `0040` with `0041` next, while `main` carried 43
