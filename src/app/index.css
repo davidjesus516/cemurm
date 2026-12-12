@@ -128,6 +128,25 @@
   --cem-z-overlay: 40;
   --cem-z-modal: 50;
   --cem-z-toast: 60;
+
+  /* -------------------------------------------------------------------------
+   * Safe-area insets
+   * -------------------------------------------------------------------------
+   * The one size the device owns, declared once so CSS and the nav's JS height
+   * clamp read the same number. `env()` only returns anything when the viewport
+   * meta carries `viewport-fit=cover` (index.html); without it both resolve to
+   * 0px, which is the correct answer on a desktop and on a phone without a
+   * cutout.
+   *
+   * These are sizes, not colours: nothing here needs to live in @theme, and
+   * they are not a spacing scale — only chrome that touches a screen edge uses
+   * them (the nav bar, the footer, the open panel's ceiling).
+   * ------------------------------------------------------------------------- */
+  --cem-safe-top: env(safe-area-inset-top, 0px);
+  --cem-safe-bottom: env(safe-area-inset-bottom, 0px);
+  /* Landscape only: the cutout sits on one side, and the bar is full width. */
+  --cem-safe-left: env(safe-area-inset-left, 0px);
+  --cem-safe-right: env(safe-area-inset-right, 0px);
 }
 
 @import "tailwindcss";
