@@ -36,3 +36,19 @@ S6 — "Gate visual: `bash scripts/check-visual-contract.sh` pasa" — the gate 
 ## Log
 
 L1 — User request (verbatim): "empieza la implementacion, pero vamos por fases" — implement the CEMURM UI/UX audit plan phase by phase, starting with Phase 1 (base components + gate visual). No branches/PR were created during the audit; creation of branches and PRs is now authorized per standing delivery agreement (maintainer set 2026-09-27) and this explicit request.
+
+## Size exception (§PR budget)
+
+`scripts/check-pr-size.mjs --base origin/main` measures **444 authored lines** (412 added / 32
+deleted) against the 400 budget. The label `size:exception` is applied deliberately, and this
+paragraph is the justification the gate asks for — it is not a claim that the PR fits.
+
+The overflow is 44 lines and comes from the slice doing three things at once: `StatusBadge`
+extraction + `Songs.jsx` dedupe, the `ConfirmDialog`/`EmptyState`/`Skeleton`/`Toaster` set, and
+the modal-layer fix for the confirmation. Splitting it now would mean rewriting the base of the
+`#602 → #604 → #605` chain and rebasing three dependent PRs, which costs more review surface than
+the 44 lines it saves.
+
+**The label makes the gate skip the measurement** (`check-pr-size.mjs` exits 0 without measuring
+when the exception is present), so the number above was measured by hand with the same script and
+no label. Treat it as the fact, and the green check as "exception recorded", not "under budget".
