@@ -46,7 +46,17 @@ Slice 1:
   drag reorder exercised; focus trapped in the sheet, Escape closes and returns
   focus to "Edit home"; drag during Escape cancels without closing.
 
-Slice 2 evidence is recorded below when the list lands.
+Slice 2:
+
+- `pnpm lint`, `pnpm typecheck` — clean; `pnpm test` — 50 files / 654 tests;
+  `pnpm build` and the visual contract — green.
+- Desktop Chromium at 1440: the row rests at 104 px with both lines visible and
+  expands to 136 px on hover; the arrow turns amber.
+- iPhone 13 emulation (`hover: none`, touch): at rest only the label shows
+  (`opacity: 0` on the hint); the row crossing the centre band expands to 136 px
+  and reveals the hint. Verified at two scroll positions and with
+  `prefers-reduced-motion: reduce`, where the height never changes.
+- 320 px viewport: no horizontal overflow in either view.
 
 ## Known limits
 
