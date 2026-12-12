@@ -126,10 +126,18 @@ export function CardNav({
   footerSlot = null,
   footerBgColor = 'base',
   footerTextColor = 'text',
+  // A node UNDER the footer card rather than inside it — the app puts Log Out
+  // here. It is a sibling of `.card-nav-content`'s children, not part of the
+  // card, so the exit action never sits in the same box as the identity it
+  // belongs to. `null` leaves /design unchanged.
+  footerActionSlot = null,
   ctaLabel = 'Get Started',
   // A node for the right-hand slot instead of the reference's text button.
   // AppLayout passes Log Out here; /design passes nothing and is unchanged.
   ctaSlot = null,
+  // A node drawn OVER the open panel instead of inside it — the signed-out
+  // gate. `null` leaves /design and the signed-in shell exactly as they were.
+  contentOverlay = null,
   // Changes to this value close the menu. The caller owns the router, so this
   // stays a plain prop instead of the component importing one.
   routeKey = null,
@@ -142,7 +150,19 @@ export function CardNav({
   const navRef = useRef(null)
   const cardsRef = useRef([])
   const navElRef = useRef(null)
+  const contentElRef = useRef(null)
   const tlRef = useRef(null)
+
+  // React 18 does not know `inert` as a boolean attribute and drops it as an
+  // empty string, so it is set on the DOM node instead. The gate must make the
+  // links underneath unreachable, not just invisible: otherwise Tab walks into
+  // thirteen covered routes.
+  useEffect(() => {
+    const el = contentElRef.current
+    if (!el) return
+    if (contentOverlay) el.setAttribute('inert', '')
+    else el.removeAttribute('inert')
+  }, [contentOverlay])
 
   // Token names in, resolved colours out — empty on the first pass, so the bar
   // renders before it paints (the ordering colors.js is written for). `|| []`
@@ -212,17 +232,29 @@ export function CardNav({
     // Whatever is left of the viewport below the bar, minus a small margin so
     // the panel never touches the screen edge.
     //
-    // FLOORED AT ONE FULL SCREEN, not at the collapsed bar height. A reviewer
-    // measured the difference on the /design demo with the bar pushed down the
-    // page: at barTop 850px the old `Math.max(TOP_BAR, …)` collapsed to 60px,
-    // so `.card-nav.open` transitioned 60 → 60 and the panel simply never
-    // opened — no error, no cue. One viewport of height is the smallest a panel
-    // can be and still be a panel, and it guarantees the control is always
-    // reachable; the content scrolls inside past that point.
+    // THE PANEL ENDS WHERE THE VIEWPORT ENDS. This used to floor at
+    // `window.innerHeight`, which is wrong whenever the bar does not start at
+    // y=0: in the app shell it sits at 32px, so a 100vh panel ran 32px past the
+    // bottom of the screen and that strip was unreachable — scrolling to the
+    // end still left the last row clipped. The ceiling is the space actually
+    // below the bar's top edge.
+    //
+    // The floor stays, but at a small usable panel rather than a full screen: a
+    // reviewer measured the /design demo with the bar pushed down the page
+    // (barTop 850px), where the old `Math.max(TOP_BAR, …)` collapsed to 60px and
+    // `.card-nav.open` transitioned 60 → 60 — the panel never opened, silently.
+    // When the bar is already off screen the panel cannot fit either way, and a
+    // openable 120px panel beats a 60px stub.
+    // THE BOTTOM MARGIN MIRRORS THE TOP ONE. The bar floats at 2rem, so the
+    // panel keeps the same 2rem of air below it instead of hugging the bottom
+    // edge: the open panel is symmetric, and the page behind shows through
+    // above and below rather than only above. 16px stays the floor for a
+    // viewport where the bar is pushed far down.
     const barTop = navEl.getBoundingClientRect().top
-    const ceiling = window.innerHeight - barTop - PADDING
+    const bottomMargin = Math.max(PADDING, barTop)
+    const ceiling = window.innerHeight - barTop - bottomMargin
 
-    return Math.min(natural, Math.max(window.innerHeight, ceiling))
+    return Math.max(TOP_BAR * 2, Math.min(natural, ceiling))
   }
 
   const createTimeline = () => {
@@ -568,7 +600,7 @@ export function CardNav({
           ))}
         </div>
 
-        <div className="card-nav-content" aria-hidden={!isExpanded}>
+        <div className="card-nav-content" ref={contentElRef} aria-hidden={!isExpanded}>
           {/* The three area cards get their OWN flex row. They used to be direct
               children of `.card-nav-content` alongside the user strip; with the
               strip on `flex: 1 1 100%` the summed basis filled the row, free
@@ -634,7 +666,23 @@ export function CardNav({
               {footerSlot}
             </div>
           )}
+          {/* Under the card, not in it. The wrapper is a plain row: no fill and
+              no radius, because it is not a fifth card — see
+              `.nav-user-actions` in cardNav.css. */}
+          {footerActionSlot && (
+            <div className="nav-user-actions">{footerActionSlot}</div>
+          )}
         </div>
+        {/* THE VISITOR GATE. Mounted only while the panel is open, and a
+            sibling of `.card-nav-content` so it does not scroll with it.
+            `top-[60px]` tracks `.card-nav-content`'s own top offset. Tier 1
+            (nav/dialog), so the material and the gradient are allowed here;
+            the tokens come from @theme, never a raw literal. */}
+        {isExpanded && contentOverlay && (
+          <div className="absolute inset-x-0 bottom-0 top-[60px] z-10 flex flex-col items-center justify-center gap-3 overflow-y-auto overscroll-contain rounded-b-2xl bg-gradient-to-b from-cem-base/10 from-28% via-cem-base/90 via-45% to-cem-base/97 p-6 text-center motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-200">
+            {contentOverlay}
+          </div>
+        )}
       </nav>
     </div>
   )
