@@ -94,7 +94,7 @@ update profiles set username = 't50pedro', display_name = 'Pedro' where id = '60
 
 -- Lucia invited Ana; the edge is directional and ACTIVE. Pedro's invite is still pending.
 insert into public.bandmate_links (user_id, bandmate_id, status, accepted_at) values
-  ('60000000-0000-0000-0000-000000000052', '60000000-0000-0000-0000-000000000051', 'active', now())
+  ('60000000-0000-0000-0000-000000000052', '60000000-0000-0000-0000-000000000051', 'active', timestamptz '2025-01-01 00:00:00+00')
   on conflict do nothing;
 
 -- ══════════════ INSERT: the rule is "creator + ACTIVE bandmate, either direction" ══════════════
@@ -133,9 +133,10 @@ select tmp_assert('21 legacy task remains readable and completable',
 update public.bandmate_links set status = 'active'
   where user_id = '60000000-0000-0000-0000-000000000052'
     and bandmate_id = '60000000-0000-0000-0000-000000000051';
-select tmp_assert('22 invitee reconfirms the same active link',
-  (select status = 'active' and invitee_confirmed_at is not null from public.bandmate_links
-    where user_id = '60000000-0000-0000-0000-000000000052'));
+select tmp_assert('22 invitee reconfirms the active link without changing its acceptance date',
+  (select status = 'active' and invitee_confirmed_at is not null
+    and accepted_at = timestamptz '2025-01-01 00:00:00+00'
+    from public.bandmate_links where user_id = '60000000-0000-0000-0000-000000000052'));
 select tmp_expect_error('23 new tasks cannot arrive completed',
   $$insert into public.tasks (created_by, assigned_to, title, status, completed_at)
     values ('60000000-0000-0000-0000-000000000051', '60000000-0000-0000-0000-000000000052', 'Not done', 'done', now())$$,

@@ -68,7 +68,8 @@ begin
     raise exception 'This invitation is no longer valid.';
   end if;
   if new.bandmate_id = (select auth.uid()) and new.status = 'active' then
-    new.accepted_at := pg_catalog.now();
+    -- Reconfirming a historical link records new consent without rewriting its date.
+    new.accepted_at := case when old.status = 'pending' then pg_catalog.now() else old.accepted_at end;
     new.invitee_confirmed_at := pg_catalog.now();
   else
     new.accepted_at := null;
