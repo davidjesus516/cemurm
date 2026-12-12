@@ -4,7 +4,7 @@
 > **Change:** `openspec/changes/education-institutional-modules`
 > **Decisiones:** `odd/tasks/education-institutional-decisions.md` (B1–B8, T1–T8, D1–D5)
 > **Modelo de datos:** `docs/database-schema-ampliacion.md` (F1, núcleo académico F3, F4, inventario F7, índice de fases §9)
-> **Diagramas:** de los dos previstos, **solo existe `amp-02`**. `docs/uml/amp-02-arquitectura-contextos.html` está generado a partir de `docs/uml/amp-02-arquitectura-contextos.archify.json` y muestra el orden C1→C5 con el que se escribió la auditoría; su contenido sigue siendo válido (membresía → académico → eventos → inventario → analítica), pero la numeración vigente es **F0–F8**. `amp-01-estado-requerimientos.html` **sigue sin generarse**. El otro artefacto real de `docs/uml/` para este change es `uc-04-alcance-institucional.puml` / `.svg`.
+> **Diagramas:** de los dos previstos **existen ambos**. `docs/uml/amp-02-arquitectura-contextos.html` está generado a partir de `docs/uml/amp-02-arquitectura-contextos.archify.json` y muestra el orden C1→C5 con el que se escribió la auditoría; su contenido sigue siendo válido (membresía → académico → eventos → inventario → analítica), pero la numeración vigente es **F0–F8**. `docs/uml/amp-01-estado-requerimientos.html` está generado a partir de `docs/uml/amp-01-estado-requerimientos.archify.json` y muestra la matriz de los 11 requerimientos con las correcciones del 2026-12-04 (#1 con F1 shipped; #7 como `org_type='Band'`). El otro artefacto real de `docs/uml/` para este change es `uc-04-alcance-institucional.puml` / `.svg`.
 
 Esta es la pieza que convierte la ampliación en algo ejecutable. La propuesta dice **qué**; esto dice **en qué orden, con qué unidad de trabajo y qué decisión desbloquea cada fase**.
 

@@ -1,0 +1,380 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "CEMURM — Ampliación institucional: estado de los 11 requerimientos",
+    "quality_profile": "showcase",
+    "views": [
+      {
+        "id": "por-veredicto",
+        "label": "Por veredicto",
+        "focus": [
+          "req1",
+          "req2",
+          "req3",
+          "req4",
+          "req5",
+          "req6",
+          "req7",
+          "req8",
+          "req9",
+          "req10",
+          "req11"
+        ],
+        "note": "Arriba lo terminado; abajo lo que falta. La identidad bloquea a los cuatro de abajo."
+      },
+      {
+        "id": "lo-que-ya-existe",
+        "label": "Lo que ya existe",
+        "focus": [
+          "req5",
+          "req6",
+          "req3",
+          "req4"
+        ],
+        "note": "Cuatro requerimientos con datos, RLS y grants listos: dos completos, dos solo cableables."
+      },
+      {
+        "id": "el-bloqueo",
+        "label": "El bloqueo",
+        "focus": [
+          "req1",
+          "req8",
+          "req9",
+          "req10",
+          "req11"
+        ],
+        "note": "Sin membresía administrable no hay matrícula ni inventario: #1 va primero."
+      }
+    ],
+    "repository": {
+      "url": "https://github.com/davidjesus516/cemurm",
+      "provider": "github",
+      "revision": "2317780d1e84b31fdaf4d8ba2f4e6a61a0be65f2"
+    }
+  },
+  "layout": {
+    "mode": "grid",
+    "cols": 6,
+    "gapX": 32,
+    "gapY": 72,
+    "cellW": 220,
+    "cellH": 84
+  },
+  "components": [
+    {
+      "id": "req1",
+      "type": "security",
+      "label": "#1 Usuarios y roles",
+      "tag": "bloqueante",
+      "sublabel": "CRUD de membresía; falta ciclo de cuenta",
+      "row": 3,
+      "col": 0,
+      "size": [
+        220,
+        84
+      ],
+      "sources": [
+        {
+          "path": "supabase/migrations/0021_identity_account_lifecycle.sql",
+          "line": 337,
+          "label": "RPC add_org_member (F1)"
+        },
+        {
+          "path": "docs/master-plan.md",
+          "line": 120,
+          "label": "F1 shipped: 0021 tomado (#523)"
+        }
+      ]
+    },
+    {
+      "id": "req2",
+      "type": "backend",
+      "label": "#2 Reportes y análisis",
+      "tag": "por escribir",
+      "sublabel": "BDD 23 esc.; sin esquema",
+      "row": 2,
+      "col": 3,
+      "size": [
+        220,
+        84
+      ],
+      "sources": [
+        {
+          "path": "features/analytics-and-insights.feature",
+          "label": "BDD: 23 escenarios"
+        }
+      ]
+    },
+    {
+      "id": "req3",
+      "type": "backend",
+      "label": "#3 Gestión de eventos",
+      "tag": "cablear",
+      "sublabel": "esquema, 12 políticas, BDD 16 esc.",
+      "row": 1,
+      "col": 2,
+      "size": [
+        220,
+        84
+      ],
+      "sources": [
+        {
+          "path": "supabase/migrations/0016_org_repertoire_model.sql",
+          "line": 556,
+          "label": "grant a authenticated"
+        },
+        {
+          "path": "features/cross-organization-event-collaboration.feature",
+          "label": "BDD: 16 escenarios de eventos"
+        }
+      ]
+    },
+    {
+      "id": "req4",
+      "type": "backend",
+      "label": "#4 Gestión de asistentes",
+      "tag": "cablear + BDD",
+      "sublabel": "esquema, 3 políticas; sin BDD",
+      "row": 1,
+      "col": 4,
+      "size": [
+        220,
+        84
+      ],
+      "sources": [
+        {
+          "path": "supabase/migrations/0016_org_repertoire_model.sql",
+          "line": 217,
+          "label": "4 politicas de event_participants"
+        },
+        {
+          "path": "supabase/migrations/0016_org_repertoire_model.sql",
+          "line": 256,
+          "label": "3 politicas de event_rsvps"
+        }
+      ]
+    },
+    {
+      "id": "req5",
+      "type": "database",
+      "label": "#5 Gestión de escaleta",
+      "tag": "completo",
+      "sublabel": "las cinco capas presentes",
+      "row": 0,
+      "col": 2,
+      "size": [
+        220,
+        84
+      ],
+      "sources": [
+        {
+          "path": "supabase/migrations/0018_service_planning.sql",
+          "label": "RLS y RPC de service_blocks"
+        },
+        {
+          "path": "features/service-planning.feature",
+          "label": "BDD: bloques ordenados y call sheet"
+        }
+      ]
+    },
+    {
+      "id": "req6",
+      "type": "database",
+      "label": "#6 Repertorio musical",
+      "tag": "completo",
+      "sublabel": "las cinco capas presentes",
+      "row": 0,
+      "col": 3,
+      "size": [
+        220,
+        84
+      ],
+      "sources": [
+        {
+          "path": "features/repertoire-mgmt.feature",
+          "label": "BDD: biblioteca de canciones"
+        }
+      ]
+    },
+    {
+      "id": "req7",
+      "type": "cloud",
+      "label": "#7 Gestión de bandas",
+      "tag": "resuelto",
+      "sublabel": "org_type='Band'; esquema parcial",
+      "row": 0,
+      "col": 0,
+      "size": [
+        220,
+        84
+      ],
+      "sources": [
+        {
+          "path": "docs/roadmap-ampliacion.md",
+          "line": 62,
+          "label": "bandas = org_type 'Band' (D4-A)"
+        }
+      ]
+    },
+    {
+      "id": "req8",
+      "type": "backend",
+      "label": "#8 Gestión de actividades",
+      "tag": "por construir",
+      "sublabel": "sin esquema; BDD 26 esc.",
+      "row": 2,
+      "col": 2,
+      "size": [
+        220,
+        84
+      ]
+    },
+    {
+      "id": "req9",
+      "type": "backend",
+      "label": "#9 Gestión de seguimiento",
+      "tag": "por construir",
+      "sublabel": "sin esquema; BDD 20 esc.",
+      "row": 3,
+      "col": 2,
+      "size": [
+        220,
+        84
+      ],
+      "sources": [
+        {
+          "path": "features/education-student-progress.feature",
+          "label": "BDD: 20 escenarios"
+        }
+      ]
+    },
+    {
+      "id": "req10",
+      "type": "backend",
+      "label": "#10 Gestión de inventario",
+      "tag": "desde cero",
+      "sublabel": "nada existe",
+      "row": 4,
+      "col": 3,
+      "size": [
+        220,
+        84
+      ]
+    },
+    {
+      "id": "req11",
+      "type": "backend",
+      "label": "#11 Préstamos y asignaciones",
+      "tag": "desde cero",
+      "sublabel": "nada existe",
+      "row": 5,
+      "col": 2,
+      "size": [
+        220,
+        84
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "COMPLETO",
+      "wraps": [
+        "req5",
+        "req6"
+      ],
+      "pad": 20
+    },
+    {
+      "kind": "region",
+      "label": "CABLEAR",
+      "wraps": [
+        "req3",
+        "req4"
+      ],
+      "pad": 20
+    },
+    {
+      "kind": "region",
+      "label": "POR CONSTRUIR",
+      "wraps": [
+        "req2",
+        "req8",
+        "req9"
+      ],
+      "pad": 20
+    },
+    {
+      "kind": "region",
+      "label": "DESDE CERO",
+      "wraps": [
+        "req10",
+        "req11"
+      ],
+      "pad": 20
+    }
+  ],
+  "connections": [
+    {
+      "id": "r1-r8",
+      "from": "req1",
+      "to": "req8",
+      "label": "identidad primero",
+      "variant": "dashed",
+      "labelSegment": 2
+    },
+    {
+      "id": "r1-r9",
+      "from": "req1",
+      "to": "req9",
+      "label": "identidad primero",
+      "variant": "dashed",
+      "labelSegment": 0,
+      "labelDx": 60
+    },
+    {
+      "id": "r1-r10",
+      "from": "req1",
+      "to": "req10",
+      "label": "identidad primero",
+      "variant": "dashed",
+      "labelSegment": 2
+    },
+    {
+      "id": "r1-r11",
+      "from": "req1",
+      "to": "req11",
+      "label": "identidad primero",
+      "variant": "dashed",
+      "labelSegment": 2
+    },
+    {
+      "id": "r3-r4",
+      "from": "req3",
+      "to": "req4",
+      "label": "eventos antes que asistentes",
+      "labelSegment": 0
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Cinco capas y una escala",
+      "items": [
+        "Cada requerimiento se mide en cinco capas: Esquema, RLS, Grants, BDD y Cliente",
+        "completo = las cinco capas; cablear = datos listos y cliente ausente",
+        "por construir = falta el esquema aunque el BDD exista; desde cero = nada existe"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Procedencia y correcciones",
+      "items": [
+        "Matriz original: docs/propuestas/cemurm-ampliacion-alcance-11-modulos.md:38-52, del 2026-10-13",
+        "Corregido el 2026-12-04 para #1: F1 shipped, 0021_identity_account_lifecycle.sql, docs/master-plan.md:120",
+        "Corregido también #7: la banda es organizations con org_type='Band', no una entidad nueva (roadmap-ampliacion.md:62)"
+      ]
+    }
+  ]
+}
