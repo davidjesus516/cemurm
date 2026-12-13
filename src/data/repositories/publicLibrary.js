@@ -26,6 +26,7 @@ import { invalidateSongs } from './songs.js'
  * Raw public_library_entries catalog row (0010 view: the public_songs row
  * joined to songs metadata and the contributor's display_name).
  * @typedef {object} RawPublicEntryRow
+ * @property {string | null} lineage Server-recorded public source; never private chart metadata.
  * @property {string} id
  * @property {string} song_id
  * @property {string} contributor_id
