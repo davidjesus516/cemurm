@@ -1,6 +1,6 @@
 -- 0052 assignable-tasks smoke (local dev only; fresh reset DB, single run, not idempotent).
 --
--- Covers `0052_assignable_tasks.sql`. The smoke filenames do NOT track migration numbers;
+-- Covers `0052_assignable_tasks.sql` plus `0055_task_assignment_authorization.sql`;
 -- this one happens to match because it was written with the migration.
 --
 -- Scope under test — the four permissions this table has, each from both sides:
@@ -14,7 +14,7 @@
 -- Run: supabase db reset, then
 --   docker exec -i supabase_db_cemurm psql -U postgres -d postgres -X \
 --     -v ON_ERROR_STOP=1 -f - < scripts/smoke/0052-assignable-tasks.sql
--- Expects 30 PASS / 0 FAIL. Run only on the patched isolated DB.
+-- Expects 32 PASS / 0 FAIL. Run only on the patched isolated DB.
 \set ON_ERROR_STOP on
 set client_min_messages to notice;
 
@@ -231,18 +231,28 @@ select set_config('role', 'postgres', false);
 select tmp_assert('11 third party cannot delete: row still present',
   (select count(*) = 1 from public.tasks where id = :'t2_id'));
 
--- Inviter cannot reconfirm on the invitee's behalf (bounded no-op).
-select set_config('role', 'postgres', false);
+-- Maintenance and invitee retries preserve both nonnull timestamps without supplying dates.
+select accepted_at, invitee_confirmed_at from public.bandmate_links
+  where bandmate_id = '60000000-0000-0000-0000-000000000051' \gset consent_
 update public.bandmate_links set status = 'active'
   where bandmate_id = '60000000-0000-0000-0000-000000000051';
+select tmp_assert('31 privileged maintenance preserves both timestamps',
+  (select accepted_at = :'consent_accepted_at' and invitee_confirmed_at = :'consent_invitee_confirmed_at'
+    from public.bandmate_links where bandmate_id = '60000000-0000-0000-0000-000000000051'));
 select set_config('role', 'authenticated', false);
-select set_config('request.jwt.claims',
-  '{"sub":"60000000-0000-0000-0000-000000000052","role":"authenticated"}', false);
+select set_config('request.jwt.claims', '{"sub":"60000000-0000-0000-0000-000000000051","role":"authenticated"}', false);
 update public.bandmate_links set status = 'active'
   where bandmate_id = '60000000-0000-0000-0000-000000000051';
+select tmp_assert('32 confirmed invitee retry preserves both timestamps',
+  (select accepted_at = :'consent_accepted_at' and invitee_confirmed_at = :'consent_invitee_confirmed_at'
+    from public.bandmate_links where bandmate_id = '60000000-0000-0000-0000-000000000051'));
+-- Inviter refusal uses Ana's separate, genuinely pending invitation to Pedro.
+update public.bandmate_links set status = 'active'
+  where bandmate_id = '60000000-0000-0000-0000-000000000054';
 select tmp_assert('25 inviter cannot supply fresh confirmation',
-  (select invitee_confirmed_at is null from public.bandmate_links
-    where bandmate_id = '60000000-0000-0000-0000-000000000051'));
+  (select status = 'pending' and accepted_at is null and invitee_confirmed_at is null from public.bandmate_links
+    where bandmate_id = '60000000-0000-0000-0000-000000000054'));
+select set_config('request.jwt.claims', '{"sub":"60000000-0000-0000-0000-000000000052","role":"authenticated"}', false);
 select public.withdraw_task(:'t2_id');
 select tmp_assert('26 assignee cannot withdraw',
   (select count(*) = 1 from public.tasks where id = :'t2_id'));
@@ -307,7 +317,7 @@ select tmp_assert('15 creator withdraws: row gone for both sides',
   (select count(*) = 0 from public.tasks where id = :'t2_id'));
 
 do $$ begin
-  if (select count(*) <> 30 or not bool_and(passed) from tmp_smoke_asserts) then
-    raise exception 'Expected exactly 30 PASS / 0 FAIL';
+  if (select count(*) <> 32 or not bool_and(passed) from tmp_smoke_asserts) then
+    raise exception 'Expected exactly 32 PASS / 0 FAIL';
   end if;
 end $$;

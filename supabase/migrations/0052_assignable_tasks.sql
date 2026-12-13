@@ -12,8 +12,7 @@
 -- ── "COLLABORATOR" MEANS AN ACTIVE BANDMATE ─────────────────────────────────────────────
 -- The app already has the notion of two people working together: `bandmate_links`
 -- (0001:406), where a row is `pending` until the invitee accepts and `active` afterwards.
--- New assignments additionally require server-owned invitee confirmation (no legacy backfill).
--- The insert policy checks EITHER direction — a bandmate edge is directional
+-- The insert policy reuses exactly that, in EITHER direction — a bandmate edge is directional
 -- (the inviter is `user_id`), and assigning someone a task must not depend on which side
 -- invited whom. Reusing the existing relation is the point: there is no second, separately
 -- maintained notion of "team" that could drift from the bandmate list.
@@ -43,43 +42,7 @@
 -- `revoke all ... from public, anon` removes nothing from `authenticated`, which carries the
 -- inherited `arwdDxtm` from Supabase's default privileges — 0047 exists because two earlier
 -- migrations made exactly that mistake and shipped TRUNCATE. Name `authenticated` in the
--- revoke and re-grant only SELECT, INSERT and completion UPDATE; withdrawal uses an RPC.
-
--- Historical acceptance is not provenance. No backfill: existing links and tasks survive.
-alter table public.bandmate_links add column invitee_confirmed_at timestamptz default null;
-revoke insert, update on public.bandmate_links from public, anon, authenticated;
-grant insert (user_id, bandmate_id, invite_code_id) on public.bandmate_links to authenticated;
-grant update (status, accepted_at) on public.bandmate_links to authenticated;
-
-alter policy bandmate_links_insert_pair on public.bandmate_links
-  with check (user_id = (select auth.uid()) and bandmate_id <> (select auth.uid())
-    and status = 'pending' and accepted_at is null and invitee_confirmed_at is null);
-alter policy bandmate_links_update_pair on public.bandmate_links
-  using (bandmate_id = (select auth.uid()))
-  with check (bandmate_id = (select auth.uid()));
-
--- The existing invitee status-update flow also reconfirms active legacy links.
--- Clients cannot write confirmation or participant identity; timestamps are server-owned.
-create function public.confirm_bandmate_invitee() returns trigger
-language plpgsql set search_path = '' as $$
-begin
-  if new.status not in ('active', 'declined')
-     or old.status not in ('pending', 'active') then
-    raise exception 'This invitation is no longer valid.';
-  end if;
-  if new.bandmate_id = (select auth.uid()) and new.status = 'active' then
-    -- Reconfirming a historical link records new consent without rewriting its date.
-    new.accepted_at := case when old.status = 'pending' then pg_catalog.now() else old.accepted_at end;
-    new.invitee_confirmed_at := pg_catalog.now();
-  else
-    new.accepted_at := null;
-    new.invitee_confirmed_at := null;
-  end if;
-  return new;
-end $$;
-revoke all on function public.confirm_bandmate_invitee() from public, anon, authenticated;
-create trigger bandmate_invitee_confirmation before update on public.bandmate_links
-  for each row execute function public.confirm_bandmate_invitee();
+-- revoke and re-grant only the four operations the screen performs.
 
 create table public.tasks (
   id           uuid primary key default gen_random_uuid(),
@@ -107,7 +70,7 @@ create index tasks_created_by_idx on public.tasks (created_by, status, due_at);
 alter table public.tasks enable row level security;
 
 revoke all on table public.tasks from public, anon, authenticated;
-grant select, insert on table public.tasks to authenticated;
+grant select, insert, delete on table public.tasks to authenticated;
 grant update (status, completed_at) on table public.tasks to authenticated;
 
 drop policy if exists tasks_select_party on public.tasks;
@@ -123,13 +86,11 @@ create policy tasks_insert_creator on public.tasks
   for insert to authenticated
   with check (
     created_by = (select auth.uid())
-    and status = 'open' and completed_at is null
     and assigned_to <> (select auth.uid())
     and exists (
       select 1
       from public.bandmate_links bl
       where bl.status = 'active'
-        and bl.invitee_confirmed_at is not null
         and (
           (bl.user_id = created_by and bl.bandmate_id = assigned_to)
           or (bl.user_id = assigned_to and bl.bandmate_id = created_by)
@@ -139,18 +100,14 @@ create policy tasks_insert_creator on public.tasks
 
 -- USING is the old row (the caller must already be a party), WITH CHECK is the new row (and
 -- the caller must be the assignee). The creator therefore cannot complete or reopen: they can
--- only withdraw through the creator-scoped RPC below.
+-- only withdraw, which is the DELETE policy below.
 drop policy if exists tasks_update_assignee on public.tasks;
 create policy tasks_update_assignee on public.tasks
   for update to authenticated
   using (assigned_to = (select auth.uid()))
   with check (assigned_to = (select auth.uid()));
 
--- No direct DELETE grant: preserve #451's ceiling without removing withdrawal.
-create function public.withdraw_task(p_task_id uuid) returns void
-language sql security definer set search_path = '' as $$
-  delete from public.tasks
-  where id = p_task_id and created_by = (select auth.uid());
-$$;
-revoke all on function public.withdraw_task(uuid) from public, anon;
-grant execute on function public.withdraw_task(uuid) to authenticated;
+drop policy if exists tasks_delete_creator on public.tasks;
+create policy tasks_delete_creator on public.tasks
+  for delete to authenticated
+  using (created_by = (select auth.uid()));

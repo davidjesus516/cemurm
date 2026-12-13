@@ -18,11 +18,15 @@ it('retains mapped withdrawal errors', async () => {
 })
 
 it('declares separate insert state, invitee provenance and bounded withdrawal contracts', () => {
-  const sql = readFileSync('supabase/migrations/0052_assignable_tasks.sql', 'utf8')
+  const sql = readFileSync('supabase/migrations/0055_task_assignment_authorization.sql', 'utf8')
   expect(sql).toContain("and status = 'open' and completed_at is null")
   expect(sql).toContain('and bl.invitee_confirmed_at is not null')
   expect(sql).toContain('add column invitee_confirmed_at timestamptz default null')
-  expect(sql).toContain('grant select, insert on table public.tasks to authenticated')
+  expect(sql).toContain('revoke delete on public.tasks from authenticated')
+  expect(sql).toContain('alter policy tasks_delete_creator on public.tasks using (false)')
+  expect(sql).toContain('old.invitee_confirmed_at is null')
+  expect(sql).toContain('new.accepted_at := old.accepted_at;')
+  expect(sql).toContain('new.invitee_confirmed_at := old.invitee_confirmed_at;')
   expect(sql).toContain('where id = p_task_id and created_by = (select auth.uid())')
   expect(sql).toContain("language sql security definer set search_path = ''")
   expect(sql).toContain('revoke all on function public.withdraw_task(uuid) from public, anon')
@@ -34,7 +38,7 @@ it('declares separate insert state, invitee provenance and bounded withdrawal co
 
 it('keeps patched-only smoke probes counted and SQL strings correctly delimited', () => {
   const smoke = readFileSync('scripts/smoke/0052-assignable-tasks.sql', 'utf8')
-  expect(smoke.match(/select tmp_(?:assert|expect_error)\('/g)).toHaveLength(30)
-  expect(smoke).toContain('count(*) <> 30 or not bool_and(passed)')
+  expect(smoke.match(/select tmp_(?:assert|expect_error)\('/g)).toHaveLength(32)
+  expect(smoke).toContain('count(*) <> 32 or not bool_and(passed)')
   expect(smoke).not.toMatch(/(?<!\$)\$insert/)
 })

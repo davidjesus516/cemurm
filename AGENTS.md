@@ -248,10 +248,10 @@ docker exec -i supabase_db_cemurm psql -U postgres -d postgres -X -f - < scripts
 
 **Local, not hosted.** `docs/local-dev.md` is authoritative: this project is NOT linked to a hosted Supabase project. `README.md` and `docs/technical-spec.md` still name a hosted project URL — that text is stale, ignore it.
 
-Migrations: **50 files on this branch**, numbered `0001`–`0052`, with **`0022` a
+Migrations: **51 files on this branch**, numbered `0001`–`0055` (remote refs reserve `0053`/`0054`), with **`0022` a
 deliberate free gap** and **`0048` absent because an open PR claims it** (`0047` landed on `main`). `main` has 49 files
 through `0051`, including `0050_onboarding_invite_redemption.sql` and
-`0051_onboarding_org_creation.sql`. This branch adds `0052_assignable_tasks.sql`. The `0020`–`0022` window closed when
+`0051_onboarding_org_creation.sql`. This branch adds `0052_assignable_tasks.sql` and `0055_task_assignment_authorization.sql`. The `0020`–`0022` window closed when
 `0034_plan_freeze`
 (#192/#193) and `0035_projection` (#353) landed; `0036_guardian_approve_public_sharing.sql`
 (#360) is followed by `0037_offline_tie_break.sql`, `0038_offboarding_cascade.sql`,
@@ -261,7 +261,7 @@ through `0051`, including `0050_onboarding_invite_redemption.sql` and
 `0049_audience_view.sql`, `0050_onboarding_invite_redemption.sql` and
 `0051_onboarding_org_creation.sql`.
 **The next free number is `0048`** — free on `main`, but claimed by open PR #460
-(`0048_setlist_collaborator_read.sql`). #460 and this branch's own `0052` are the slots in flight; a
+(`0048_setlist_collaborator_read.sql`). #460 and this branch's `0052`/`0055` are in flight; remote refs also reserve `0053_gig_realtime.sql` and `0054_public_arrangement_lineage.sql`. A
 slot is consumed when the PR carrying it lands, which is the "free on `main` is not free for you" rule in
 the paragraph below happening live.
 
