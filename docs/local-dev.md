@@ -22,7 +22,8 @@ Boots Postgres (+ Auth) on the local ports and applies `supabase/migrations/` + 
 supabase db reset
 ```
 
-Re-applies `0001_init.sql` (48 tables) + `0002_rls_core.sql` (RLS) + `seed.sql` from scratch. Use when migrations changed or state is dirty.
+Recreates the local database, reapplies every migration in `supabase/migrations/` in filename
+order, then runs `supabase/seed.sql`. Use when migrations changed or local state is dirty.
 
 ## Seed identities
 
