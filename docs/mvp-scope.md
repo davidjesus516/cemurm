@@ -318,8 +318,9 @@ A musician performing live connects a MIDI controller. When they switch songs in
 
 ## Hito 6 — Beta Polish (Months 11–12)
 
-**Implementation status: privacy slice shipped, four features unstarted** — see the milestone
-summary at the end of this file and `docs/master-plan.md` §0.
+**Implementation status: in progress.** Privacy, export and sharing, onboarding, and analytics
+have shipped slices. Cross-organization event coordination and the remaining beta checks
+are pending. See the feature status table below.
 
 ### Objectives
 - Optimize performance across all devices
