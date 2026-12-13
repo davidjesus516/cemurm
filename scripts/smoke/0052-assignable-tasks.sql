@@ -14,7 +14,7 @@
 -- Run: supabase db reset, then
 --   docker exec -i supabase_db_cemurm psql -U postgres -d postgres -X \
 --     -v ON_ERROR_STOP=1 -f - < scripts/smoke/0052-assignable-tasks.sql
--- Expects 32 PASS / 0 FAIL. Run only on the patched isolated DB.
+-- Expects 34 PASS / 0 FAIL. Run only on the patched isolated DB.
 \set ON_ERROR_STOP on
 set client_min_messages to notice;
 
@@ -51,6 +51,11 @@ select tmp_assert('17 confirmation and identity are not client-writable',
 select tmp_assert('18 only authenticated can invoke withdrawal',
   has_function_privilege('authenticated', 'public.withdraw_task(uuid)', 'EXECUTE')
   and not has_function_privilege('anon', 'public.withdraw_task(uuid)', 'EXECUTE'));
+
+select tmp_assert('33 patched consent trigger requires an explicit status update',
+  exists (select 1 from pg_trigger where tgrelid = 'public.bandmate_links'::regclass
+    and tgname = 'bandmate_invitee_confirmation'
+    and pg_get_triggerdef(oid) like '%BEFORE UPDATE OF status%'));
 
 -- ══════════════ FIXTURES (postgres) ══════════════
 -- 51 creator (Ana), 52 active bandmate (Lucia), 53 third party (Marco),
@@ -129,6 +134,13 @@ select tmp_assert('21 legacy task remains readable and completable',
   (select status = 'done' and completed_at is not null from public.tasks
     where id = '60000000-0000-0000-0000-000000000059'));
 
+-- Patched-only: authorized metadata updates do not express consent.
+update public.bandmate_links set accepted_at = timestamptz '2025-02-01 00:00:00+00'
+  where bandmate_id = '60000000-0000-0000-0000-000000000051';
+select tmp_assert('34 non-consent update preserves historical acceptance without confirming',
+  (select status = 'active' and accepted_at = timestamptz '2025-01-01 00:00:00+00'
+    and invitee_confirmed_at is null from public.bandmate_links
+    where bandmate_id = '60000000-0000-0000-0000-000000000051'));
 -- Ana is the original invitee: reconfirm in place, no deletion or backfill.
 update public.bandmate_links set status = 'active'
   where user_id = '60000000-0000-0000-0000-000000000052'
@@ -275,7 +287,7 @@ insert into public.bandmate_links (user_id, bandmate_id) values
   ('60000000-0000-0000-0000-000000000051', '60000000-0000-0000-0000-000000000054');
 select set_config('request.jwt.claims',
   '{"sub":"60000000-0000-0000-0000-000000000054","role":"authenticated"}', false);
-update public.bandmate_links set status = 'active'
+update public.bandmate_links set status = 'active', accepted_at = now()
   where bandmate_id = '60000000-0000-0000-0000-000000000054';
 select tmp_assert('27 pending acceptance stores server confirmation',
   (select status = 'active' and accepted_at is not null and invitee_confirmed_at is not null
@@ -317,7 +329,7 @@ select tmp_assert('15 creator withdraws: row gone for both sides',
   (select count(*) = 0 from public.tasks where id = :'t2_id'));
 
 do $$ begin
-  if (select count(*) <> 32 or not bool_and(passed) from tmp_smoke_asserts) then
-    raise exception 'Expected exactly 32 PASS / 0 FAIL';
+  if (select count(*) <> 34 or not bool_and(passed) from tmp_smoke_asserts) then
+    raise exception 'Expected exactly 34 PASS / 0 FAIL';
   end if;
 end $$;

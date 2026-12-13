@@ -24,6 +24,9 @@ it('declares separate insert state, invitee provenance and bounded withdrawal co
   expect(sql).toContain('add column invitee_confirmed_at timestamptz default null')
   expect(sql).toContain('revoke delete on public.tasks from authenticated')
   expect(sql).toContain('alter policy tasks_delete_creator on public.tasks using (false)')
+  expect(sql).toContain("if tg_argv[0] = 'preserve' then")
+  expect(sql).toMatch(/create trigger bandmate_invitee_0_preserve before update on public\.bandmate_links\s+for each row execute function public\.confirm_bandmate_invitee\('preserve'\)/)
+  expect(sql).toMatch(/create trigger bandmate_invitee_confirmation before update of status on public\.bandmate_links\s+for each row execute function public\.confirm_bandmate_invitee\('consent'\)/)
   expect(sql).toContain('old.invitee_confirmed_at is null')
   expect(sql).toContain('new.accepted_at := old.accepted_at;')
   expect(sql).toContain('new.invitee_confirmed_at := old.invitee_confirmed_at;')
@@ -38,7 +41,7 @@ it('declares separate insert state, invitee provenance and bounded withdrawal co
 
 it('keeps patched-only smoke probes counted and SQL strings correctly delimited', () => {
   const smoke = readFileSync('scripts/smoke/0052-assignable-tasks.sql', 'utf8')
-  expect(smoke.match(/select tmp_(?:assert|expect_error)\('/g)).toHaveLength(32)
-  expect(smoke).toContain('count(*) <> 32 or not bool_and(passed)')
+  expect(smoke.match(/select tmp_(?:assert|expect_error)\('/g)).toHaveLength(34)
+  expect(smoke).toContain('count(*) <> 34 or not bool_and(passed)')
   expect(smoke).not.toMatch(/(?<!\$)\$insert/)
 })

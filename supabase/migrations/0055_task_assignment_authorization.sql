@@ -13,6 +13,11 @@ alter policy bandmate_links_update_pair on public.bandmate_links
 create function public.confirm_bandmate_invitee() returns trigger
 language plpgsql set search_path = '' as $$
 begin
+  if tg_argv[0] = 'preserve' then
+    new.accepted_at := old.accepted_at;
+    new.invitee_confirmed_at := old.invitee_confirmed_at;
+    return new;
+  end if;
   if current_user = 'authenticated' and (new.status not in ('active', 'declined')
      or old.status not in ('pending', 'active')) then
     raise exception 'This invitation is no longer valid.';
@@ -31,8 +36,10 @@ begin
   return new;
 end $$;
 revoke all on function public.confirm_bandmate_invitee() from public, anon, authenticated;
-create trigger bandmate_invitee_confirmation before update on public.bandmate_links
-  for each row execute function public.confirm_bandmate_invitee();
+create trigger bandmate_invitee_0_preserve before update on public.bandmate_links
+  for each row execute function public.confirm_bandmate_invitee('preserve');
+create trigger bandmate_invitee_confirmation before update of status on public.bandmate_links
+  for each row execute function public.confirm_bandmate_invitee('consent');
 
 alter policy tasks_insert_creator on public.tasks
   with check (created_by = (select auth.uid())
