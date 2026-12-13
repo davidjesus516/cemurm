@@ -31,6 +31,7 @@ import { enqueueOp } from '../../offline/queue.js'
  * @property {string} created_at
  * @property {string} [id]
  * @property {string | null} [accepted_at]
+ * @property {string | null} [invitee_confirmed_at]
  */
 
 /**
@@ -66,6 +67,7 @@ import { enqueueOp } from '../../offline/queue.js'
  * @property {LinkStatus} status
  * @property {string} createdAt
  * @property {string | null | undefined} acceptedAt
+ * @property {string | null} inviteeConfirmedAt
  * @property {BandmateProfile | null} profile
  * @property {boolean} pendingSync
  */
@@ -154,6 +156,7 @@ export function normalizeLink(row, userId) {
     status: row.status,
     createdAt: row.created_at,
     acceptedAt: row.accepted_at,
+    inviteeConfirmedAt: row.invitee_confirmed_at ?? null,
     profile: null,
     pendingSync: false,
   }
@@ -244,22 +247,22 @@ export async function inviteBandmate(userId, bandmateId) {
   }
 }
 
-// Online-only mutation: flips MY incoming pending link to the target status.
+// Only the invitee can resolve an invite or explicitly reconfirm an active link.
 // Zero rows updated → the invite was revoked/removed/already resolved.
 /**
  * @param {string} userId
  * @param {string} bandmateId
  * @param {LinkStatus} status
- * @param {{ accepted_at?: string }} patch
+ * @param {LinkStatus} [fromStatus]
  * @returns {Promise<BandmateLink>}
  */
-async function respondToInvite(userId, bandmateId, status, patch) {
+async function respondToInvite(userId, bandmateId, status, fromStatus = 'pending') {
   const { data, error } = await (await supabase())
     .from('bandmate_links')
-    .update({ status, ...patch })
+    .update({ status })
     .eq('user_id', bandmateId)
     .eq('bandmate_id', userId)
-    .eq('status', 'pending')
+    .eq('status', fromStatus)
     .select('*')
     .maybeSingle()
   if (error) throw error
@@ -274,12 +277,22 @@ async function respondToInvite(userId, bandmateId, status, patch) {
  */
 export async function acceptInvite(userId, bandmateId) {
   try {
-    return await respondToInvite(userId, bandmateId, 'active', { accepted_at: new Date().toISOString() })
+    return await respondToInvite(userId, bandmateId, 'active')
   } catch (e) {
     if (USER_ERRORS.has(/** @type {Error} */ (e)?.message) || !isConnectivityError(e)) throw e
     await enqueueOp(userId, { name: 'respondInvite', args: [userId, bandmateId, 'active'] })
     return optimisticLink(userId, bandmateId, 'active')
   }
+}
+
+/**
+ * Confirm an existing incoming bandmate link for new task assignments (online only).
+ * @param {string} userId
+ * @param {string} bandmateId
+ * @returns {Promise<BandmateLink>}
+ */
+export function confirmBandmateForTasks(userId, bandmateId) {
+  return respondToInvite(userId, bandmateId, 'active', 'active')
 }
 
 /**
@@ -289,7 +302,7 @@ export async function acceptInvite(userId, bandmateId) {
  */
 export async function declineInvite(userId, bandmateId) {
   try {
-    return await respondToInvite(userId, bandmateId, 'declined', {})
+    return await respondToInvite(userId, bandmateId, 'declined')
   } catch (e) {
     if (USER_ERRORS.has(/** @type {Error} */ (e)?.message) || !isConnectivityError(e)) throw e
     await enqueueOp(userId, { name: 'respondInvite', args: [userId, bandmateId, 'declined'] })

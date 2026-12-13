@@ -13,7 +13,7 @@ const dangerBtn =
 
 export default function Bandmates() {
   const {
-    active,
+    bandmates,
     incomingPending,
     outgoingPending,
     declinedOutgoing,
@@ -25,10 +25,12 @@ export default function Bandmates() {
     resolveById,
     invite,
     accept,
+    confirmForTasks,
     decline,
     remove,
-    isBandmate,
   } = useBandmates()
+  const active = bandmates.filter((link) => link.status === 'active')
+  const isBandmate = (id) => active.some((link) => link.userId === id)
   const [query, setQuery] = useState('')
   const [searched, setSearched] = useState(false)
   const [byId, setById] = useState('')
@@ -254,9 +256,16 @@ export default function Bandmates() {
             render={(link) => (
               <li key={`act-${link.userId}`} className="flex items-center justify-between gap-4 px-4 py-3">
                 <NameLink link={link} />
-                <button type="button" onClick={() => run(remove, link)} className={dangerBtn}>
-                  Remove
-                </button>
+                <div className="flex flex-wrap items-center gap-2">
+                  {!link.inviteeConfirmedAt && link.direction === 'incoming' && (
+                    <button type="button" onClick={() => run(confirmForTasks, link)} className={`${ghostBtn} min-h-12 min-w-12 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cem-text active:bg-cem-elevated`}>
+                      Reconfirm for tasks
+                    </button>
+                  )}
+                  <button type="button" onClick={() => run(remove, link)} className={dangerBtn}>
+                    Remove
+                  </button>
+                </div>
               </li>
             )}
           />

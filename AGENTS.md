@@ -217,7 +217,7 @@ TypeScript is **6.0.3** (downgraded from 7.0.2 for typescript-eslint compatibili
 
 ## SQL smoke tests (manual only)
 
-`scripts/smoke/*.sql` — **27 files**, from `0021-identity-account-lifecycle.sql` and `0021-plan-freeze.sql` through `0054-public-arrangement-lineage.sql` (transaction-only; no reset)
+`scripts/smoke/*.sql` — **28 files**, from `0021-identity-account-lifecycle.sql` and `0021-plan-freeze.sql` through `0054-public-arrangement-lineage.sql` (transaction-only; no reset). The `0052-assignable-tasks.sql` smoke covers both task migrations and requires a fresh reset.
 (earlier versions of this line said "6 files, `0023`–`0028`", then "16 files … through `0039`";
 re-count rather than trusting it).
 **The smoke filenames do not track the migration numbers.** `0021-plan-freeze.sql` covers
@@ -227,7 +227,7 @@ name is not a migration number, and `scripts/smoke/` sitting at `0021`/`0022` is
 that those migration slots are taken.
 
 What has a smoke: `0021` (both `0021-identity-account-lifecycle.sql` and `0021-plan-freeze.sql`), `0023`–`0033`, `0034`/`0035` (through the `0021`/`0022` files above),
-`0037`–`0039`, `0041`–`0046`, `0049`, `0050`, `0051` and `0054`. What does not: `0001`–`0020`,
+`0037`–`0039`, `0041`–`0046`, `0049`–`0052`, `0054`, and `0055` (through the `0052` smoke). What does not: `0001`–`0020`,
 `0036_guardian_approve_public_sharing.sql` and `0040_fix_migration_chain_rls.sql`. They are **not**
 in CI and **not** wired to any pnpm script. The invocation
 exists in exactly one place in the repo, `odd/tasks/hito5-substitutions-and-coverage.md`:
@@ -249,11 +249,11 @@ docker exec -i supabase_db_cemurm psql -U postgres -d postgres -X -f - < scripts
 
 **Local, not hosted.** `docs/local-dev.md` is authoritative: this project is NOT linked to a hosted Supabase project. `README.md` and `docs/technical-spec.md` still name a hosted project URL — that text is stale, ignore it.
 
-Migrations: **50 files on this branch**, numbered `0001`–`0054`, with **`0022` a
-deliberate free gap** and **`0048` absent because open PR #460 claims it** (`0047` landed on `main`). `main` today is 49
-files through `0051`; this tree adds `0054_public_arrangement_lineage.sql`
-(`0052` is claimed by open PR #544, `0053` by the `feat/home-nextgig-catalog` and
-`feat/home-quick-actions-2` branches) on top of main's `0051_onboarding_org_creation.sql`. The `0020`–`0022` window closed when
+Migrations: **52 files on this branch**, numbered `0001`–`0055`, with **`0022` a
+deliberate free gap** and **`0048` absent because open PR #460 claims it** (`0047` landed on `main`).
+`main` has 50 files through `0054_public_arrangement_lineage.sql` (#613). This branch adds
+`0052_assignable_tasks.sql` and its forward migration `0055_task_assignment_authorization.sql`;
+`0053_gig_realtime.sql` remains reserved on remote branches. The `0020`–`0022` window closed when
 `0034_plan_freeze`
 (#192/#193) and `0035_projection` (#353) landed; `0036_guardian_approve_public_sharing.sql`
 (#360) is followed by `0037_offline_tie_break.sql`, `0038_offboarding_cascade.sql`,
@@ -263,9 +263,9 @@ files through `0051`; this tree adds `0054_public_arrangement_lineage.sql`
 `0049_audience_view.sql`, `0050_onboarding_invite_redemption.sql` and
 `0051_onboarding_org_creation.sql`.
 **The next free number is `0048`** — free on `main`, but claimed by open PR #460
-(`0048_setlist_collaborator_read.sql`). #460, #544 and the `feat/home-nextgig-catalog` /
-`feat/home-quick-actions-2` branches are the slots in flight; a slot is consumed when the PR
-carrying it lands, which is the "free on `main` is not free for you" rule in
+(`0048_setlist_collaborator_read.sql`). #460, this branch’s `0052`/`0055`, and the remote
+`0053_gig_realtime.sql` slot are in flight. A slot is consumed when the PR carrying it lands,
+which is the "free on `main` is not free for you" rule in
 the paragraph below happening live.
 
 Re-count rather than trusting this paragraph: it has been wrong five times, most recently on
@@ -347,7 +347,7 @@ Four layers run in this repo. They are not interchangeable — putting an artifa
 
 | Layer | Owns | Home |
 |---|---|---|
-| **BDD** | Product truth. 50 `.feature` files, 806 scenarios. The source of what to build | `features/*.feature` |
+| **BDD** | Product truth. 51 `.feature` files, 814 scenarios. The source of what to build | `features/*.feature` |
 | **Milestones** | Temporal sequencing. Hitos 1–6, and the verified slice plan | `docs/master-plan.md`, `docs/mvp-scope.md` |
 | **SDD (OpenSpec)** | **Capabilities and delta specs.** One spec per capability, archived when the change closes | `openspec/specs/`, `openspec/changes/` |
 | **ODD** | **Execution records.** One file per work unit, with commit SHAs and verification evidence | `odd/tasks/*.md` |
