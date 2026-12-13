@@ -217,7 +217,7 @@ TypeScript is **6.0.3** (downgraded from 7.0.2 for typescript-eslint compatibili
 
 ## SQL smoke tests (manual only)
 
-`scripts/smoke/*.sql` — **26 files**, from `0021-identity-account-lifecycle.sql` and `0021-plan-freeze.sql` through `0051-onboarding-org-creation.sql`
+`scripts/smoke/*.sql` — **27 files**, from `0021-identity-account-lifecycle.sql` and `0021-plan-freeze.sql` through `0054-public-arrangement-lineage.sql` (transaction-only; no reset)
 (earlier versions of this line said "6 files, `0023`–`0028`", then "16 files … through `0039`";
 re-count rather than trusting it).
 **The smoke filenames do not track the migration numbers.** `0021-plan-freeze.sql` covers
@@ -227,7 +227,7 @@ name is not a migration number, and `scripts/smoke/` sitting at `0021`/`0022` is
 that those migration slots are taken.
 
 What has a smoke: `0021` (both `0021-identity-account-lifecycle.sql` and `0021-plan-freeze.sql`), `0023`–`0033`, `0034`/`0035` (through the `0021`/`0022` files above),
-`0037`–`0039`, `0041`–`0046`, `0049`, `0050` and `0051`. What does not: `0001`–`0020`,
+`0037`–`0039`, `0041`–`0046`, `0049`, `0050`, `0051` and `0054`. What does not: `0001`–`0020`,
 `0036_guardian_approve_public_sharing.sql` and `0040_fix_migration_chain_rls.sql`. They are **not**
 in CI and **not** wired to any pnpm script. The invocation
 exists in exactly one place in the repo, `odd/tasks/hito5-substitutions-and-coverage.md`:
@@ -237,7 +237,8 @@ supabase db reset   # REQUIRED first — see below
 docker exec -i supabase_db_cemurm psql -U postgres -d postgres -X -f - < scripts/smoke/0028-import-integrations.sql
 ```
 
-- **Fresh `supabase db reset` before every run. Single run only — not idempotent.** There is no transaction wrapper, so scripts commit their writes. Re-running without a reset produces false PASS/FAIL.
+- **Exception: `0054-public-arrangement-lineage.sql` is transaction-only and always rolls back; run against a migrated seeded database without resetting the user's stack.**
+- **Other smokes: fresh `supabase db reset` before every run. Single run only — not idempotent.** There is no transaction wrapper, so scripts commit their writes. Re-running without a reset produces false PASS/FAIL.
 - Pass `-v ON_ERROR_STOP=1` or a failure mid-file won't halt.
 - `supabase db query` cannot run these (single-statement only). The container name `supabase_db_cemurm` comes from `project_id = "cemurm"` in `supabase/config.toml`.
 - Each file carries an `expects N PASS / 0 FAIL` line and a mandatory preamble: `set client_min_messages to notice`, `tmp_assert`, `tmp_expect_error`.
@@ -248,11 +249,11 @@ docker exec -i supabase_db_cemurm psql -U postgres -d postgres -X -f - < scripts
 
 **Local, not hosted.** `docs/local-dev.md` is authoritative: this project is NOT linked to a hosted Supabase project. `README.md` and `docs/technical-spec.md` still name a hosted project URL — that text is stale, ignore it.
 
-Migrations: **49 files on this branch**, numbered `0001`–`0051`, with **`0022` a
-deliberate free gap** and **`0048` absent because an open PR claims it**. `main` today is 48
-files through `0051`; this tree adds `0047_public_table_privileges.sql` on top of main's
-`0049_audience_view.sql`, `0050_onboarding_invite_redemption.sql` and
-`0051_onboarding_org_creation.sql`. The `0020`–`0022` window closed when
+Migrations: **50 files on this branch**, numbered `0001`–`0054`, with **`0022` a
+deliberate free gap** and **`0048` absent because open PR #460 claims it** (`0047` landed on `main`). `main` today is 49
+files through `0051`; this tree adds `0054_public_arrangement_lineage.sql`
+(`0052` is claimed by open PR #544, `0053` by the `feat/home-nextgig-catalog` and
+`feat/home-quick-actions-2` branches) on top of main's `0051_onboarding_org_creation.sql`. The `0020`–`0022` window closed when
 `0034_plan_freeze`
 (#192/#193) and `0035_projection` (#353) landed; `0036_guardian_approve_public_sharing.sql`
 (#360) is followed by `0037_offline_tie_break.sql`, `0038_offboarding_cascade.sql`,
@@ -262,8 +263,9 @@ files through `0051`; this tree adds `0047_public_table_privileges.sql` on top o
 `0049_audience_view.sql`, `0050_onboarding_invite_redemption.sql` and
 `0051_onboarding_org_creation.sql`.
 **The next free number is `0048`** — free on `main`, but claimed by open PR #460
-(`0048_setlist_collaborator_read.sql`). #451 and #460 are the last two slots in flight; a slot is
-consumed when the PR carrying it lands, which is the "free on `main` is not free for you" rule in
+(`0048_setlist_collaborator_read.sql`). #460, #544 and the `feat/home-nextgig-catalog` /
+`feat/home-quick-actions-2` branches are the slots in flight; a slot is consumed when the PR
+carrying it lands, which is the "free on `main` is not free for you" rule in
 the paragraph below happening live.
 
 Re-count rather than trusting this paragraph: it has been wrong five times, most recently on
