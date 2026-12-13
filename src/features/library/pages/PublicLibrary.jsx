@@ -17,6 +17,7 @@ import { filterPublicEntries } from '../../../domain/library/search.js'
 import { usePublicLibrary } from '../hooks/usePublicLibrary.js'
 import { useDiscoveryFeed } from '../hooks/useDiscoveryFeed.js'
 import { useModeration } from '../../../hooks/shared/useModeration.js'
+import PublicArrangementLineage from '../components/PublicArrangementLineage.jsx'
 import ReportDialog from '../../moderation/components/ReportDialog.jsx'
 
 const LICENSE_OPTIONS = [
@@ -42,7 +43,7 @@ function LicenseBadge({ license }) {
   )
 }
 
-function PublicSongCard({ entry, pending, added, mine, onAdd, onReport }) {
+function PublicSongCard({ entry, entries, pending, added, mine, onAdd, onReport }) {
   const meta = [entry.artist, entry.genre].filter(Boolean).join(' · ')
   const label = added ? 'Added ✓' : pending ? 'Adding…' : 'Add to repertoire'
 
@@ -65,6 +66,7 @@ function PublicSongCard({ entry, pending, added, mine, onAdd, onReport }) {
             </Link>
           )}
         </p>
+        <PublicArrangementLineage entry={entry} entries={entries} />
       </div>
       <div className="ml-4 flex shrink-0 items-center gap-2">
         <button
@@ -226,6 +228,7 @@ export default function PublicLibrary() {
                 <PublicSongCard
                   key={entry.id}
                   entry={entry}
+                  entries={entries}
                   pending={pendingId === entry.id}
                   added={Boolean(addedIds[entry.id])}
                   mine={userId === entry.contributor_id}
@@ -250,6 +253,7 @@ export default function PublicLibrary() {
                 <PublicSongCard
                   key={entry.id}
                   entry={entry}
+                  entries={entries}
                   pending={pendingId === entry.id}
                   added={Boolean(addedIds[entry.id])}
                   mine={userId === entry.contributor_id}
@@ -280,6 +284,7 @@ export default function PublicLibrary() {
                         .filter(Boolean)
                         .join(' · ')}
                     </p>
+                    <PublicArrangementLineage entry={entry} entries={entries} />
                   </div>
                   <button
                     type="button"
