@@ -34,6 +34,20 @@ import ReactDOM from 'react-dom/client'
 // Nothing imports a font from this module any more. `@fontsource/inter` is no
 // longer used at runtime; the woff2 is copied into public/fonts/ so it is
 // resolvable before the CSS bundle parses.
+// Vercel observability: Web Analytics and Speed Insights. Both are mounted at the
+// root, beside `<App />`, so they cover every route including the public landing
+// page and the auth screens — a per-layout mount would miss whatever sits outside
+// a guard. They inject `/_vercel/insights/script.js` and `/_vercel/speed-insights/
+// script.js`, and track page views and navigations on client-side routing.
+//
+// `mode` stays `auto` and `SpeedInsights` gets no props, which means neither sends
+// anything in development and neither sends anything off-Vercel: the scripts are
+// served only by Vercel, the request 404s anywhere else, and the libraries swallow
+// it. That was verified against a production build served from `pnpm preview` —
+// the app renders and the only console entry is that expected 404. So this costs
+// a local `pnpm dev` nothing but a dead request in a local production preview.
+import { Analytics } from '@vercel/analytics/react'
+import { SpeedInsights } from '@vercel/speed-insights/react'
 import App from './router.jsx'
 import './index.css'
 import { startOfflineSync } from '../offline/drainer.js'
@@ -43,6 +57,8 @@ import { registerUpdateManager } from '../offline/updateManager.js'
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <App />
+    <Analytics />
+    <SpeedInsights />
   </React.StrictMode>,
 )
 

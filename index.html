@@ -18,6 +18,12 @@
          device. -->
     <link rel="manifest" href="/site.webmanifest" />
     <meta name="theme-color" content="#0f172a" />
+    <!-- Both capability tags are required, and neither is redundant. The
+         unprefixed `mobile-web-app-capable` is the standard one Chrome reads;
+         it warns that the Apple-prefixed tag is deprecated. Safari iOS still
+         reads only the Apple-prefixed tag for "Add to Home Screen", so dropping
+         it would break the iOS flow this block exists for. -->
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="CEMURM" />
