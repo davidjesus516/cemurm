@@ -36,24 +36,25 @@ test.describe('@smoke auth through the real form', () => {
     // The form renders the repository error in a `role="alert"` paragraph. A
     // wrong password that silently did nothing would leave the heading visible
     // too, so the alert is the assertion that carries the meaning.
-    await expect(page.getByRole('alert')).toBeVisible();
+    const alert = page.getByRole('alert');
+    await expect(alert).toBeVisible();
+    await expect(alert).toHaveText('Invalid email or password.');
     await expect(page).toHaveURL(/\/auth$/);
     await expect(page.getByRole('heading', { name: 'Sign In' })).toBeVisible();
   });
 
   test('signs out and drops the stored session', async ({ page }) => {
     await loginViaUi(page, demoUser);
+    const sessionKeys = await page.evaluate(() =>
+      Object.keys(localStorage).filter((key) => /^sb-.+-auth-token$/.test(key))
+    );
+    expect(sessionKeys).toHaveLength(1);
+    const [sessionKey] = sessionKeys;
+
     await logoutViaUi(page);
 
-    // The bar offers Sign In again, which is the visible state change.
+    // Sign-out must remove the session that sign-in persisted, not just hide the dashboard.
     await expect(page.getByRole('link', { name: 'Sign In' }).filter({ visible: true })).toBeVisible();
-
-    // And the session is actually gone, not merely hidden: supabase-js removes
-    // its `sb-…-auth-token` entry from localStorage on signOut. Without this,
-    // a reload could restore the old session and the test would still pass.
-    const sessionKeys = await page.evaluate(() =>
-      Object.keys(localStorage).filter((key) => key.startsWith('sb-'))
-    );
-    expect(sessionKeys).toEqual([]);
+    await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), sessionKey)).toBeNull();
   });
 });
