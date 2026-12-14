@@ -217,7 +217,7 @@ TypeScript is **6.0.3** (downgraded from 7.0.2 for typescript-eslint compatibili
 
 ## SQL smoke tests (manual only)
 
-`scripts/smoke/*.sql` — **27 files**, from `0021-identity-account-lifecycle.sql` and `0021-plan-freeze.sql` through `0054-public-arrangement-lineage.sql` (transaction-only; no reset)
+`scripts/smoke/*.sql` — **28 files**, from `0021-identity-account-lifecycle.sql` and `0021-plan-freeze.sql` through `0055-organization-modules.sql`.
 (earlier versions of this line said "6 files, `0023`–`0028`", then "16 files … through `0039`";
 re-count rather than trusting it).
 **The smoke filenames do not track the migration numbers.** `0021-plan-freeze.sql` covers
@@ -227,7 +227,7 @@ name is not a migration number, and `scripts/smoke/` sitting at `0021`/`0022` is
 that those migration slots are taken.
 
 What has a smoke: `0021` (both `0021-identity-account-lifecycle.sql` and `0021-plan-freeze.sql`), `0023`–`0033`, `0034`/`0035` (through the `0021`/`0022` files above),
-`0037`–`0039`, `0041`–`0046`, `0049`, `0050`, `0051` and `0054`. What does not: `0001`–`0020`,
+`0037`–`0039`, `0041`–`0046`, `0049`, `0050`, `0051`, `0054` and `0055`. What does not: `0001`–`0020`,
 `0036_guardian_approve_public_sharing.sql` and `0040_fix_migration_chain_rls.sql`. They are **not**
 in CI and **not** wired to any pnpm script. The invocation
 exists in exactly one place in the repo, `odd/tasks/hito5-substitutions-and-coverage.md`:
@@ -249,11 +249,10 @@ docker exec -i supabase_db_cemurm psql -U postgres -d postgres -X -f - < scripts
 
 **Development uses local Supabase.** See [local development](docs/local-dev.md) for the stack and [deployment](docs/deployment.md) for the Vercel frontend, hosted Supabase and pending production work.
 
-Migrations: **50 files on this branch**, numbered `0001`–`0054`, with **`0022` a
-deliberate free gap** and **`0048` absent because open PR #460 claims it** (`0047` landed on `main`). `main` today is 49
-files through `0051`; this tree adds `0054_public_arrangement_lineage.sql`
-(`0052` is claimed by open PR #544, `0053` by the `feat/home-nextgig-catalog` and
-`feat/home-quick-actions-2` branches) on top of main's `0051_onboarding_org_creation.sql`. The `0020`–`0022` window closed when
+Migrations: **51 files on this branch**, numbered `0001`–`0055`, with **`0022` a
+deliberate free gap** and **`0048` absent because open PR #460 claims it** (`0047` landed on `main`). `0054_public_arrangement_lineage.sql` landed in #613;
+this tree adds `0055_organization_modules.sql`. `0052` is claimed by open PR #544 and
+`0053` by the `feat/home-nextgig-catalog` and `feat/home-quick-actions-2` branches. The `0020`–`0022` window closed when
 `0034_plan_freeze`
 (#192/#193) and `0035_projection` (#353) landed; `0036_guardian_approve_public_sharing.sql`
 (#360) is followed by `0037_offline_tie_break.sql`, `0038_offboarding_cascade.sql`,
