@@ -11,7 +11,7 @@ CEMURM lets individual musicians and bands organize their song libraries, create
 | Layer | Technology |
 |-------|-----------|
 | Frontend | React 19 / Vite 8 / Tailwind 4 |
-| Backend | Supabase — **local stack** (`supabase start`; PostgreSQL 17 + GoTrue auth + RLS), API at `http://127.0.0.1:54321`. for development — see [`docs/local-dev.md`](docs/local-dev.md) |
+| Backend | Supabase — **local stack** (`supabase start`; PostgreSQL 17 + GoTrue auth + RLS), API at `http://127.0.0.1:54321` for development. See [`docs/local-dev.md`](docs/local-dev.md) |
 | File Storage | Supabase Storage (`charts` bucket, private, owner-folder RLS) — shipped (Hito 5, migration `0027`); Cloudflare R2 remains an option in the deployment plan |
 | Music Notation | ChordPro (custom JS parser — live); MusicXML (OSMD), ABC (abcjs) planned |
 | Offline | Service worker (`public/sw.js`) + IndexedDB read cache, offline write queue, background-sync drain — shipped (Hito 2) |

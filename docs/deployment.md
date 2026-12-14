@@ -11,7 +11,7 @@ Use the [local development guide](local-dev.md) for setup and test accounts. The
 
 ## Open production work
 
-- Reconcile the hosted migration ledger entry `0048` for `audience_view` with the repository's `0049`. The corrected audit identifies three unapplied migrations, `0021`, `0050` and `0051`. It also records the missing grants that block reads of `org_memberships` in production. [#583](https://github.com/davidjesus516/cemurm/issues/583)
+- At the time of the audit, `supabase db push` stopped because hosted Supabase recorded `audience_view` as `0048`, but the repository contains that migration as `0049` and does not have a matching `0048` file. Reconcile the migration history before attempting to apply the three pending versions identified in the audit: `0021`, `0050` and `0051`. The audit also records missing grants that block reads of `org_memberships` in production. [#583](https://github.com/davidjesus516/cemurm/issues/583)
 - Set Auth's site URL and redirect allow-list for Vercel. Deploy and configure `feedback-to-issue`, `send-guardian-consent` and `purge-user-storage`. Verify signup and confirmation against the deployed origin. [#584](https://github.com/davidjesus516/cemurm/issues/584)
 
 ## Diagram status

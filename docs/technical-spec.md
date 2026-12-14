@@ -58,7 +58,7 @@ The diagram shows the hosted deployment and the local development flow. See the 
 
 ### 3.4 Offline Support — *shipped (Hito 2)*
 
-> Shipped: `public/sw.js` (service worker) plus the IndexedDB layer in `src/lib/` — `offlineCache.js` (read-through cache), `offlineQueue.js` (offline write queue), `offlineSync.js` (drain on reconnect), `updateManager.js` (app updates), `storage.js` (storage management). Workbox generation and SyncManager-based background sync are future refinements; the current implementation is a hand-written service worker + client FIFO queue.
+> Shipped: `public/sw.js` (service worker) plus the offline layer in `src/offline/`: `cache.js` (IndexedDB read-through cache), `queue.js` (offline write queue), `drainer.js` (drain on reconnect), and `updateManager.js` (app updates). Storage management lives in `src/lib/storage.js`. Workbox generation and SyncManager-based background sync are future refinements; the current implementation is a hand-written service worker + client FIFO queue.
 
 - **Workbox** for service worker generation — future refinement; today `public/sw.js` is hand-written
 - **IndexedDB** for structured data caching — live (`offlineCache.js`, `offlineQueue.js`)
@@ -88,7 +88,7 @@ Authoritative schema: **implemented in `supabase/migrations/`** — `0001_init.s
 ```
 cemurm/
 ├── public/                    @  # sw.js exists; manifest/icons planned
-│   ├── manifest.json          ~  # PWA manifest (planned)
+│   ├── site.webmanifest       ✓  # PWA manifest
 │   ├── sw.js                  @  # Service worker (hand-written; Workbox build step planned)
 │   └── icons/                 ~  # PWA icons (192x192, 512x512)
 ├── src/
@@ -218,11 +218,11 @@ cemurm/
 
 ## 6. PWA Requirements — *shipped baseline (Hito 2), Workbox build step planned*
 
-> Baseline shipped in Hito 2: `public/sw.js` exists (hand-written service worker) and the offline layer in `src/lib/` is live — IndexedDB read cache (`offlineCache.js`), offline write queue (`offlineQueue.js`), drain on reconnect (`offlineSync.js`), app-update handling (`updateManager.js`), storage management (`storage.js`). `manifest.json`/icons and a Workbox build step are still targets; the table below is the full target, not current state.
+> Baseline shipped in Hito 2: `public/sw.js` exists (hand-written service worker) and the offline layer in `src/offline/` provides an IndexedDB read cache, a write queue, a drain on reconnect, and app-update handling. The [manifest](../public/site.webmanifest) includes icons and sets `display: standalone`. Workbox is still planned.
 
 | Requirement | Implementation |
 |-------------|---------------|
-| Installable | `manifest.json` with icons, `display: standalone` |
+| Installable | `public/site.webmanifest` with icons, `display: standalone` (shipped) |
 | Offline-capable | Workbox precache + runtime caching strategies |
 | Responsive | Tailwind responsive utilities, mobile-first design |
 | Fast | Vite code splitting, lazy-loaded routes, image optimization |
