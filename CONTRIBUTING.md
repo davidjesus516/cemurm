@@ -83,14 +83,11 @@ supabase start
 pnpm dev
 ```
 
-The app runs at `http://localhost:5173`. This project is **not** linked to a hosted Supabase
-project — see [`docs/local-dev.md`](docs/local-dev.md).
+The development app runs at `http://localhost:5173`. See the [local guide](docs/local-dev.md) for setup and the [deployment reference](docs/deployment.md) for the hosted environment.
 
 ## Project Structure
 
-The tree was relocated into ADR 0002 boundaries. The pre-relocation layout (`components/`,
-`pages/`, `hooks/`, `store/`, `utils/`) **no longer exists** — those paths are gone, including
-`store/`: there is **no Zustand** in this project, and state lives in React context and hooks.
+Application state lives in React context and hooks. The main product entry points are below. Shared UI primitives and the admin template also live under `src/components/`, `src/hooks/` and the other directories listed in [AGENTS.md](AGENTS.md).
 
 ```
 src/
