@@ -1,0 +1,521 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "CEMURM — Mapa de hitos H1–H13",
+    "quality_profile": "showcase",
+    "viewBox": [
+      1280,
+      520
+    ],
+    "views": [
+      {
+        "id": "mvp-base",
+        "label": "Base MVP (H1–H6)",
+        "focus": [
+          "h1",
+          "h2",
+          "h3",
+          "h4",
+          "h5",
+          "h6"
+        ],
+        "note": "El núcleo musical: repertorio, escenario, colaboración, comunidad, integraciones y el pulido de beta."
+      },
+      {
+        "id": "expansion",
+        "label": "Expansión institucional (H7–H13)",
+        "focus": [
+          "h7",
+          "h8",
+          "h9",
+          "h10",
+          "h11",
+          "h12",
+          "h13"
+        ],
+        "note": "Activación de módulos, permisos, estructura y operación académica, evaluación, recursos y cierre."
+      },
+      {
+        "id": "next",
+        "label": "Lo que viene primero",
+        "focus": [
+          "h7",
+          "h8",
+          "h9"
+        ],
+        "note": "H7 está implementado y esperando merge; H8 es el cuello de botella de permisos; H9 abre lo académico."
+      },
+      {
+        "id": "closure",
+        "label": "Cierre (H13)",
+        "focus": [
+          "h11",
+          "h12",
+          "h13"
+        ],
+        "note": "El hito de cierre depende de todo lo anterior y agrega auditoría y regresión."
+      }
+    ],
+    "repository": {
+      "url": "https://github.com/davidjesus516/cemurm",
+      "revision": "12ebe8524b782a389bb8c8a9561da030c76baeb9",
+      "provider": "github",
+      "link_mode": "web"
+    }
+  },
+  "components": [
+    {
+      "id": "h1",
+      "type": "backend",
+      "label": "H1",
+      "sublabel": "Core Viewer + Auth",
+      "tag": "Entregado",
+      "pos": [
+        50,
+        60
+      ],
+      "size": [
+        160,
+        76
+      ],
+      "sources": [
+        {
+          "path": "docs/mvp-scope.md",
+          "label": "Hito 1"
+        },
+        {
+          "path": "features/authentication-and-profiles.feature",
+          "label": "BDD"
+        }
+      ]
+    },
+    {
+      "id": "h2",
+      "type": "frontend",
+      "label": "H2",
+      "sublabel": "Stage Mode",
+      "tag": "Entregado (core)",
+      "pos": [
+        250,
+        60
+      ],
+      "size": [
+        160,
+        76
+      ],
+      "sources": [
+        {
+          "path": "docs/mvp-scope.md",
+          "label": "Hito 2"
+        },
+        {
+          "path": "features/live-performance-mode.feature",
+          "label": "BDD"
+        }
+      ]
+    },
+    {
+      "id": "h3",
+      "type": "backend",
+      "label": "H3",
+      "sublabel": "Collaboration",
+      "tag": "Entregado",
+      "pos": [
+        450,
+        60
+      ],
+      "size": [
+        160,
+        76
+      ],
+      "sources": [
+        {
+          "path": "docs/mvp-scope.md",
+          "label": "Hito 3"
+        },
+        {
+          "path": "features/shared-setlist-collaboration.feature",
+          "label": "BDD"
+        }
+      ]
+    },
+    {
+      "id": "h4",
+      "type": "backend",
+      "label": "H4",
+      "sublabel": "Basic Community",
+      "tag": "Entregado",
+      "pos": [
+        650,
+        60
+      ],
+      "size": [
+        160,
+        76
+      ],
+      "sources": [
+        {
+          "path": "docs/mvp-scope.md",
+          "label": "Hito 4"
+        },
+        {
+          "path": "features/public-library-community.feature",
+          "label": "BDD"
+        }
+      ]
+    },
+    {
+      "id": "h5",
+      "type": "external",
+      "label": "H5",
+      "sublabel": "Integrations",
+      "tag": "Entregado",
+      "pos": [
+        850,
+        60
+      ],
+      "size": [
+        160,
+        76
+      ],
+      "sources": [
+        {
+          "path": "docs/mvp-scope.md",
+          "label": "Hito 5"
+        },
+        {
+          "path": "features/external-integrations.feature",
+          "label": "BDD"
+        }
+      ]
+    },
+    {
+      "id": "h6",
+      "type": "frontend",
+      "label": "H6",
+      "sublabel": "Beta Polish",
+      "tag": "Parcial",
+      "pos": [
+        1050,
+        60
+      ],
+      "size": [
+        160,
+        76
+      ],
+      "sources": [
+        {
+          "path": "docs/master-plan.md",
+          "label": "Estado Hito 6"
+        },
+        {
+          "path": "features/user-onboarding.feature",
+          "label": "BDD"
+        }
+      ]
+    },
+    {
+      "id": "h7",
+      "type": "security",
+      "label": "H7",
+      "sublabel": "Módulos por organización",
+      "tag": "En curso",
+      "pos": [
+        50,
+        225
+      ],
+      "size": [
+        160,
+        76
+      ],
+      "sources": [
+        {
+          "path": "docs/roadmap-expansion.md",
+          "label": "Alcance H7"
+        },
+        {
+          "path": "features/module-activation.feature",
+          "label": "BDD"
+        }
+      ]
+    },
+    {
+      "id": "h8",
+      "type": "security",
+      "label": "H8",
+      "sublabel": "Acceso, roles y permisos",
+      "tag": "Planeado",
+      "pos": [
+        250,
+        225
+      ],
+      "size": [
+        160,
+        76
+      ],
+      "sources": [
+        {
+          "path": "docs/roadmap-expansion.md",
+          "label": "Alcance H8"
+        },
+        {
+          "path": "features/organization-members.feature",
+          "label": "BDD base"
+        }
+      ]
+    },
+    {
+      "id": "h9",
+      "type": "backend",
+      "label": "H9",
+      "sublabel": "Estructura académica",
+      "tag": "Planeado",
+      "pos": [
+        450,
+        225
+      ],
+      "size": [
+        160,
+        76
+      ],
+      "sources": [
+        {
+          "path": "docs/roadmap-expansion.md",
+          "label": "Alcance H9"
+        },
+        {
+          "path": "features/education-enrollment.feature",
+          "label": "BDD"
+        },
+        {
+          "path": "features/education-courses-and-exercises.feature",
+          "label": "BDD"
+        }
+      ]
+    },
+    {
+      "id": "h10",
+      "type": "backend",
+      "label": "H10",
+      "sublabel": "Operación académica",
+      "tag": "Planeado",
+      "pos": [
+        650,
+        225
+      ],
+      "size": [
+        160,
+        76
+      ],
+      "sources": [
+        {
+          "path": "docs/roadmap-expansion.md",
+          "label": "Alcance H10"
+        },
+        {
+          "path": "features/education-teaching-assignments.feature",
+          "label": "BDD"
+        }
+      ]
+    },
+    {
+      "id": "h11",
+      "type": "backend",
+      "label": "H11",
+      "sublabel": "Evaluación y seguimiento",
+      "tag": "Planeado",
+      "pos": [
+        850,
+        225
+      ],
+      "size": [
+        160,
+        76
+      ],
+      "sources": [
+        {
+          "path": "docs/roadmap-expansion.md",
+          "label": "Alcance H11"
+        },
+        {
+          "path": "features/education-student-progress.feature",
+          "label": "BDD"
+        },
+        {
+          "path": "features/education-teaching-assignments.feature",
+          "label": "BDD"
+        }
+      ]
+    },
+    {
+      "id": "h12",
+      "type": "external",
+      "label": "H12",
+      "sublabel": "Recursos e inventario",
+      "tag": "Condicional",
+      "pos": [
+        650,
+        380
+      ],
+      "size": [
+        160,
+        76
+      ],
+      "sources": [
+        {
+          "path": "docs/roadmap-expansion.md",
+          "label": "Alcance H12"
+        }
+      ]
+    },
+    {
+      "id": "h13",
+      "type": "frontend",
+      "label": "H13",
+      "sublabel": "Reportes, auditoría y entrega",
+      "tag": "Planeado",
+      "pos": [
+        850,
+        380
+      ],
+      "size": [
+        160,
+        76
+      ],
+      "sources": [
+        {
+          "path": "docs/roadmap-expansion.md",
+          "label": "Alcance H13"
+        },
+        {
+          "path": "features/analytics-and-insights.feature",
+          "label": "BDD"
+        }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Base MVP (H1–H6)",
+      "wraps": [
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "Expansión institucional (H7–H13)",
+      "wraps": [
+        "h7",
+        "h8",
+        "h9",
+        "h10",
+        "h11",
+        "h12",
+        "h13"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "c1",
+      "from": "h1",
+      "to": "h2"
+    },
+    {
+      "id": "c2",
+      "from": "h2",
+      "to": "h3"
+    },
+    {
+      "id": "c3",
+      "from": "h3",
+      "to": "h4"
+    },
+    {
+      "id": "c4",
+      "from": "h4",
+      "to": "h5"
+    },
+    {
+      "id": "c5",
+      "from": "h5",
+      "to": "h6"
+    },
+    {
+      "id": "c6",
+      "from": "h7",
+      "to": "h8",
+      "label": "habilita",
+      "labelDy": 66
+    },
+    {
+      "id": "c7",
+      "from": "h8",
+      "to": "h9",
+      "label": "habilita",
+      "labelDy": 66
+    },
+    {
+      "id": "c8",
+      "from": "h9",
+      "to": "h10"
+    },
+    {
+      "id": "c9",
+      "from": "h10",
+      "to": "h11"
+    },
+    {
+      "id": "c10",
+      "from": "h10",
+      "to": "h12",
+      "label": "condicional",
+      "labelDy": 26
+    },
+    {
+      "id": "c11",
+      "from": "h11",
+      "to": "h13",
+      "label": "cierre",
+      "labelDy": 26
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Cómo leer el mapa",
+      "items": [
+        "Entregado = en main · En curso = PRs abiertos · Planeado = sin código",
+        "Las flechas muestran el orden del roadmap",
+        "H1–H6: núcleo musical · H7–H13: expansión institucional (ADR-013)"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Invariantes de la expansión",
+      "items": [
+        "Sin módulo académico, el núcleo musical no se degrada",
+        "Desactivar un módulo bloquea lo nuevo, conserva la historia",
+        "Permisos del contexto activo, nunca la unión de todos",
+        "Toda integración entre dominios es explícita y opcional"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Decisiones abiertas",
+      "items": [
+        "Permisos: claim de sesión o consulta por operación (bloquea H8)",
+        "Evaluaciones: nivel de configuración y herencia (bloquea H11)",
+        "Inventario y préstamos: entra o no (bloquea H12)",
+        "El rol representante se define en H8 y se aplica en H9–H13"
+      ]
+    }
+  ]
+}
