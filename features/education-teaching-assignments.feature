@@ -138,12 +138,20 @@ Feature: Education Teaching Assignments
     And he does not advance to the next level of that chair
     And the scores stay in his history for the repetition
 
-  Scenario: A teacher override changes the consequence, never the computed score
+  Scenario: A teacher override before closure changes the consequence, never the computed score
     Given Tomas scored a total of 55 in "Lenguaje Musical I"
+    And the period of "Lenguaje Musical I" is still open
     And Pedro records that Tomas was hospitalized during the period
     When Pedro overrides the not-approved consequence with that written justification
     Then the total still reads 55
     And the chair consequence reads approved by override, with Pedro's justification, name and date attached
+
+  Scenario: After closure an exception is a separate audited decision, never an edit
+    Given Tomas's total of 55 closed as not approved when the period of "Lenguaje Musical I" closed
+    When direction records a post-closure exception with written justification
+    Then the closed result still reads 55 and not approved
+    And a separate exception record carries the excepted consequence with its justification, author and date
+    And the closed result itself is never rewritten
 
   Scenario: Each evaluation carries a qualitative rubric beside its score
     Given Pedro grades Lucia's second evaluation of "Piano I"

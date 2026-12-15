@@ -203,6 +203,20 @@ Feature: Education Course Enrollment
     Then the enrolment shows the formalization as registered with its evidence attached
     And before the upload it showed as pending
 
+  Scenario: A section with no configured capacity enrols without any limit
+    Given the section of "Piano I" hosted by "Academia Musical" configures no capacity
+    When the org admin enrols 30 students in "Piano I"
+    Then every enrolment is accepted in that section
+    And no capacity limit refuses any of them
+
+  Scenario: A full configured section proposes a new one instead of blocking the enrolment
+    Given the section of "Piano I" hosted by "Academia Musical" configures a capacity of 2
+    And Lucia and Tomas already fill that section
+    When the org admin enrols Sofia in "Piano I"
+    Then Sofia's enrolment is not refused because the section is full
+    And the system proposes opening a new section for her
+    And her enrolment completes in the new section once it exists
+
   ──────────────────────────────────────────────
   TRANSFERS, PAUSES, WITHDRAWALS, RE-ENTRY (S14)
   ──────────────────────────────────────────────

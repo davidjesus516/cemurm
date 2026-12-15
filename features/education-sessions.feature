@@ -23,6 +23,7 @@ Feature: Education Sessions, Attendance and Make-Up Classes
     When administration shortens its end date
     Then the change is recorded with its author and date
     And once the period is closed its dates and results can no longer be edited
+    And an exception after closure is a separate audited decision, never an edit to the closed result
 
   ──────────────────────────────────────────────
   TEACHER AVAILABILITY AS A GUIDE (S8)
@@ -51,11 +52,13 @@ Feature: Education Sessions, Attendance and Make-Up Classes
     Then the three late marks are visible
     And no score was deducted for them
 
-  Scenario: An absence is unjustified by default and justifiable with a document
+  Scenario: An absence is justified by the teacher when a document backs it
     Given Tomas was absent from the Friday session of "Lenguaje Musical I"
     Then his absence reads unjustified
-    When his representative attaches a medical report for that day
-    Then the absence reads justified and the document stays attached to it
+    When Pedro, his teacher, attaches the medical report the family presented for that day
+    Then the absence reads justified and the report stays attached to it
+    And the report can be opened only by Pedro and direction
+    And Tomas's representative sees the justified state but cannot open the report
     And no sanction or block follows automatically from either state
 
   ──────────────────────────────────────────────

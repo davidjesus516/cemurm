@@ -18,7 +18,7 @@ ya debe poder tener la capacidad de crearlo como rol de solo lectura y seguimien
 Decision: new `representative` membership role, read-only over linked students only;
 many-to-many link via a detail table (representative_student links: one row per person↔
 student relation, with org/branch and creator). RLS grants access only where a link row
-exists. No write actions in this stage.
+exists. No write access to the academic record in this stage: the representative's only actions are reading linked students' records and recording acceptance of the learning agreement (S3) as an append-only acknowledgement (who/when). They cannot attach justification documents or justify absences — the session's teacher does both — and seeing an absence's state never grants access to its attached document, which only that teacher and direction can open.
 
 **S2 — Admission formalization.** Stages: orientation/selection → registration in the
 institutional database → in-person formalization at the branch. Decided: paper contracts
@@ -29,7 +29,7 @@ with state registered/pending. No in-system digital signature.
 logrado implementar formalmente… fechas, temáticas, actividades y ponderaciones". Decided:
 teacher publishes the agreement template per offering; the representative accepts from their
 own account; acceptance is recorded (who/when). A new version (changed dates/weightings)
-requires a new acceptance.
+requires a new acceptance. Acceptance is an acknowledgement record (who/when), not write access to the academic record (see S1).
 
 **S4 — Pensum pairing (suggested, not blocking).** Specialty chair I–IV plus a general chair
 (Lenguaje Musical I–II, then Ensamble Musical I–II), 4 semester levels over 2 years.
@@ -48,7 +48,7 @@ process ("evaluación o proceso de nivelación"). Decided: the placement result 
 Sections: capacity per offering is **optional** (default unlimited — today there are no large
 volumes); when a configured capacity fills, the system offers creating a new section, but
 never hard-blocks for lack of one. One teacher may teach several groups/chairs
-(teaching-assignments already covers this).
+(teaching-assignments already covers this). Covered by capacity scenarios in `education-enrollment.feature`: no default limit, and a configured limit reached proposes a new section without blocking the enrolment.
 
 **S7 — Periods: configurable, shared by default.** "Trabajamos por semestres, son 24
 semestres… terminamos el semestre hacemos una pausa de 1 mes y medio" — today all chairs and
@@ -69,7 +69,7 @@ una… un total de 100 puntos"; minimum pass 65, below that the student repeats 
 Decided: the academy defines a default template (e.g. 4×25) that each chair/offering may
 adjust; pass/fail is computed automatically (≥65 approved, <65 repeats, history kept) but
 the teacher may override the consequence with a written justification — the computed score
-is never edited, the override shows author and date.
+is never edited, the override shows author and date. The override is recorded by the teacher before the period closes; after closure the result is frozen and an exception is only possible as a separate audited decision by direction, which never rewrites the closed result or its computed score.
 
 **S10 — Qualitative assessment.** Mixed quantitative+qualitative; direct observation,
 estimation scales, checklists; criteria such as performance, punctuality, home-study habit,
@@ -81,7 +81,7 @@ the student's history.
 arrivals are recorded with no sanctions; justifications are mostly informal today and
 strengthening them is a stated improvement goal. Decided: per-session present/late/absent
 by the teacher; unjustified by default; optional supporting document flips it to justified;
-the system surfaces patterns and imposes no automatic penalty.
+the system surfaces patterns and imposes no automatic penalty. The session's teacher attaches the supporting document and marks the absence justified; that document is visible only to the teacher and direction, while representatives see only the justified/unjustified state.
 
 **S12 — Student follow-up record.** To record: difficulties, developed skills, points to
 improve, practice recommendations, general observations. Today this lives in daily practice,
@@ -171,3 +171,5 @@ re-entry states (S14); filtered reports and minimal restricted condition marker 
 guidelines-with-warnings and pass quotas without sales (S16); external lender assets with
 condition/incident record and no amounts (S17); in-system announcements (WhatsApp external)
 and representative meetings as events (S18). Recording choice: "ODD + ajustar features".
+
+**L3** (review adjustments, 2026-12-13): davidjesus516 requested changes on #622 — (1) representative permissions clarified across sessions/followup (S1, S3, S11): read-only plus agreement acknowledgement; the teacher attaches evidence and justifies; justification documents stay closed to representatives. (2) Teacher exception timing defined (S9): override before closure by the teacher; after closure, a separate audited exception by direction, computed score intact. (3) Optional section capacity (S6) now covered by scenarios in `education-enrollment.feature`. No implementation in this PR; tracking in `odd/tasks/cerrar-pendientes-prs.md`.
