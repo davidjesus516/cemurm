@@ -110,12 +110,12 @@ and each drift was found by hand. Fixing a number is a PR's work; this stops the
 fails, fix the document: the tree is the fact and the prose is a copy.
 
 **`supabase/config.toml` has its own gate, and it takes two layers.** `supabase config validate`
-(CLI 3.2.0, the devDependency) exits 1 on syntax errors, unknown keys and removed keys — but a
+(CLI 3.5.0, the devDependency) exits 1 on syntax errors, unknown keys and removed keys — but a
 *deprecation* is only a warning with exit 0, so the gate treats any warning as a failure. It is
 also blind to a removed key holding an empty value: `[experimental] orioledb_version = ""`
 reported `✓ … is valid · 0 warnings` on 2026-11-25, which is exactly how that key survived
 the audit before it. So the gate also diffs the key set against the template `supabase init`
-generates with the same binary — generated, never committed, so it cannot drift from the pin.
+generates with the same binary. The gate converts the generated JSONC to TOML in its scratch directory.
 `[functions.<name>]` is exempt because function names are per project. It is local only: no
 Docker, no stack, no network. `check-supabase-config.selftest.mjs` asserts all of it, including
 the empty-value case that layer 1 calls valid.
@@ -217,7 +217,7 @@ TypeScript is **6.0.3** (downgraded from 7.0.2 for typescript-eslint compatibili
 
 ## SQL smoke tests (manual only)
 
-`scripts/smoke/*.sql` — **26 files**, from `0021-identity-account-lifecycle.sql` and `0021-plan-freeze.sql` through `0051-onboarding-org-creation.sql`
+`scripts/smoke/*.sql` — **28 files**, from `0021-identity-account-lifecycle.sql` and `0021-plan-freeze.sql` through `0055-organization-modules.sql`.
 (earlier versions of this line said "6 files, `0023`–`0028`", then "16 files … through `0039`";
 re-count rather than trusting it).
 **The smoke filenames do not track the migration numbers.** `0021-plan-freeze.sql` covers
@@ -227,7 +227,7 @@ name is not a migration number, and `scripts/smoke/` sitting at `0021`/`0022` is
 that those migration slots are taken.
 
 What has a smoke: `0021` (both `0021-identity-account-lifecycle.sql` and `0021-plan-freeze.sql`), `0023`–`0033`, `0034`/`0035` (through the `0021`/`0022` files above),
-`0037`–`0039`, `0041`–`0046`, `0049`, `0050` and `0051`. What does not: `0001`–`0020`,
+`0037`–`0039`, `0041`–`0046`, `0049`, `0050`, `0051`, `0054` and `0055`. What does not: `0001`–`0020`,
 `0036_guardian_approve_public_sharing.sql` and `0040_fix_migration_chain_rls.sql`. They are **not**
 in CI and **not** wired to any pnpm script. The invocation
 exists in exactly one place in the repo, `odd/tasks/hito5-substitutions-and-coverage.md`:
@@ -237,7 +237,8 @@ supabase db reset   # REQUIRED first — see below
 docker exec -i supabase_db_cemurm psql -U postgres -d postgres -X -f - < scripts/smoke/0028-import-integrations.sql
 ```
 
-- **Fresh `supabase db reset` before every run. Single run only — not idempotent.** There is no transaction wrapper, so scripts commit their writes. Re-running without a reset produces false PASS/FAIL.
+- **Exception: `0054-public-arrangement-lineage.sql` is transaction-only and always rolls back; run against a migrated seeded database without resetting the user's stack.**
+- **Other smokes: fresh `supabase db reset` before every run. Single run only — not idempotent.** There is no transaction wrapper, so scripts commit their writes. Re-running without a reset produces false PASS/FAIL.
 - Pass `-v ON_ERROR_STOP=1` or a failure mid-file won't halt.
 - `supabase db query` cannot run these (single-statement only). The container name `supabase_db_cemurm` comes from `project_id = "cemurm"` in `supabase/config.toml`.
 - Each file carries an `expects N PASS / 0 FAIL` line and a mandatory preamble: `set client_min_messages to notice`, `tmp_assert`, `tmp_expect_error`.
@@ -246,13 +247,12 @@ docker exec -i supabase_db_cemurm psql -U postgres -d postgres -X -f - < scripts
 
 ## Database layer
 
-**Local, not hosted.** `docs/local-dev.md` is authoritative: this project is NOT linked to a hosted Supabase project. `README.md` and `docs/technical-spec.md` still name a hosted project URL — that text is stale, ignore it.
+**Development uses local Supabase.** See [local development](docs/local-dev.md) for the stack and [deployment](docs/deployment.md) for the Vercel frontend, hosted Supabase and pending production work.
 
-Migrations: **49 files on this branch**, numbered `0001`–`0051`, with **`0022` a
-deliberate free gap** and **`0048` absent because an open PR claims it**. `main` today is 48
-files through `0051`; this tree adds `0047_public_table_privileges.sql` on top of main's
-`0049_audience_view.sql`, `0050_onboarding_invite_redemption.sql` and
-`0051_onboarding_org_creation.sql`. The `0020`–`0022` window closed when
+Migrations: **51 files on this branch**, numbered `0001`–`0055`, with **`0022` a
+deliberate free gap** and **`0048` absent because open PR #460 claims it** (`0047` landed on `main`). `0054_public_arrangement_lineage.sql` landed in #613;
+this tree adds `0055_organization_modules.sql`. `0052` is claimed by open PR #544 and
+`0053` by the `feat/home-nextgig-catalog` and `feat/home-quick-actions-2` branches. The `0020`–`0022` window closed when
 `0034_plan_freeze`
 (#192/#193) and `0035_projection` (#353) landed; `0036_guardian_approve_public_sharing.sql`
 (#360) is followed by `0037_offline_tie_break.sql`, `0038_offboarding_cascade.sql`,
@@ -262,8 +262,9 @@ files through `0051`; this tree adds `0047_public_table_privileges.sql` on top o
 `0049_audience_view.sql`, `0050_onboarding_invite_redemption.sql` and
 `0051_onboarding_org_creation.sql`.
 **The next free number is `0048`** — free on `main`, but claimed by open PR #460
-(`0048_setlist_collaborator_read.sql`). #451 and #460 are the last two slots in flight; a slot is
-consumed when the PR carrying it lands, which is the "free on `main` is not free for you" rule in
+(`0048_setlist_collaborator_read.sql`). #460, #544 and the `feat/home-nextgig-catalog` /
+`feat/home-quick-actions-2` branches are the slots in flight; a slot is consumed when the PR
+carrying it lands, which is the "free on `main` is not free for you" rule in
 the paragraph below happening live.
 
 Re-count rather than trusting this paragraph: it has been wrong five times, most recently on
@@ -337,7 +338,7 @@ several `docs/` files and `odd/tasks/*.md` still cite them.
 - RLS is the client-side gate. The service worker (`public/sw.js`) + IndexedDB layer does read-cache, an offline write queue, and a drain on reconnect.
 - The `charts` storage bucket is **private** with owner-folder RLS (first path segment must be `auth.uid()`); reads are 1-hour signed URLs only. The 10 MB PDF cap is **app-side only** — the DB deliberately accepts oversized rows.
 - Import/enrichment provider clients **never throw**: they return `{ ok: true, … }` or `{ ok: false, error: 'offline' | 'unavailable' }`, gated by `isOnline()`.
-- No `src/store/` and no Zustand — state lives in React context and hooks. (CONTRIBUTING.md still claims a Zustand store exists; it does not.)
+- No `src/store/` and no Zustand — state lives in React context and hooks.
 
 ## Methodology
 
@@ -367,6 +368,36 @@ visual rules were replaced by the skill in #235. Its brand voice, mascot, notifi
 onboarding, empty states and celebration triggers are still current, `docs/ux-spec.md` and
 `docs/wireframes.md` cite it by section number 14 times, and it is the only record of the mascot.
 **Do not delete it and do not treat a stale-looking banner as permission to.**
+
+### Visual evidence in UI PRs
+
+The PR template asks for screenshots on UI changes; this is how they are produced and attached, so
+the reviewer sees the same state before and after instead of a description of it.
+
+- **Capture with `scripts/capture-ui.mjs`.** It signs in with the seed owner and screenshots a
+  390×844 viewport (DPR 2, reduced motion) against the local stack, so a still is reproducible. Run
+  it once on the base branch and once on the change, with the same `--click`/`--then` selectors on
+  both sides:
+
+  ```bash
+  node scripts/capture-ui.mjs --out /tmp/before.png
+  node scripts/capture-ui.mjs --out /tmp/after.png --click '[aria-label="Edit home"]'
+  ```
+
+  It needs the local stack from `docs/local-dev.md` (`supabase start`, `pnpm dev`) and the seed
+  credentials. Pass `--url` when the dev server is not on `localhost:5173`.
+
+- **Attach with `gh --attach`** (gh ≥ 2.99), never by committing images to the repo. A
+  `![alt](./before.png)` reference in the body file is rewritten to the uploaded asset, so a
+  before/after table works and the diff stays clean:
+
+  ```bash
+  gh pr comment 123 --body-file /tmp/evidence.md \
+    --attach /tmp/before.png --attach /tmp/after.png
+  ```
+
+- **A still is a state, not a motion.** An exit animation, a spring or a velocity handoff looks
+  identical in both captures; say so in the PR instead of implying the screenshots prove it.
 
 ## UML diagrams
 
@@ -410,7 +441,7 @@ which carries the same visual language, is available everywhere.
 - Components `PascalCase.jsx`; hooks `camelCase` with `use` prefix; utilities `camelCase`.
 - Conventional Commits. Feature branches from `main` (`feat/my-feature`). PRs stay ≤400 changed lines; bigger work ships as chained `-prN-` slices (precedent: `feat/hito-3-notifications` + children, `feat/ts-checkjs-baseline` + children). Dependent slices use GitHub's native stacks via the `chained-pr` skill (`gh stack`). Merge is always a human decision.
 - ESLint's `no-unused-vars` uses `varsIgnorePattern: '^[A-Z_]'`, so uppercase bindings (JSX components) are exempt from the unused check — don't "fix" that by renaming.
-- **CONTRIBUTING.md is stale**: it says `npm install`, `npm run lint`, and lists a `src/store/` Zustand layer. Ignore those; use pnpm and the layout above.
+- [CONTRIBUTING.md](CONTRIBUTING.md) documents the pnpm workflow and local setup.
 
 ## Delivery workflow (standing authorization)
 
