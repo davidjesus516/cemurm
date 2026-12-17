@@ -5,6 +5,7 @@
  * RUN (no npm script exists for this on purpose — package.json is outside the edit surface):
  *
  *     node scripts/build-docs-viewer.mjs
+ *     node scripts/build-docs-viewer.mjs --check   # verify without writing
  *
  * WHAT IT READS (everything in the output is derived at build time; no document prose is
  * hand-copied into the HTML):
@@ -14,7 +15,7 @@
  *   skills/cemurm-visual-system/assets/tokens.css the token layer: colours, radius, spacing,
  *                                                 elevation, motion
  *   skills/cemurm-visual-system/SKILL.md          the four-tier surface classification table
- *   docs/decisions.md                             ADR-001 … ADR-010, parsed into cards
+ *   docs/decisions.md                             Architecture decision records, parsed into cards
  *   src/                                          layer inventory + import evidence
  *   every .html file under docs/                 links to the existing visualizations
  *                                                 (docs/handbook.html itself is excluded)
@@ -31,6 +32,7 @@
 import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { argv } from 'node:process';
 
 /* ------------------------------------------------------------------ constants */
 
@@ -1945,7 +1947,10 @@ function buildHtml({ docs, viz, adrs, tokens, notes, tierTable, scan, docCount }
 `;
 }
 
-function main() {
+function main(args) {
+  const checking = args.length === 1 && args[0] === '--check';
+  if (args.length && !checking) fail('usage: node scripts/build-docs-viewer.mjs [--check]');
+
   const docNames = readdirSync(DOCS_DIR)
     .filter((name) => name.endsWith('.md'))
     .sort();
@@ -1964,6 +1969,13 @@ function main() {
   const scan = scanSrc();
 
   const html = buildHtml({ docs, viz, adrs, tokens, notes: tokens.notes, tierTable, scan, docCount: docs.length });
+  if (checking) {
+    if (!existsSync(OUT_FILE) || !readFileSync(OUT_FILE).equals(Buffer.from(html, 'utf8'))) {
+      fail('docs/handbook.html is missing or stale. Run node scripts/build-docs-viewer.mjs and review the diff.');
+    }
+    process.stdout.write('[build-docs-viewer] docs/handbook.html is current\n');
+    return;
+  }
   writeFileSync(OUT_FILE, html, 'utf8');
 
   const bytes = Buffer.byteLength(html, 'utf8');
@@ -1979,4 +1991,4 @@ function main() {
   );
 }
 
-main();
+main(argv.slice(2));
