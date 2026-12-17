@@ -149,3 +149,19 @@ producing a wrong diagram.
 - L3 (2026-11-03, consent reasoning): `scripts/proyecto-iv-proposal.json` is 708 lines extracted from `proyecto iv.docx`, which is not in the repo — nobody but the maintainer can verify the extraction, it embeds a third party's proposal text (including title options naming the Asociación Civil Voces que se Unen) into a public repository. Whether publication was consented to is a licensing question that must not block schema truth. The two GUIDE prose lines that mention the document ("…10 transacciones del Proyecto IV", "…7 transacciones…") are scope context naming provenance, not extracted content, and stay.
 - L4 (2026-11-03, verification on this slice): generator runs against the live local DB (migration `0045`) — 61 tablas, 8 dominios, 133 FK, 77 dibujadas (0 1:1 · 10 N:M · 67 1:N); two consecutive runs byte-identical (`762a7880…`); `DOMAINS`/`ENTITIES`/`GUIDE` literals hash-identical to the artifacts #424 shipped; full diff against #424's `docs/er-diagram.html` contains only annex removals; Playwright at 1280×720 — `#proposal` absent, guide opens, 61 cards, zero console errors. The reviewer's 🟡 #1 (body fan-in typo) lands corrected in the PR body: `song_versions` fan-in 5, `branches` 6. 🟡 #2 (`.mjs` outside `pnpm lint`) is PR #436, separate by the reviewer's own suggestion.
 - L5 (2026-11-03): the comment "reading 60 boxes" in the generator became count-neutral ("reading the boxes") — a hardcoded count in a comment goes stale on the next migration, which is the off-by-one the reviewer caught between body and artifact.
+- L6 (2026-12-07, review round 2 — `tasks` unclassified): the reviewer's generator run failed with
+  `Tablas sin dominio asignado en DOMAIN_OF: tasks`. Reproduced the cause rather than the symptom:
+  **no migration on this branch creates `public.tasks`** (`grep -rln 'create table.*tasks'
+  supabase/migrations/` → nothing; `information_schema.tables` → nothing), so the table exists only
+  in a database where #544's `0052_assignable_tasks.sql` has been applied. The generator introspects
+  the live database, so its input is somebody's DB state, not the branch's chain.
+  - Fix: `tasks: 'practice'` added to `DOMAIN_OF` next to the other collaboration tables, so the
+    generator is total over the table #544 will create instead of throwing on it.
+  - Verified with the table actually present: created a `tasks` of the same shape in the local DB,
+    ran the generator → `63 tablas · 8 dominios · 138 FK`, artifact contains
+    `{ id: 'tasks', num: 49, domain: 'practice', … }`; dropped the table, regenerated → the file
+    returns to byte `c2c29e98…`, exactly what this branch produced before the experiment.
+  - Therefore the regenerated artifact on this head still has **62 tables and no `tasks`**: that is
+    the branch's chain, and generating otherwise would make the file unreproducible from its own
+    commit. #544 must regenerate after it lands (a one-line note, not a hidden dependency).
+  - Two consecutive runs on the branch chain remain byte-identical (`c2c29e98…`).
