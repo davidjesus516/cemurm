@@ -217,7 +217,7 @@ TypeScript is **6.0.3** (downgraded from 7.0.2 for typescript-eslint compatibili
 
 ## SQL smoke tests (manual only)
 
-`scripts/smoke/*.sql` — **28 files**, from `0021-identity-account-lifecycle.sql` and `0021-plan-freeze.sql` through `0055-organization-modules.sql`.
+`scripts/smoke/*.sql` — **29 files**, from `0021-identity-account-lifecycle.sql` and `0021-plan-freeze.sql` through `0056-academic-periods.sql`.
 (earlier versions of this line said "6 files, `0023`–`0028`", then "16 files … through `0039`";
 re-count rather than trusting it).
 **The smoke filenames do not track the migration numbers.** `0021-plan-freeze.sql` covers
@@ -227,7 +227,7 @@ name is not a migration number, and `scripts/smoke/` sitting at `0021`/`0022` is
 that those migration slots are taken.
 
 What has a smoke: `0021` (both `0021-identity-account-lifecycle.sql` and `0021-plan-freeze.sql`), `0023`–`0033`, `0034`/`0035` (through the `0021`/`0022` files above),
-`0037`–`0039`, `0041`–`0046`, `0049`, `0050`, `0051`, `0054` and `0055`. What does not: `0001`–`0020`,
+`0037`–`0039`, `0041`–`0046`, `0049`, `0050`, `0051` and `0054`–`0056`. What does not: `0001`–`0020`,
 `0036_guardian_approve_public_sharing.sql` and `0040_fix_migration_chain_rls.sql`. They are **not**
 in CI and **not** wired to any pnpm script. The invocation
 exists in exactly one place in the repo, `odd/tasks/hito5-substitutions-and-coverage.md`:
@@ -249,9 +249,9 @@ docker exec -i supabase_db_cemurm psql -U postgres -d postgres -X -f - < scripts
 
 **Development uses local Supabase.** See [local development](docs/local-dev.md) for the stack and [deployment](docs/deployment.md) for the Vercel frontend, hosted Supabase and pending production work.
 
-Migrations: **51 files on this branch**, numbered `0001`–`0055`, with **`0022` a
-deliberate free gap** and **`0048` absent because open PR #460 claims it** (`0047` landed on `main`). `0054_public_arrangement_lineage.sql` landed in #613;
-this tree adds `0055_organization_modules.sql`. `0052` is claimed by open PR #544 and
+Migrations: **52 files on this branch**, numbered `0001`–`0056`, with **`0022` a
+deliberate free gap** and **`0048` absent because open PR #460 claims it** (`0047` landed on `main`). After `0054_public_arrangement_lineage.sql` (#613) and
+`0055_organization_modules.sql`, this tree adds `0056_academic_periods.sql`. `0052` is claimed by open PR #544 and
 `0053` by the `feat/home-nextgig-catalog` and `feat/home-quick-actions-2` branches. The `0020`–`0022` window closed when
 `0034_plan_freeze`
 (#192/#193) and `0035_projection` (#353) landed; `0036_guardian_approve_public_sharing.sql`
@@ -265,7 +265,7 @@ this tree adds `0055_organization_modules.sql`. `0052` is claimed by open PR #54
 (`0048_setlist_collaborator_read.sql`). #460, #544 and the `feat/home-nextgig-catalog` /
 `feat/home-quick-actions-2` branches are the slots in flight; a slot is consumed when the PR
 carrying it lands, which is the "free on `main` is not free for you" rule in
-the paragraph below happening live.
+the paragraph below happening live. The next append candidate across branches is `0059` (the H9 stack reserves `0056`–`0058`); re-check all branches and open PRs before claiming it.
 
 Re-count rather than trusting this paragraph: it has been wrong five times, most recently on
 2026-11-01, when it still said 38 files through `0040` with `0041` next, while `main` carried 43
