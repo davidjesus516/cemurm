@@ -1,0 +1,173 @@
+# Voces Que Se Unen — Levantamiento académico (cierre de información)
+
+**Scope:** H8 roles + H9–H13 / F3–F8 expansion. Source: community messages on academic
+process, events, and equipment loans, pasted verbatim by the maintainer in session, then
+closed topic-by-topic (14 topics) with the harness question tool.
+**Out of scope (S0):** finance/ERP — no fees, no scholarships, no payment status, no ticket
+sales, no sponsor/commercial management. ADR-012 is not reopened.
+
+## Specs
+
+**S0 — Finance out.** "nosotros no vamos a manejar finanzas, no estamos haciendo un erp asi
+que nada de eso entra como tal, queda fuera del alcance". Everything money-shaped from the
+source messages (payment agreements per chair, scholarship lists, payment-status lists,
+ticket sales for gala overflow, sponsor proposals, financial dashboard) is excluded.
+
+**S1 — Representative role.** "representante seria un rol que hay que estudiar pero el sistema
+ya debe poder tener la capacidad de crearlo como rol de solo lectura y seguimiento".
+Decision: new `representative` membership role, read-only over linked students only;
+many-to-many link via a detail table (representative_student links: one row per person↔
+student relation, with org/branch and creator). RLS grants access only where a link row
+exists. No write actions in this stage.
+
+**S2 — Admission formalization.** Stages: orientation/selection → registration in the
+institutional database → in-person formalization at the branch. Decided: paper contracts
+signed at the branch; administration uploads the scanned evidence attached to the enrollment
+with state registered/pending. No in-system digital signature.
+
+**S3 — Learning agreement.** "Tenemos diseñado un acuerdo de aprendizaje que aún no hemos
+logrado implementar formalmente… fechas, temáticas, actividades y ponderaciones". Decided:
+teacher publishes the agreement template per offering; the representative accepts from their
+own account; acceptance is recorded (who/when). A new version (changed dates/weightings)
+requires a new acceptance.
+
+**S4 — Pensum pairing (suggested, not blocking).** Specialty chair I–IV plus a general chair
+(Lenguaje Musical I–II, then Ensamble Musical I–II), 4 semester levels over 2 years.
+Enrolling in a specialty suggests its general chair for the level and warns if missing, but
+does not block. Multiple simultaneous specialties are allowed; the general chair for a level
+is taken only once. No per-chair payment (S0).
+
+**S5 — Age bands (hard rule).** "el grupo infantil (de 5 a 10 u 11 años) se mantiene
+separado, mientras que de los 12 años en adelante los alumnos pueden integrarse en grupos
+compartidos con jóvenes y adultos, sin segmentaciones intermedias". Enrollment that violates
+the band is refused.
+
+**S6 — Placement and optional sections.** Applicants with prior experience get a placement
+process ("evaluación o proceso de nivelación"). Decided: the placement result is recorded
+(assigned level/group, evaluator, date) and the enrollment is created already placed.
+Sections: capacity per offering is **optional** (default unlimited — today there are no large
+volumes); when a configured capacity fills, the system offers creating a new section, but
+never hard-blocks for lack of one. One teacher may teach several groups/chairs
+(teaching-assignments already covers this).
+
+**S7 — Periods: configurable, shared by default.** "Trabajamos por semestres, son 24
+semestres… terminamos el semestre hacemos una pausa de 1 mes y medio" — today all chairs and
+branches share the same dates, but tomorrow that may change or be shortened/extended.
+Decided: an academic period is an entity (name, start, end, draft/active/closed) with **no
+duration hardcoded**; all offerings inherit its dates by default; a branch/offering may
+override its own dates. Changing an active period is audited; a closed period freezes its
+history. The inter-semester pause is derived from the next period's start, not modeled.
+
+**S8 — Teacher availability: guide, not a cage.** Schedules are built beforehand from each
+teacher's declared weekly availability. Decided: the teacher declares availability blocks;
+the coordinator/scheduler has the final word. Scheduling outside declared availability warns
+and records who decided; it never blocks.
+
+**S9 — Evaluations.** Teacher autonomy over the evaluation schedule (cuts every 4–6 weeks);
+standard pattern "cuatro evaluaciones (cada cuatro semanas) con un valor de 25 puntos cada
+una… un total de 100 puntos"; minimum pass 65, below that the student repeats the chair.
+Decided: the academy defines a default template (e.g. 4×25) that each chair/offering may
+adjust; pass/fail is computed automatically (≥65 approved, <65 repeats, history kept) but
+the teacher may override the consequence with a written justification — the computed score
+is never edited, the override shows author and date.
+
+**S10 — Qualitative assessment.** Mixed quantitative+qualitative; direct observation,
+estimation scales, checklists; criteria such as performance, punctuality, home-study habit,
+instrumental execution, cleanliness of playing, technical precision. Decided: each
+evaluation carries rubric criteria with a valuation plus free teacher observation, stored in
+the student's history.
+
+**S11 — Attendance.** "cada profesor cuenta con su propia planilla de asistencia"; late
+arrivals are recorded with no sanctions; justifications are mostly informal today and
+strengthening them is a stated improvement goal. Decided: per-session present/late/absent
+by the teacher; unjustified by default; optional supporting document flips it to justified;
+the system surfaces patterns and imposes no automatic penalty.
+
+**S12 — Student follow-up record.** To record: difficulties, developed skills, points to
+improve, practice recommendations, general observations. Today this lives in daily practice,
+not in a standardized record. Decided: structured follow-up cards (strength, difficulty,
+improvement point, practice recommendation, general observation) on **one shared
+chronological history per student** across periods and teachers, filterable by
+chair/teacher; representatives read their linked students' history.
+
+**S13 — Cancelled sessions and schedule changes.** A teacher who suspends a session must
+make it up: online if families agree, or in-person on another day/room arranged with
+direction. Schedule changes are proposed to the group and subject to consensus. Decided:
+consensus happens outside the system (WhatsApp/branch, per S1 read-only); the system records
+the agreed outcome. A make-up session is a new session linked to the cancelled one, with
+modality (online/in-person) and place when applicable.
+
+**S14 — Trajectory changes.** Chair changes (small share), group/teacher changes (most often
+for schedule reasons), temporary pauses and definitive withdrawals (≈60–100 withdrawn, ≈10
+returned); keeping withdrawn students' history matters. Decided: transfers close the origin
+enrollment with a coded reason (schedule, style, specialty change…) and create the
+destination enrollment; never edit the old enrollment. Enrollment states: active, paused,
+withdrawn; re-entry creates a new enrollment for the same student with prior history intact.
+
+**S15 — Coordination reports (no finance).** Totals and filterable lists by branch, level,
+specialty, instrument and group. Special-condition students: decided as a minimal restricted
+marker ("requires adaptation" + short operational note, visible only to assigned teachers and
+direction) — no medical diagnoses in the system, tied to educational consent (F6).
+
+**S16 — Events and closing gala.** Planning starts with individual teacher meetings defining
+each student's repertoire; guidelines cap pieces and prioritize group pieces over long solo
+performances; today's format is the traditional academic showing, mid-term vision is
+show-type productions; semester closes with a gala of all students; passes per student
+control capacity (ticket **sales** excluded per S0). Sedes: Agua Blanca (main hall), El
+Palito (Iglesia Nueva Jerusalén), Durigua (concha acústica, Esc. Ramón Colmenares).
+Decided: each event declares format and guidelines; exceeding them warns, never blocks;
+gala passes are a per-student quota against the venue capacity.
+
+**S17 — Equipment loans, including third-party assets.** Own equipment plus collaborative
+loans from community/allies, usually free; transport between branches is arranged by the
+academy, which "asume la responsabilidad directa de la logística, el traslado seguro, el uso
+adecuado y la devolución oportuna"; damage during use (sound plant, JBL active speaker) has
+been repaired at the academy's expense. Decided: external assets carry lender (person or
+allied institution), destination branch and transport responsible; handover/return condition
+checklist; damage recorded as an incident with its resolution in text — no amounts (S0).
+
+**S18 — Communications and representative meetings.** Representatives can consult attendance,
+grades, progress, observations, schedules, activities and announcements; today everything
+runs through WhatsApp groups; periodic representative meetings are a stated gap. Decided:
+in-system announcements/notifications to linked representatives segmented by branch/group/
+student (WhatsApp stays an external informal channel, no integration this stage);
+representative meetings are events with invited representatives, attendance and a summary
+recorded by administration.
+
+## Tasks
+
+| ID | Spec | Route | Commit |
+|----|------|-------|--------|
+| T1 | S0–S18 | This ODD record | — (pending) |
+| T2 | S2, S4, S5, S6, S14 | Append scenarios to `features/education-enrollment.feature` | — (pending) |
+| T3 | S9, S10 | Append scenarios to `features/education-teaching-assignments.feature` | — (pending) |
+| T4 | S5, S11, S13, S7, S8 | New `features/education-sessions.feature` | — (pending) |
+| T5 | S1, S12 | New `features/education-followup.feature`; representative role reserved to H8 catalog task | — (pending) |
+| T6 | S17 | New `features/inventory-loans.feature` | — (pending) |
+| T7 | S15, S16, S18 | Events/gala/report rules recorded here for the events phase (no new feature file yet) | — (pending) |
+| T8 | all | Verify scenario counts and spec consistency | — (pending) |
+
+## Log
+
+**L1** (user): "vamos a revisar el trabajo del hito 7, dime de que va y que le falta" — then,
+after the F1-vs-roadmap-H7 review, the community messages on academic process/pensum,
+schedules, evaluations, events/galas, venues, sponsorships, and equipment loans were pasted
+verbatim in session as the information-gathering source for closing the expansion phases.
+
+**L2** (user decisions via harness questions, in order): finance out of scope (S0);
+representative as a to-be-studied read-only tracking role (S1); many-to-many link approved
+("si se escoge A de muchos a muchos se crea una tabla de detalle no? si es asi, si") with
+read-only permissions; paper formalization + uploaded evidence (S2); template + recorded
+acceptance (S3); pensum general suggested-with-warning, hard age rule, single general chair
+for double specialty (S4–S5); placement recorded, sections optional/non-rigid ("el sistema
+debe estar preparado para ese caso pero no debe ser tan rigido") (S6); fully configurable
+period with shared dates by default (S7, confirmed against the recommended model);
+availability as non-blocking guide with coordinator final word (S8); configurable 4×25
+template, automatic 65 pass/fail with teacher override justified (S9), rubric (S10);
+present/late/absent with optional recorded justification (S11); structured follow-up cards
+on a shared chronological history (S12); consensus outside the system with recorded outcome,
+online-or-in-person make-up (S13); transfers with reason and explicit pause/withdrawn/
+re-entry states (S14); filtered reports and minimal restricted condition marker (S15);
+guidelines-with-warnings and pass quotas without sales (S16); external lender assets with
+condition/incident record and no amounts (S17); in-system announcements (WhatsApp external)
+and representative meetings as events (S18). Recording choice: "ODD + ajustar features".
