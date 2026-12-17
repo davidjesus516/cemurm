@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   ArrowUpRight01Icon,
@@ -15,56 +15,7 @@ import FeedbackForm from '../features/feedback/components/FeedbackForm.jsx'
 import { CardNav } from '../features/design/components/cardNav.jsx'
 import { Toaster } from '@/components/ui/sonner'
 
-// The same thirteen destinations the flat nav carried, grouped into the three
-// cards the component draws. `href` stays the route: CardNav's own anchor is
-// replaced by `renderNavLink` below, and it reads this field.
-//
-// Coverage is 13/13 against the old `navLinks` — verified with a diff, not by
-// eye. Nothing was dropped and nothing was invented.
-//
-// ALL THREE SHARE `surface`. A three-step ramp (surface / elevated / hover)
-// gave each card its own weight, but the step from the bar's `base` up to
-// `surface` is small enough that the first card read as bare bar with text on
-// it. One fill for all three, plus the 1px `elevated` edge the card CSS now
-// carries, makes each of them unambiguously a card. Separation between them
-// comes from the 12px gap, which is what the gap is for.
-const NAV_CARDS = [
-  {
-    label: 'Play',
-    bgColor: 'surface',
-    textColor: 'text',
-    links: [
-      { label: 'Home', href: '/', ariaLabel: 'Go to Home' },
-      { label: 'Repertoire', href: '/songs', ariaLabel: 'Go to Repertoire' },
-      { label: 'Library', href: '/library', ariaLabel: 'Go to Library' },
-      { label: 'Setlists', href: '/setlists', ariaLabel: 'Go to Setlists' },
-      { label: 'Gigs', href: '/gigs', ariaLabel: 'Go to Gigs' },
-    ],
-  },
-  {
-    label: 'Band',
-    bgColor: 'surface',
-    textColor: 'text',
-    links: [
-      { label: 'Rehearsals', href: '/rehearsals', ariaLabel: 'Go to Rehearsals' },
-      { label: 'Bandmates', href: '/bandmates', ariaLabel: 'Go to Bandmates' },
-      { label: 'Organizations', href: '/organizations', ariaLabel: 'Go to Organizations' },
-      { label: 'Services', href: '/services', ariaLabel: 'Go to Services' },
-    ],
-  },
-  {
-    label: 'System',
-    bgColor: 'surface',
-    textColor: 'text',
-    links: [
-      { label: 'Moderation', href: '/moderation', ariaLabel: 'Go to Moderation' },
-      { label: 'Feedback Triage', href: '/feedback-triage', ariaLabel: 'Go to Feedback Triage' },
-      { label: 'Notifications', href: '/notifications', ariaLabel: 'Go to Notifications' },
-      { label: 'Settings', href: '/settings', ariaLabel: 'Go to Settings' },
-      { label: 'Storage', href: '/settings/storage', ariaLabel: 'Go to Storage' },
-    ],
-  },
-]
+import { ModuleNavContext } from './moduleRouting.jsx'
 
 /* eslint-disable react/prop-types */
 /**
@@ -124,6 +75,7 @@ function AppLayout() {
   // than a boolean so two opens in a row are two distinct changes.
   const [closeSignal, setCloseSignal] = useState(0)
   const orgName = useActiveOrgName()
+  const navCards = useContext(ModuleNavContext)
 
   async function handleSignOut() {
     await signOut()
@@ -248,7 +200,7 @@ function AppLayout() {
           </NavLink>
         }
         logoAlt="CEMURM"
-        items={NAV_CARDS}
+        items={navCards}
         className="app-nav"
         // No `ease` prop here. It used to be passed and the component stopped
         // destructuring it when the animation moved to CSS, so React was
