@@ -303,7 +303,7 @@ Solo las que bloquean algo concreto. El resto vive en el registro de decisiones.
 
 | # | Decisión | Bloquea | Estado |
 |---|---|---|---|
-| 1 | Resolución de permisos del contexto: claim de sesión o consulta por operación | H8 | **Abierta** — define el contrato de revocación |
+| 1 | Resolución de permisos del contexto: claim de sesión o consulta por operación | H8 | **Resuelta** — consulta por operación (2026-12-15). El catálogo rol→permiso se consulta contra DB en cada chequeo; revocación inmediata al cambiar membresía o rol; el rol `representative` (vínculo N:M) se resuelve por JOIN sin reemitir sesiones. El claim de JWT no se usa para decidir acceso. |
 | 2 | Nivel de configuración y herencia de evaluaciones | H11 | **Abierta** — define la clave del DDL |
 | 3 | Rol base: ¿editable, clonable o solo asignable? | H8 | **Abierta** |
 | 4 | Vínculo opcional persona musical ↔ registro académico | H9 | **Contradicha por el árbol** — ver abajo |
