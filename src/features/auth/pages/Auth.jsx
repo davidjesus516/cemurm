@@ -131,9 +131,11 @@ function Auth() {
   // The card is already mounted when the gate links to /auth with
   // `state.mode`, and a same-route navigation does not remount the page — so
   // the initial state alone would leave the visitor on Sign In after tapping
-  // "Create an account".
+  // "Create an account", and on Sign Up after tapping "Sign in". React to both
+  // directions, not only the signup one.
   useEffect(() => {
-    if (location.state?.mode === 'signup') setMode('signup')
+    const requested = location.state?.mode
+    if (requested === 'signup' || requested === 'signin') setMode(requested)
   }, [location.state?.mode])
 
   function toggleReveal(name) {
