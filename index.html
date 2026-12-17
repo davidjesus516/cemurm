@@ -8,19 +8,21 @@
          logo yet, and for why public/ is outside the visual gate's scan path
          (scripts/check-visual-contract.sh:202 sets SRC_DIR="src"). -->
     <link rel="icon" type="image/svg+xml" href="/mark.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 
     <!-- PWA installability (plan 7.5). theme-color is cem.base (#0f172a), the
          token body already paints, so the browser chrome matches the app with no
          new colour. apple-mobile-web-app-capable + the 180px icon are what iOS
          needs for the "Add to Home Screen" flow.
 
-         `viewport-fit=cover` is deliberately NOT set yet: with
-         black-translucent chrome it draws edge to edge, and nothing in the shell
-         offsets the bar by env(safe-area-inset-top) — .app-nav is absolutely
-         positioned at a fixed 2rem, so it would slide under the notch. Zoom is
-         left enabled on purpose. Covered by the shell window of the visual
-         refresh, where the nav gets the inset. -->
+         `viewport-fit=cover` is ON, because the install is standalone with
+         black-translucent chrome: the page then draws edge to edge and the
+         shell has to pay the inset back itself. It does, through
+         --cem-safe-top / --cem-safe-bottom (src/app/index.css): the nav's
+         padding-top, the spacer that reserves the bar's box, the footer's
+         bottom padding and the open panel's height clamp all add the inset.
+         With cover unset those env() values are 0, so a desktop is unchanged.
+         Zoom is left enabled on purpose. -->
     <link rel="manifest" href="/site.webmanifest" />
     <meta name="theme-color" content="#0f172a" />
     <meta name="apple-mobile-web-app-capable" content="yes" />

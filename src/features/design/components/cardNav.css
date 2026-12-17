@@ -538,8 +538,19 @@
   max-width: 80rem;
   margin: 0 auto;
   /* 2rem of air above the bar. `<main>` carries `pt-10` for the gap below it,
-     so the closed bar has clear space on BOTH sides of it. */
-  padding: 2rem 1rem 0;
+     so the closed bar has clear space on BOTH sides of it.
+
+     THE DEVICE GETS ITS INSET BACK. In the installed app the page draws under
+     the status bar / notch (`viewport-fit=cover`), so the bar's resting offset
+     is 2rem PLUS --cem-safe-top. The spacer above the bar in AppLayout carries
+     the same term; the two must move together or the page starts under a
+     floating bar. On a desktop the token is 0px and this is exactly 2rem. */
+  padding-top: calc(2rem + var(--cem-safe-top));
+  padding-bottom: 0;
+  /* Landscape: the cutout is on one side and this bar is full width, so the
+     1rem baseline becomes whichever is larger — the inset or the gutter. */
+  padding-left: max(1rem, var(--cem-safe-left));
+  padding-right: max(1rem, var(--cem-safe-right));
   box-sizing: border-box;
 }
 
