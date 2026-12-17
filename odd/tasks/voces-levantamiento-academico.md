@@ -18,7 +18,9 @@ ya debe poder tener la capacidad de crearlo como rol de solo lectura y seguimien
 Decision: new `representative` membership role, read-only over linked students only;
 many-to-many link via a detail table (representative_student links: one row per person↔
 student relation, with org/branch and creator). RLS grants access only where a link row
-exists. No write access to the academic record in this stage: the representative's only actions are reading linked students' records and recording acceptance of the learning agreement (S3) as an append-only acknowledgement (who/when). They cannot attach justification documents or justify absences — the session's teacher does both — and seeing an absence's state never grants access to its attached document, which only that teacher and direction can open.
+exists. The only write is an append-only acknowledgement of the learning agreement (S3).
+Representatives cannot attach medical reports or mark absences justified (S11). They see
+only whether an absence is justified or unjustified, never the report itself.
 
 **S2 — Admission formalization.** Stages: orientation/selection → registration in the
 institutional database → in-person formalization at the branch. Decided: paper contracts
@@ -28,8 +30,9 @@ with state registered/pending. No in-system digital signature.
 **S3 — Learning agreement.** "Tenemos diseñado un acuerdo de aprendizaje que aún no hemos
 logrado implementar formalmente… fechas, temáticas, actividades y ponderaciones". Decided:
 teacher publishes the agreement template per offering; the representative accepts from their
-own account; acceptance is recorded (who/when). A new version (changed dates/weightings)
-requires a new acceptance. Acceptance is an acknowledgement record (who/when), not write access to the academic record (see S1).
+own account. Each acceptance adds an acknowledgement of that version with who accepted and
+when; it cannot be edited or change the agreement or academic record. A new version (changed
+dates/weightings) requires a new acceptance rather than replacing the previous one (see S1).
 
 **S4 — Pensum pairing (suggested, not blocking).** Specialty chair I–IV plus a general chair
 (Lenguaje Musical I–II, then Ensamble Musical I–II), 4 semester levels over 2 years.
@@ -45,10 +48,10 @@ the band is refused.
 **S6 — Placement and optional sections.** Applicants with prior experience get a placement
 process ("evaluación o proceso de nivelación"). Decided: the placement result is recorded
 (assigned level/group, evaluator, date) and the enrollment is created already placed.
-Sections: capacity per offering is **optional** (default unlimited — today there are no large
-volumes); when a configured capacity fills, the system offers creating a new section, but
-never hard-blocks for lack of one. One teacher may teach several groups/chairs
-(teaching-assignments already covers this). Covered by capacity scenarios in `education-enrollment.feature`: no default limit, and a configured limit reached proposes a new section without blocking the enrolment.
+Sections are **unlimited by default**. When a section reaches its configured limit, the
+system proposes opening a new section instead of rejecting the enrolment; enrolment can be
+completed once the new section is opened. Both cases are in `education-enrollment.feature`.
+One teacher may teach several groups/chairs (`education-teaching-assignments.feature`).
 
 **S7 — Periods: configurable, shared by default.** "Trabajamos por semestres, son 24
 semestres… terminamos el semestre hacemos una pausa de 1 mes y medio" — today all chairs and
@@ -69,7 +72,10 @@ una… un total de 100 puntos"; minimum pass 65, below that the student repeats 
 Decided: the academy defines a default template (e.g. 4×25) that each chair/offering may
 adjust; pass/fail is computed automatically (≥65 approved, <65 repeats, history kept) but
 the teacher may override the consequence with a written justification — the computed score
-is never edited, the override shows author and date. The override is recorded by the teacher before the period closes; after closure the result is frozen and an exception is only possible as a separate audited decision by direction, which never rewrites the closed result or its computed score.
+is never edited. The teacher records the override before closure; the consequence,
+justification, author and date freeze with the computed score in the result and its snapshot.
+After closure, teacher edits are refused. Only direction may record a separate audited
+exception with justification, author and date, leaving the frozen result and snapshot intact.
 
 **S10 — Qualitative assessment.** Mixed quantitative+qualitative; direct observation,
 estimation scales, checklists; criteria such as performance, punctuality, home-study habit,
@@ -80,8 +86,10 @@ the student's history.
 **S11 — Attendance.** "cada profesor cuenta con su propia planilla de asistencia"; late
 arrivals are recorded with no sanctions; justifications are mostly informal today and
 strengthening them is a stated improvement goal. Decided: per-session present/late/absent
-by the teacher; unjustified by default; optional supporting document flips it to justified;
-the system surfaces patterns and imposes no automatic penalty. The session's teacher attaches the supporting document and marks the absence justified; that document is visible only to the teacher and direction, while representatives see only the justified/unjustified state.
+by the teacher; absences are unjustified by default. Only the session's teacher or the
+academic administrator responsible for the session (direction) can mark an absence justified
+and attach or open its supporting report. Representatives see only the justified/unjustified
+state (S1). The system surfaces patterns and imposes no automatic penalty.
 
 **S12 — Student follow-up record.** To record: difficulties, developed skills, points to
 improve, practice recommendations, general observations. Today this lives in daily practice,
@@ -173,3 +181,12 @@ condition/incident record and no amounts (S17); in-system announcements (WhatsAp
 and representative meetings as events (S18). Recording choice: "ODD + ajustar features".
 
 **L3** (review adjustments, 2026-12-13): davidjesus516 requested changes on #622 — (1) representative permissions clarified across sessions/followup (S1, S3, S11): read-only plus agreement acknowledgement; the teacher attaches evidence and justifies; justification documents stay closed to representatives. (2) Teacher exception timing defined (S9): override before closure by the teacher; after closure, a separate audited exception by direction, computed score intact. (3) Optional section capacity (S6) now covered by scenarios in `education-enrollment.feature`. No implementation in this PR; tracking in `odd/tasks/cerrar-pendientes-prs.md`.
+
+**L4** (incremental #622 review adjustments, based on `b30c6a1`): S1/S3/S11 now distinguish
+attendance status from report access, deny both representative attendance writes, and keep
+agreement acceptance append-only. S9 now covers the frozen snapshot and refusal of a teacher
+edit after closure; direction's separate audited decision is preserved. S6 clarifies the
+existing two capacity scenarios without adding duplicates. The count gate measured 53 feature
+files and 845 scenarios (up from 844), then passed after both documented counts were updated.
+`pnpm test:gherkin` passed (44 tests in 5 files). It targets `src/test/gherkin`, not these
+`.feature` files; the academic scenarios were checked as specifications, not executed.

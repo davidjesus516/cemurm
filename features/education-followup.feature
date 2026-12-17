@@ -29,7 +29,7 @@ Feature: Education Follow-Up, Student History and Representatives
     And she is linked to her children Lucia and Tomas
     When Maria opens her linked students
     Then she sees Lucia's and Tomas's attendance, grades, progress and follow-up cards
-    And an absence shows to her as justified or unjustified, with its attached document closed
+    And an absence shows to her as justified or unjustified, but she cannot view or download any attached report
     And she cannot open any other student's record
 
   Scenario: Two representatives can follow the same student independently
@@ -39,16 +39,20 @@ Feature: Education Follow-Up, Student History and Representatives
 
   Scenario: A representative cannot write in the academic record
     Given Maria is linked to Lucia as a representative
-    When she tries to change a grade, edit a follow-up card, move a session or attach a justification document to an absence
-    Then every one of those requests is refused
-    And Lucia's record is unchanged
+    And Lucia has an unjustified absence with no report attached
+    When Maria tries to change a grade, edit a follow-up card or move a session
+    And she separately tries to attach a medical report and to mark the absence justified without attaching a report
+    Then each request is refused immediately
+    And Lucia's record is unchanged: the absence still reads unjustified and no report was attached
 
-  Scenario: Accepting the learning agreement is an acknowledgement, not a write
+  Scenario: Accepting the learning agreement is the representative's only write
     Given Maria is linked to Lucia as a representative
     And the "Piano I" learning agreement awaits acceptance
     When Maria accepts it from her own account
-    Then the acceptance is recorded with her name and date
-    And the agreement's content and Lucia's record are unchanged by the acceptance
+    Then an acknowledgement is added for that version with her name and date
+    And neither the agreement's content nor Lucia's academic record changes
+    When Maria tries to edit her acknowledgement
+    Then the request is refused and the original name and date remain unchanged
 
   ──────────────────────────────────────────────
   COORDINATION MARKER (S15)

@@ -145,13 +145,20 @@ Feature: Education Teaching Assignments
     When Pedro overrides the not-approved consequence with that written justification
     Then the total still reads 55
     And the chair consequence reads approved by override, with Pedro's justification, name and date attached
+    When the period closes
+    Then the result and its snapshot freeze the total of 55 and the approved-by-override consequence with its justification, author and date
+
+  Scenario: A teacher cannot edit an evaluation result after closure
+    Given Tomas's total of 55 closed as not approved in "Lenguaje Musical I" and was captured in the period snapshot
+    When Pedro tries to change that closed result to approved by override with a written justification
+    Then the request is refused and no exception is recorded
+    And the frozen score and consequence still read 55 and not approved in both the result and its snapshot
 
   Scenario: After closure an exception is a separate audited decision, never an edit
     Given Tomas's total of 55 closed as not approved when the period of "Lenguaje Musical I" closed
     When direction records a post-closure exception with written justification
-    Then the closed result still reads 55 and not approved
+    Then the closed result and its snapshot still read 55 and not approved
     And a separate exception record carries the excepted consequence with its justification, author and date
-    And the closed result itself is never rewritten
 
   Scenario: Each evaluation carries a qualitative rubric beside its score
     Given Pedro grades Lucia's second evaluation of "Piano I"

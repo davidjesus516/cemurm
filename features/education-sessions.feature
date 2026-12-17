@@ -52,14 +52,19 @@ Feature: Education Sessions, Attendance and Make-Up Classes
     Then the three late marks are visible
     And no score was deducted for them
 
-  Scenario: An absence is justified by the teacher when a document backs it
-    Given Tomas was absent from the Friday session of "Lenguaje Musical I"
-    Then his absence reads unjustified
-    When Pedro, his teacher, attaches the medical report the family presented for that day
-    Then the absence reads justified and the report stays attached to it
-    And the report can be opened only by Pedro and direction
+  Scenario Outline: The session teacher or academic direction records an absence justification
+    Given Tomas was absent from Pedro's Friday session of "Lenguaje Musical I"
+    And Tomas's linked representative sees that the absence is unjustified
+    When <actor> attaches the family's medical report and marks the absence justified
+    Then the absence reads justified and the justification shows who recorded it and when
+    And the family's report stays attached and can be opened only by Pedro and the academic administrator responsible for the session
     And Tomas's representative sees the justified state but cannot open the report
     And no sanction or block follows automatically from either state
+
+    Examples:
+      | actor                                                  |
+      | Pedro, the session teacher                             |
+      | the academic administrator responsible for the session |
 
   ──────────────────────────────────────────────
   SUSPENDED SESSIONS AND MAKE-UPS (S13)
