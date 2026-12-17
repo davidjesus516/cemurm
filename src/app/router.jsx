@@ -53,6 +53,7 @@ const GigDetail = lazy(() => import('../features/gigs/pages/GigDetail.jsx'))
 const Bandmates = lazy(() => import('../features/bandmates/pages/Bandmates.jsx'))
 const Organizations = lazy(() => import('../features/orgs/pages/Organizations.jsx'))
 const OrganizationMembers = lazy(() => import('../features/orgs/pages/OrganizationMembers.jsx'))
+const OrganizationModuleSettings = lazy(() => import('../features/orgs/pages/OrganizationModuleSettings.jsx'))
 const Services = lazy(() => import('../features/services/pages/Services.jsx'))
 const ServiceDetail = lazy(() => import('../features/services/pages/ServiceDetail.jsx'))
 const SubstitutionAssignment = lazy(() => import('../features/services/pages/SubstitutionAssignment.jsx'))
@@ -176,6 +177,10 @@ const routes = [
               { path: '/settings', element: defer(<Settings />) },
               { path: '/settings/accounts', element: defer(<AccountSettings />) },
               { path: '/settings/storage', element: defer(<Storage />) },
+              {
+                element: <RequireOrgOwner />,
+                children: [{ path: '/settings/organization', element: defer(<OrganizationModuleSettings />) }],
+              },
               { path: '/analytics', element: defer(<Analytics />) },
               { path: '/analytics/organization', element: defer(<OrgAnalytics />) },
               { path: '/analytics/repertoire', element: defer(<RepertoireInsights />) },
