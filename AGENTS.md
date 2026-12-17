@@ -249,9 +249,9 @@ docker exec -i supabase_db_cemurm psql -U postgres -d postgres -X -f - < scripts
 
 **Development uses local Supabase.** See [local development](docs/local-dev.md) for the stack and [deployment](docs/deployment.md) for the Vercel frontend, hosted Supabase and pending production work.
 
-Migrations: **54 files on this branch**, numbered `0001`–`0058`, with **`0022` a
+Migrations: **55 files on this branch**, numbered `0001`–`0059`, with **`0022` a
 deliberate free gap** and **`0048` absent because open PR #460 claims it** (`0047` landed on `main`). After `0054_public_arrangement_lineage.sql` (#613) and
-`0055_organization_modules.sql`, this tree adds `0058_education_course_offerings.sql`. `0052` is claimed by open PR #544 and
+`0055_organization_modules.sql`, this tree adds `0059_education_enrollments.sql`. `0052` is claimed by open PR #544 and
 `0053` by the `feat/home-nextgig-catalog` and `feat/home-quick-actions-2` branches. The `0020`–`0022` window closed when
 `0034_plan_freeze`
 (#192/#193) and `0035_projection` (#353) landed; `0036_guardian_approve_public_sharing.sql`
@@ -265,7 +265,7 @@ deliberate free gap** and **`0048` absent because open PR #460 claims it** (`004
 (`0048_setlist_collaborator_read.sql`). #460, #544 and the `feat/home-nextgig-catalog` /
 `feat/home-quick-actions-2` branches are the slots in flight; a slot is consumed when the PR
 carrying it lands, which is the "free on `main` is not free for you" rule in
-the paragraph below happening live. The next append candidate across branches is `0059` (the H9 stack reserves `0056`–`0058`); re-check all branches and open PRs before claiming it.
+the paragraph below happening live. The next append candidate across branches is `0061` (the H9 stack reserves `0056`–`0060`); re-check all branches and open PRs before claiming it.
 
 Re-count rather than trusting this paragraph: it has been wrong five times, most recently on
 2026-11-01, when it still said 38 files through `0040` with `0041` next, while `main` carried 43
