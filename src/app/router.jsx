@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { DesignPageSkeleton } from '../features/design/components/skeleton.jsx'
 import AppLayout from './AppLayout.jsx'
+import { academicDashboardPath, academicPeriodsPath } from '../features/education/academicPeriodAccess.js'
 import {
   RedirectIfAuthed,
   RequireAuth,
@@ -52,6 +53,9 @@ const GigDetail = lazy(() => import('../features/gigs/pages/GigDetail.jsx'))
 const Bandmates = lazy(() => import('../features/bandmates/pages/Bandmates.jsx'))
 const Organizations = lazy(() => import('../features/orgs/pages/Organizations.jsx'))
 const OrganizationMembers = lazy(() => import('../features/orgs/pages/OrganizationMembers.jsx'))
+const AcademicLayout = lazy(() => import('../features/education/AcademicLayout.jsx'))
+const AcademicDashboard = lazy(() => import('../features/education/pages/AcademicDashboard.jsx'))
+const AcademicPeriods = lazy(() => import('../features/education/pages/AcademicPeriods.jsx'))
 const Services = lazy(() => import('../features/services/pages/Services.jsx'))
 const ServiceDetail = lazy(() => import('../features/services/pages/ServiceDetail.jsx'))
 const SubstitutionAssignment = lazy(() => import('../features/services/pages/SubstitutionAssignment.jsx'))
@@ -135,6 +139,21 @@ const router = createBrowserRouter([
         ],
       },
     ],
+  },
+  // Academia is a sibling workspace, not a destination inside the music shell.
+  {
+    element: defer(<RequireAuth />),
+    children: [{
+      element: defer(<RequireGuardianConsent />),
+      children: [{
+        path: academicDashboardPath,
+        element: defer(<AcademicLayout />),
+        children: [
+          { index: true, element: defer(<AcademicDashboard />) },
+          { path: academicPeriodsPath, element: defer(<AcademicPeriods />) },
+        ],
+      }],
+    }],
   },
   {
     element: <AppLayout />,

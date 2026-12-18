@@ -30,43 +30,23 @@
 // The hook is deliberately fail-soft: a read error or a logged-out session
 // resolves to an empty string, and the caller renders nothing. A nav bar is not
 // the place to surface an org lookup failure.
-import { useEffect, useState } from 'react'
+import { useResource } from '../../components/ui/use-resource'
 import { getMyOrganizations } from '../../data/repositories/orgRepertoire.js'
 import { useAuth } from '../../app/providers/useAuth.jsx'
+
+export function useOrganizationNav() {
+  const { user } = useAuth()
+  // A user change invalidates in-flight and settled data; signed out never reads.
+  const { data } = useResource(async () => user ? getMyOrganizations() : [], [user])
+  const memberships = data ?? []
+  const active = memberships.find(m => m.status === 'active' && m.org)
+  return { orgName: active?.org?.name ?? '', memberships }
+}
 
 /**
  * @returns {string} the active organisation's name, or '' when there is none,
  *   none is readable, or the user is signed out.
  */
 export function useActiveOrgName() {
-  const { user } = useAuth()
-  const [orgName, setOrgName] = useState('')
-
-  useEffect(() => {
-    // Signed out: no read, and anything already resolved is cleared so a
-    // sign-out does not leave the previous user's organisation on screen.
-    if (!user) {
-      setOrgName('')
-      return undefined
-    }
-
-    let cancelled = false
-    getMyOrganizations()
-      .then((memberships) => {
-        if (cancelled) return
-        const active = (memberships || []).find(m => m.status === 'active' && m.org)
-        setOrgName(active?.org?.name ?? '')
-      })
-      .catch(() => {
-        // Fail-soft on purpose: see the file header. An unreadable org name
-        // hides one label; it must not take the nav down with it.
-        if (!cancelled) setOrgName('')
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [user])
-
-  return orgName
+  return useOrganizationNav().orgName
 }
