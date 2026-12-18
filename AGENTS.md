@@ -217,7 +217,7 @@ TypeScript is **6.0.3** (downgraded from 7.0.2 for typescript-eslint compatibili
 
 ## SQL smoke tests (manual only)
 
-`scripts/smoke/*.sql` — **32 files**, from `0021-identity-account-lifecycle.sql` and `0021-plan-freeze.sql` through `0060-education-enrollment.sql`.
+`scripts/smoke/*.sql` — **33 files**, from `0021-identity-account-lifecycle.sql` and `0021-plan-freeze.sql` through `0061-academic-period-integrity.sql`.
 (earlier versions of this line said "6 files, `0023`–`0028`", then "16 files … through `0039`";
 re-count rather than trusting it).
 **The smoke filenames do not track the migration numbers.** `0021-plan-freeze.sql` covers
@@ -227,7 +227,7 @@ name is not a migration number, and `scripts/smoke/` sitting at `0021`/`0022` is
 that those migration slots are taken.
 
 What has a smoke: `0021` (both `0021-identity-account-lifecycle.sql` and `0021-plan-freeze.sql`), `0023`–`0033`, `0034`/`0035` (through the `0021`/`0022` files above),
-`0037`–`0039`, `0041`–`0046`, `0049`, `0050`, `0051` and `0054`–`0058` and `0060`. What does not: `0001`–`0020`,
+`0037`–`0039`, `0041`–`0046`, `0049`, `0050`, `0051` and `0054`–`0058`, `0060` and `0061`. What does not: `0001`–`0020`,
 `0036_guardian_approve_public_sharing.sql` and `0040_fix_migration_chain_rls.sql`. They are **not**
 in CI and **not** wired to any pnpm script. The invocation
 exists in exactly one place in the repo, `odd/tasks/hito5-substitutions-and-coverage.md`:
@@ -238,6 +238,7 @@ docker exec -i supabase_db_cemurm psql -U postgres -d postgres -X -f - < scripts
 ```
 
 - **Exception: `0054-public-arrangement-lineage.sql` is transaction-only and always rolls back; run against a migrated seeded database without resetting the user's stack.**
+- **Exception: `0061-academic-period-integrity.sql` is transaction-only and always rolls back; run against a migrated disposable database with `ON_ERROR_STOP`.**
 - **Other smokes: fresh `supabase db reset` before every run. Single run only — not idempotent.** There is no transaction wrapper, so scripts commit their writes. Re-running without a reset produces false PASS/FAIL.
 - Pass `-v ON_ERROR_STOP=1` or a failure mid-file won't halt.
 - `supabase db query` cannot run these (single-statement only). The container name `supabase_db_cemurm` comes from `project_id = "cemurm"` in `supabase/config.toml`.
@@ -249,9 +250,9 @@ docker exec -i supabase_db_cemurm psql -U postgres -d postgres -X -f - < scripts
 
 **Development uses local Supabase.** See [local development](docs/local-dev.md) for the stack and [deployment](docs/deployment.md) for the Vercel frontend, hosted Supabase and pending production work.
 
-Migrations: **56 files on this branch**, numbered `0001`–`0060`, with **`0022` a
-deliberate free gap** and **`0048` absent because open PR #460 claims it** (`0047` landed on `main`). After `0054_public_arrangement_lineage.sql` (#613) and
-`0055_organization_modules.sql`, this tree adds `0060_education_enrollment_rpcs.sql`. `0052` is claimed by open PR #544 and
+Migrations: **57 files on this branch**, numbered `0001`–`0061`, with **`0022` a
+deliberate free gap** and **`0048` absent because open PR #460 claims it** (`0047` landed on `main`). This tree adds `0061_academic_period_integrity.sql`
+after `0060_education_enrollment_rpcs.sql`. `0052` is claimed by open PR #544 and
 `0053` by the `feat/home-nextgig-catalog` and `feat/home-quick-actions-2` branches. The `0020`–`0022` window closed when
 `0034_plan_freeze`
 (#192/#193) and `0035_projection` (#353) landed; `0036_guardian_approve_public_sharing.sql`
@@ -265,7 +266,7 @@ deliberate free gap** and **`0048` absent because open PR #460 claims it** (`004
 (`0048_setlist_collaborator_read.sql`). #460, #544 and the `feat/home-nextgig-catalog` /
 `feat/home-quick-actions-2` branches are the slots in flight; a slot is consumed when the PR
 carrying it lands, which is the "free on `main` is not free for you" rule in
-the paragraph below happening live. The next append candidate across branches is `0061` (the H9 stack reserves `0056`–`0060`); re-check all branches and open PRs before claiming it.
+the paragraph below happening live. The next append candidate across branches is `0062` (the H9 stack reserves `0056`–`0061`); re-check all branches and open PRs before claiming it.
 
 Re-count rather than trusting this paragraph: it has been wrong five times, most recently on
 2026-11-01, when it still said 38 files through `0040` with `0041` next, while `main` carried 43
