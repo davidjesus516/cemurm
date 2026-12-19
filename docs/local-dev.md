@@ -1,6 +1,6 @@
 # CEMURM — Local Development (Supabase stack)
 
-Development uses a **local Supabase stack** (PostgreSQL 17, GoTrue auth, owner-scoped RLS). Production runs on Vercel against hosted Supabase; the deployment record is in PR #595. This guide covers the local stack only.
+Development uses a **local Supabase stack** (PostgreSQL 17, GoTrue Auth and RLS). The local commands and seeded accounts in this guide target the local project. Vercel and hosted Supabase serve the [deployed environment](deployment.md).
 
 ## Prerequisites
 
@@ -22,9 +22,8 @@ Boots Postgres (+ Auth) on the local ports and applies `supabase/migrations/` + 
 supabase db reset
 ```
 
-Re-applies the whole chain in `supabase/migrations/` in filename order — **48 files, `0001`–`0051`**, with `0022` a deliberate free gap — and then `seed.sql`, from scratch. Use when migrations changed or state is dirty.
-
-Do not hand-roll this. Dropping only `public` leaves `profiles` empty: the seed inserts users with `on conflict do nothing`, so the `0006` trigger never fires and its `update profiles …` matches zero rows. The full post-mortem is in `docs/master-plan.md` §2.
+Recreates the local database, reapplies every migration in `supabase/migrations/` in filename
+order, then runs `supabase/seed.sql`. Use when migrations changed or local state is dirty.
 
 ## Seed identities
 
@@ -202,7 +201,7 @@ select 'http://localhost:5173/guardian/confirm?user=' || user_id
   from public.guardian_consents where status = 'pending';
 ```
 
-The revoke link needs the witness as well — 0017's `revoke_guardian_consent` requires the guardian's email next to the token, so the emailed link carries `&email=<guardian_email>`. Both pages (`src/features/auth/pages/GuardianConfirm.jsx`, `GuardianApprove.jsx`) strip the whole query string out of browser history the moment they read it, and neither auto-confirms on load: a mail-client link scanner would otherwise spend the one-shot capability.
+The revoke link needs the witness as well — 0017's `revoke_guardian_consent` requires the guardian's email next to the token, so the emailed link carries `&email=<guardian_email>`. Both pages ([GuardianConfirm.jsx](../src/features/auth/pages/GuardianConfirm.jsx) and [GuardianApprove.jsx](../src/features/auth/pages/GuardianApprove.jsx)) strip the whole query string out of browser history the moment they read it, and neither auto-confirms on load: a mail-client link scanner would otherwise spend the one-shot capability.
 
 ## Feedback → GitHub issue (`feedback-to-issue`)
 
