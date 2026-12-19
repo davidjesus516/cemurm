@@ -4,16 +4,18 @@ import {
   ArrowUpRight01Icon,
   Building03Icon,
   Chat01Icon,
+  GraduationScrollIcon,
   Logout01Icon,
   User02Icon,
 } from '@hugeicons/core-free-icons'
 import { HugeiconsIcon } from '@hugeicons/react'
 import { useAuth } from './providers/useAuth.jsx'
 import { useNotifications } from '../hooks/shared/useNotifications.js'
-import { useActiveOrgName } from '../hooks/shared/useActiveOrgName.js'
+import { useOrganizationNav } from '../hooks/shared/useActiveOrgName.js'
 import FeedbackForm from '../features/feedback/components/FeedbackForm.jsx'
 import { CardNav } from '../features/design/components/cardNav.jsx'
 import { Toaster } from '@/components/ui/sonner'
+import { academicDashboardPath, eligiblePeriodOrganizations } from '../features/education/academicPeriodAccess.js'
 
 // The same thirteen destinations the flat nav carried, grouped into the three
 // cards the component draws. `href` stays the route: CardNav's own anchor is
@@ -123,7 +125,8 @@ function AppLayout() {
   // Feedback dialog). Passed to CardNav as `closeSignal`; it is a counter rather
   // than a boolean so two opens in a row are two distinct changes.
   const [closeSignal, setCloseSignal] = useState(0)
-  const orgName = useActiveOrgName()
+  const { orgName, memberships } = useOrganizationNav()
+  const hasAcademicAccess = eligiblePeriodOrganizations(memberships).length > 0
 
   async function handleSignOut() {
     await signOut()
@@ -207,6 +210,13 @@ function AppLayout() {
       )}
 
       <span className="nav-user-push" />
+
+      {hasAcademicAccess && (
+        <NavLink to={academicDashboardPath} className="nav-user-button">
+          <HugeiconsIcon icon={GraduationScrollIcon} size={16} className="nav-user-icon" aria-hidden="true" />
+          Academia
+        </NavLink>
+      )}
 
       <button type="button" className="nav-user-button" onClick={openFeedback}>
         <HugeiconsIcon icon={Chat01Icon} size={16} className="nav-user-icon" aria-hidden="true" />
