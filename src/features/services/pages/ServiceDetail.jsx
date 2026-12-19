@@ -32,6 +32,8 @@ import {
   respondSubstitutionOfflineAware,
 } from '../../../data/repositories/substitutions.js'
 import { ServiceStatusBadge, formatServiceWhen } from './Services.jsx'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { useConfirm } from '../../../hooks/shared/useConfirm.js'
 
 const btn = 'rounded-md px-3 py-1.5 text-sm font-medium'
 const primaryShort = `${btn} bg-cem-amber text-cem-base hover:bg-cem-amber/90 disabled:opacity-60`
@@ -166,35 +168,45 @@ function SwapSongForm({ serviceId, blockId, song, songs, onDone }) {
   const [newSongId, setNewSongId] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const { requestConfirm, confirmProps } = useConfirm()
 
-  async function handleSwap(e) {
+  function handleSwap(e) {
     e.preventDefault()
     if (!newSongId) return
     const next = songs.find((s) => s.id === newSongId)
-    if (!window.confirm(
-      `Replace "${song.title || 'this song'}" with "${next?.title || 'the selected song'}"?`,
-    )) return
-    setBusy(true)
-    try {
-      await swapBlockSong({ serviceId, blockId, oldSongId: song.songId, newSongId })
-      setError('')
-      setNewSongId('')
-      onDone()
-    } catch (err) { setError(err.message) } finally { setBusy(false) }
+    requestConfirm({
+      title: 'Swap song',
+      description: `Replace "${song.title || 'this song'}" with "${next?.title || 'the selected song'}"?`,
+      action: 'Swap',
+      actionVariant: 'default',
+      cancelLabel: 'Cancel',
+      onAction: async () => {
+        setBusy(true)
+        try {
+          await swapBlockSong({ serviceId, blockId, oldSongId: song.songId, newSongId })
+          setError('')
+          setNewSongId('')
+          onDone()
+        } catch (err) { setError(err.message) } finally { setBusy(false) }
+      },
+    })
   }
 
   return (
-    <form onSubmit={handleSwap} className="flex flex-wrap items-center gap-2">
-      <select value={newSongId} onChange={(e) => setNewSongId(e.target.value)} disabled={busy}
-        className={`${miniInputClass} w-auto`}>
-        <option value="">Swap song…</option>
-        {songs.filter((s) => s.id !== song.songId).map((s) => (
-          <option key={s.id} value={s.id}>{s.title}</option>
-        ))}
-      </select>
-      <button type="submit" disabled={busy || !newSongId} className={miniBtnClass}>Swap</button>
-      {error && <span className="text-xs text-cem-text">{error}</span>}
-    </form>
+    <>
+      <form onSubmit={handleSwap} className="flex flex-wrap items-center gap-2">
+        <select value={newSongId} onChange={(e) => setNewSongId(e.target.value)} disabled={busy}
+          className={`${miniInputClass} w-auto`}>
+          <option value="">Swap song…</option>
+          {songs.filter((s) => s.id !== song.songId).map((s) => (
+            <option key={s.id} value={s.id}>{s.title}</option>
+          ))}
+        </select>
+        <button type="submit" disabled={busy || !newSongId} className={miniBtnClass}>Swap</button>
+        {error && <span className="text-xs text-cem-text">{error}</span>}
+      </form>
+      {confirmProps && <ConfirmDialog {...confirmProps} />}
+    </>
   )
 }
 
@@ -284,6 +296,7 @@ function BlockCard({ block, service, assignments, members, setlists, songs, isLe
   const [editOpen, setEditOpen] = useState(false)
   const [draft, setDraft] = useState({ name: '', timeBudget: '', startOffsetMinutes: '', setlistId: '' })
   const [error, setError] = useState('')
+  const { requestConfirm, confirmProps } = useConfirm()
 
   function openEdit() {
     setDraft({
@@ -318,21 +331,35 @@ function BlockCard({ block, service, assignments, members, setlists, songs, isLe
     } catch (err) { setError(err.message) }
   }
 
-  async function handleDelete() {
-    if (!window.confirm(`Delete block "${block.name}"?`)) return
-    try {
-      await deleteBlock(block.id)
-      onChanged()
-    } catch (err) { setError(err.message) }
+  function handleDelete() {
+    requestConfirm({
+      title: 'Delete block',
+      description: `Delete block "${block.name}"?`,
+      action: 'Delete',
+      cancelLabel: 'Cancel',
+      onAction: async () => {
+        try {
+          await deleteBlock(block.id)
+          onChanged()
+        } catch (err) { setError(err.message) }
+      },
+    })
   }
 
-  async function handleUnassign(assignment) {
-    if (!window.confirm(`Remove ${assignment.memberName || 'this member'} from "${block.name}"?`)) return
-    try {
-      setError('')
-      await unassignMusician(assignment.id)
-      onChanged()
-    } catch (err) { setError(err.message) }
+  function handleUnassign(assignment) {
+    requestConfirm({
+      title: 'Remove musician',
+      description: `Remove ${assignment.memberName || 'this member'} from "${block.name}"?`,
+      action: 'Remove',
+      cancelLabel: 'Cancel',
+      onAction: async () => {
+        try {
+          setError('')
+          await unassignMusician(assignment.id)
+          onChanged()
+        } catch (err) { setError(err.message) }
+      },
+    })
   }
 
   const start = blockStartAt(service, block)
@@ -458,6 +485,7 @@ function BlockCard({ block, service, assignments, members, setlists, songs, isLe
       {error && !editOpen && (
         <p className="mt-2 rounded-md border-l-2 border-cem-amber bg-cem-elevated px-3 py-2 text-xs text-cem-text">{error}</p>
       )}
+      {confirmProps && <ConfirmDialog {...confirmProps} />}
     </li>
   )
 }
@@ -495,6 +523,7 @@ export default function ServiceDetail() {
   const [history, setHistory] = useState([])
   const [historyBusy, setHistoryBusy] = useState(false)
   const [historyError, setHistoryError] = useState('')
+  const { requestConfirm, confirmProps } = useConfirm()
 
   const load = useCallback(() => {
     setLoading(true)
@@ -536,13 +565,20 @@ export default function ServiceDetail() {
     return () => { cancelled = true }
   }, [user])
 
-  async function runStatus(status, message) {
-    if (!window.confirm(message)) return
-    setTopError('')
-    try {
-      await updateServiceStatus(service.id, status)
-      await load()
-    } catch (err) { setTopError(err.message) }
+  function runStatus(status, message) {
+    requestConfirm({
+      title: status === 'completed' ? 'Mark service completed' : 'Update service status',
+      description: message,
+      action: status === 'completed' ? 'Mark completed' : 'Update',
+      cancelLabel: 'Cancel',
+      onAction: async () => {
+        setTopError('')
+        try {
+          await updateServiceStatus(service.id, status)
+          await load()
+        } catch (err) { setTopError(err.message) }
+      },
+    })
   }
 
   /** Leader publishes/re-publishes the frozen snapshot with an optional reason. */
@@ -626,13 +662,21 @@ export default function ServiceDetail() {
     } catch (err) { setSheetError(err.message) }
   }
 
-  async function handleReclaim(assignment) {
-    if (!window.confirm(`Reclaim your ${assignment.part} part? The substitute is released and the request closes.`)) return
-    setSheetError('')
-    try {
-      await reclaimAssignment(assignment.id)
-      await Promise.all([load(), reloadSubs()])
-    } catch (err) { setSheetError(err.message) }
+  function handleReclaim(assignment) {
+    requestConfirm({
+      title: 'Reclaim your part',
+      description: `Reclaim your ${assignment.part} part? The substitute is released and the request closes.`,
+      action: 'Reclaim',
+      actionVariant: 'default',
+      cancelLabel: 'Cancel',
+      onAction: async () => {
+        setSheetError('')
+        try {
+          await reclaimAssignment(assignment.id)
+          await Promise.all([load(), reloadSubs()])
+        } catch (err) { setSheetError(err.message) }
+      },
+    })
   }
 
   // Candidate accept is offline-aware (BDD scenario 17): offline queues the
@@ -662,13 +706,20 @@ export default function ServiceDetail() {
     } catch (err) { setSubError(err.message) }
   }
 
-  async function handleOverrule(requestId, userId) {
-    if (!window.confirm('Overrule the substitution and assign this member directly?')) return
-    setSubError('')
-    try {
-      await overruleSubstitution(requestId, userId)
-      await Promise.all([load(), reloadSubs()])
-    } catch (err) { setSubError(err.message) }
+  function handleOverrule(requestId, userId) {
+    requestConfirm({
+      title: 'Overrule substitution',
+      description: 'Overrule the substitution and assign this member directly?',
+      action: 'Overrule',
+      cancelLabel: 'Cancel',
+      onAction: async () => {
+        setSubError('')
+        try {
+          await overruleSubstitution(requestId, userId)
+          await Promise.all([load(), reloadSubs()])
+        } catch (err) { setSubError(err.message) }
+      },
+    })
   }
 
   if (loading) return <p className="text-sm text-cem-secondary">Loading service…</p>
@@ -1151,6 +1202,7 @@ export default function ServiceDetail() {
           </form>
         )}
       </section>
+      {confirmProps && <ConfirmDialog {...confirmProps} />}
     </div>
   )
 }
