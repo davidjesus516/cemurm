@@ -13,7 +13,7 @@ Isolated test branch from H7 settings `db13883`, with no H9 imports or publicati
 
 - T1 · S1 · worker + parent verification · passed (Chromium 2/2) · real routes, five persisted off flags, owner repertoire/setlists/stage and accepted view-only collaborator; scoped reads across two organizations. Commit `af65e70c0d5faf3dd9cc027d343215804dac11f5` (242 diff lines, including execution record).
 - T2 · S1–S2 · worker + parent verification · passed for rollback fixture (SQL 15/15; negative control rejected) · isolation, owner-only changes and historical preservation at a TEST-ONLY institutional write boundary using the production guard. Real institutional operation proof remains open; no production RPC or schema added. Commit `223036c7d2ceb103065e220200b2156f225c6bfd` (183 diff lines).
-- T3 · S1–S3 · parent · verified functional evidence and documented limitations; no CI workflow change, commit, push or merge.
+- T3 · S1–S4 · parent · verified functional evidence and documented limitations; work-unit commits `223036c`, `af65e70` and record-only `f9991fc` prepared locally. No CI workflow change, push or merge.
 
 ## Review handoff
 
@@ -24,8 +24,8 @@ Isolated test branch from H7 settings `db13883`, with no H9 imports or publicati
 | Existing #625 → #626 → #633 | `main` → #625 head → #626 head | #625 and #626 require approval. #633 is `CLEAN` against #626, which is not approval. Review requested from `davidjesus516`. |
 | Existing #630 | `main` | Keep separately: its direct-write denial case against `organization_modules` is not the rollback fixture's owner/RPC and history proof. |
 | #479 panel (branch only) | `feat/h7-module-router-gate` | Use the [existing manual compare](https://github.com/davidjesus516/cemurm/compare/feat/h7-module-router-gate...feat/h7-org-module-settings?expand=1), title `feat(h7): add organization module settings panel`, reference `Refs #479` and request `davidjesus516`. No automatic creation retry. |
-| Proposed evidence slice 1 | `feat/h7-org-module-settings` | `test(h7): verify module isolation and guard history`: rollback SQL and matching smoke counts in `AGENTS.md` and `docs/master-plan.md`. Ends with a repeatable 15-assertion fixture, not a production institutional write. |
-| Proposed evidence slice 2 | Slice 1 head | `test(h7): verify music with optional modules disabled`: `tests/e2e/h7-closure/` and this execution record. Ends with a real-app Chromium suite without automatic database reset. |
+| Local evidence slice 1 `test/h7-closure-sql` (`223036c`) | `feat/h7-org-module-settings` (`db13883`) | 183 diff lines: rollback SQL and matching smoke counts in `AGENTS.md` and `docs/master-plan.md`. Ends with a repeatable 15-assertion fixture, not a production institutional write. |
+| Local evidence slice 2 `test/h7-closure-evidence` | `test/h7-closure-sql` (`223036c`) | 246 diff lines: `tests/e2e/h7-closure/` and this execution record. Ends with a real-app Chromium suite without automatic database reset. |
 
 **Review proof:** Chromium 2/2; rollback SQL 15/15 and negative control; Vitest 735/735; types, lint, build, test integrity, visual contract and doc counts green on the local evidence tree. No UI change or screenshot requirement for the evidence slices. Do not assert hosted CI, native review closure, or a product-level institutional test for these unpublished slices.
 
