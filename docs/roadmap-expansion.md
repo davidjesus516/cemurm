@@ -93,11 +93,10 @@ es exactamente cómo se rompe H1–H6.
 4. Recién entonces abrir roles personalizados y administración delegada, que son consecuencia del
    catálogo, no su prerequisito.
 
-**Decisión pendiente que bloquea el diseño.** ¿Los permisos del contexto activo se resuelven por
-claim en la sesión (rápido, pero la revocación tarda hasta el siguiente refresh) o por consulta en
-cada operación (revocación inmediata, un lookup más por policy)? El paquete pide revocación inmediata
-como pregunta abierta; el árbol hoy no tiene mecanismo de claims de contexto. No se puede elegir por
-conveniencia: define el contrato de RF-06 y de la pregunta 5.
+**Decisión de H8: consulta por operación** (§8, decisión 1). En cada operación, la base de datos
+verificará los permisos del contexto activo, sin depender de permisos guardados en el JWT.
+Así, un cambio de rol o la revocación de una membresía tendrá efecto en la siguiente operación,
+sin esperar a que se renueve la sesión (RF-06). El costo es una consulta adicional por policy.
 
 ### 3.2 Evaluaciones configurables (RF-11)
 
@@ -303,7 +302,7 @@ Solo las que bloquean algo concreto. El resto vive en el registro de decisiones.
 
 | # | Decisión | Bloquea | Estado |
 |---|---|---|---|
-| 1 | Resolución de permisos del contexto: claim de sesión o consulta por operación | H8 | **Abierta** — define el contrato de revocación |
+| 1 | Resolución de permisos del contexto: claim de sesión o consulta por operación | H8 | **Resuelta** — consulta por operación (2026-12-15). El catálogo rol→permiso se consulta contra DB en cada chequeo; revocación inmediata al cambiar membresía o rol; el rol `representative` (vínculo N:M) se resuelve por JOIN sin reemitir sesiones. El claim de JWT no se usa para decidir acceso. |
 | 2 | Nivel de configuración y herencia de evaluaciones | H11 | **Abierta** — define la clave del DDL |
 | 3 | Rol base: ¿editable, clonable o solo asignable? | H8 | **Abierta** |
 | 4 | Vínculo opcional persona musical ↔ registro académico | H9 | **Contradicha por el árbol** — ver abajo |
