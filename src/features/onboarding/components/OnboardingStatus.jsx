@@ -1,5 +1,6 @@
 /* eslint-disable react/prop-types */
 import { useNavigate } from 'react-router-dom'
+import { ChevronRight } from 'lucide-react'
 import {
   COMPLETION_HEADLINE,
   INCOMPLETE_BANNER_TEXT,
@@ -17,10 +18,17 @@ export function IncompleteBanner({ resumeStep }) {
     <button
       type="button"
       onClick={() => navigate(`/onboarding/setup?step=${resumeStep}`)}
-      className="mb-5 flex w-full items-center justify-between gap-3 rounded-lg border border-cem-amber bg-cem-surface px-4 py-3 text-left text-sm font-medium text-cem-text hover:bg-cem-elevated"
+      aria-label={`${INCOMPLETE_BANNER_TEXT} Continue`}
+      className="mb-5 flex w-full items-center justify-between gap-3 rounded-cem-md border border-cem-elevated bg-cem-surface px-4 py-3 text-left text-[15px] font-medium leading-snug text-cem-text outline-none transition-colors duration-150 hover:border-cem-hover focus-visible:ring-2 focus-visible:ring-cem-amber/60 focus-visible:ring-offset-2 focus-visible:ring-offset-cem-base"
     >
-      <span>{INCOMPLETE_BANNER_TEXT}</span>
-      <span aria-hidden="true" className="text-cem-amber">Continue →</span>
+      <span className="min-w-0">{INCOMPLETE_BANNER_TEXT}</span>
+      {/* The action is announced, not hidden: the icon is the only decorative
+          part. Before this, `aria-hidden` sat on the whole trailing span, so
+          the banner's accessible name was the message with no verb. */}
+      <span className="flex shrink-0 items-center gap-1 text-[15px] font-semibold text-cem-amber">
+        Continue
+        <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
+      </span>
     </button>
   )
 }
