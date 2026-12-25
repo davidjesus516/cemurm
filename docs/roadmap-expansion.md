@@ -93,11 +93,10 @@ es exactamente cómo se rompe H1–H6.
 4. Recién entonces abrir roles personalizados y administración delegada, que son consecuencia del
    catálogo, no su prerequisito.
 
-**Decisión pendiente que bloquea el diseño.** ¿Los permisos del contexto activo se resuelven por
-claim en la sesión (rápido, pero la revocación tarda hasta el siguiente refresh) o por consulta en
-cada operación (revocación inmediata, un lookup más por policy)? El paquete pide revocación inmediata
-como pregunta abierta; el árbol hoy no tiene mecanismo de claims de contexto. No se puede elegir por
-conveniencia: define el contrato de RF-06 y de la pregunta 5.
+**Decisión de H8: consulta por operación** (§8, decisión 1). En cada operación, la base de datos
+verificará los permisos del contexto activo, sin depender de permisos guardados en el JWT.
+Así, un cambio de rol o la revocación de una membresía tendrá efecto en la siguiente operación,
+sin esperar a que se renueve la sesión (RF-06). El costo es una consulta adicional por policy.
 
 ### 3.2 Evaluaciones configurables (RF-11)
 
