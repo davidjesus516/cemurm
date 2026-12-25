@@ -217,7 +217,7 @@ TypeScript is **6.0.3** (downgraded from 7.0.2 for typescript-eslint compatibili
 
 ## SQL smoke tests (manual only)
 
-`scripts/smoke/*.sql` — **28 files**, from `0021-identity-account-lifecycle.sql` and `0021-plan-freeze.sql` through `0055-organization-modules.sql`.
+`scripts/smoke/*.sql` — **29 files**, from `0021-identity-account-lifecycle.sql` and `0021-plan-freeze.sql` through `0055-organization-modules.sql`, plus `h7-closure-evidence.sql`.
 (earlier versions of this line said "6 files, `0023`–`0028`", then "16 files … through `0039`";
 re-count rather than trusting it).
 **The smoke filenames do not track the migration numbers.** `0021-plan-freeze.sql` covers
@@ -238,6 +238,7 @@ docker exec -i supabase_db_cemurm psql -U postgres -d postgres -X -f - < scripts
 ```
 
 - **Exception: `0054-public-arrangement-lineage.sql` is transaction-only and always rolls back; run against a migrated seeded database without resetting the user's stack.**
+- **Exception: `h7-closure-evidence.sql` always rolls back. Run only on a disposable, migrated and seeded H7 database; it tests a fixture boundary, not a shipped institutional RPC.**
 - **Other smokes: fresh `supabase db reset` before every run. Single run only — not idempotent.** There is no transaction wrapper, so scripts commit their writes. Re-running without a reset produces false PASS/FAIL.
 - Pass `-v ON_ERROR_STOP=1` or a failure mid-file won't halt.
 - `supabase db query` cannot run these (single-statement only). The container name `supabase_db_cemurm` comes from `project_id = "cemurm"` in `supabase/config.toml`.
