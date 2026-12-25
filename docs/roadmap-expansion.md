@@ -304,10 +304,20 @@ Solo las que bloquean algo concreto. El resto vive en el registro de decisiones.
 |---|---|---|---|
 | 1 | Resolución de permisos del contexto: claim de sesión o consulta por operación | H8 | **Resuelta** — consulta por operación (2026-12-15). El catálogo rol→permiso se consulta contra DB en cada chequeo; revocación inmediata al cambiar membresía o rol; el rol `representative` (vínculo N:M) se resuelve por JOIN sin reemitir sesiones. El claim de JWT no se usa para decidir acceso. |
 | 2 | Nivel de configuración y herencia de evaluaciones | H11 | **Abierta** — define la clave del DDL |
-| 3 | Rol base: ¿editable, clonable o solo asignable? | H8 | **Abierta** |
+| 3 | Rol base: ¿editable, clonable o solo asignable? | H8 | **Resuelta** — rol base inmutable y solo asignable; roles personalizados = clon editable de un rol base, aislado por organización (2026-12-17). |
 | 4 | Vínculo opcional persona musical ↔ registro académico | H9 | **Contradicha por el árbol** — ver abajo |
-| 5 | Consentimiento de menores y datos académicos | H9 | Abierta (D1) |
-| 6 | Inventario y préstamos: ¿entra o no? | H12 | Abierta |
+| 5 | Consentimiento de menores y datos académicos | H9 | **Resuelta** — D1 en `odd/tasks/education-institutional-decisions.md`: `guardian_consents` gana `educational_data_access` booleano + `expires_at`, revocable por el tutor desde la UI, sin tabla extra. |
+| 6 | Inventario y préstamos: ¿entra o no? | H12 | **Resuelta** — entra; `inventory-loans.feature` y S17 del levantamiento (PR #622). |
+
+**Sobre la #3.** Los roles base se siembran con el mapeo rol → permiso que reproduce exactamente
+los arrays vigentes en las policies y no se editan: cambiar un rol base rompería la equivalencia
+que H8 exige probar contra H1–H6. Para flexibilidad por organización, un rol personalizado nace
+como copia de un rol base y se edita dentro de esa organización; el rol base queda como plantilla
+estable y como rol asignable.
+
+**Sobre la #5.** La decisión ya constaba como D1 en el acta de expansión
+(`odd/tasks/education-institutional-decisions.md`); se sincroniza acá: consentimiento simple sobre
+`guardian_consents`, con permiso educativo y vencimiento, sin tabla nueva.
 
 **Sobre la #4.** El paquete asume registros de persona separados por dominio. El árbol tiene **una
 sola identidad**: `auth.users` y `profiles`, y `education_enrollments.user_id` la referencia. Separar
