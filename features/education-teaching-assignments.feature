@@ -113,3 +113,56 @@ Feature: Education Teaching Assignments
     Then he sees that Lucia completed it
     And he does not see Lucia's note
     And the note stays visible to Lucia alone
+
+  ──────────────────────────────────────────────
+  EVALUATION TEMPLATE, PASS MARK, RUBRIC (levantamiento Voces Que Se Unen, S9-S10)
+  ──────────────────────────────────────────────
+
+  Scenario: A chair inherits the academy's evaluation template by default
+    Given the academy template is four evaluations of 25 points with a pass mark of 65
+    And Pedro opens the grading of "Piano I"
+    Then "Piano I" starts from that template
+    And Pedro can adjust its cuts and weightings for his chair without changing the academy template
+
+  Scenario: Reaching the pass mark approves the chair
+    Given Lucia scored 20, 18, 22 and 15 in "Piano I"
+    When the period of "Piano I" closes
+    Then her total reads 75
+    And "Piano I" is recorded as approved for her
+
+  Scenario: Falling below the pass mark repeats the chair, keeping the history
+    Given Tomas scored 15, 12, 18 and 10 in "Lenguaje Musical I"
+    When the period of "Lenguaje Musical I" closes
+    Then his total reads 55
+    And "Lenguaje Musical I" is recorded as not approved for him
+    And he does not advance to the next level of that chair
+    And the scores stay in his history for the repetition
+
+  Scenario: A teacher override before closure changes the consequence, never the computed score
+    Given Tomas scored a total of 55 in "Lenguaje Musical I"
+    And the period of "Lenguaje Musical I" is still open
+    And Pedro records that Tomas was hospitalized during the period
+    When Pedro overrides the not-approved consequence with that written justification
+    Then the total still reads 55
+    And the chair consequence reads approved by override, with Pedro's justification, name and date attached
+    When the period closes
+    Then the result and its snapshot freeze the total of 55 and the approved-by-override consequence with its justification, author and date
+
+  Scenario: A teacher cannot edit an evaluation result after closure
+    Given Tomas's total of 55 closed as not approved in "Lenguaje Musical I" and was captured in the period snapshot
+    When Pedro tries to change that closed result to approved by override with a written justification
+    Then the request is refused and no exception is recorded
+    And the frozen score and consequence still read 55 and not approved in both the result and its snapshot
+
+  Scenario: After closure an exception is a separate audited decision, never an edit
+    Given Tomas's total of 55 closed as not approved when the period of "Lenguaje Musical I" closed
+    When direction records a post-closure exception with written justification
+    Then the closed result and its snapshot still read 55 and not approved
+    And a separate exception record carries the excepted consequence with its justification, author and date
+
+  Scenario: Each evaluation carries a qualitative rubric beside its score
+    Given Pedro grades Lucia's second evaluation of "Piano I"
+    When he records its score
+    Then he also records the rubric criteria: punctuality, home study habit, instrumental execution and technical precision
+    And each criterion carries its valuation and he can add a free observation
+    And the rubric and observation stay in Lucia's history with the score
