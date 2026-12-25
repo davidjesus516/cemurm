@@ -130,6 +130,12 @@ select pg_temp.h7_check('off: exact historical row unchanged and rejected write 
                   where id = '30000888-0000-4000-8000-000000000002')
   and (select writes = 1 from pg_temp.h7_write_counter));
 
+-- Check before re-enabling A: a second cross-org update could mask the first.
+select pg_temp.h7_check('B still has only inventory off while A is fully disabled',
+  (select count(*) = 5 and count(*) filter (where enabled) = 4
+          and count(*) filter (where module_key = 'inventory' and enabled is false) = 1
+   from public.organization_modules where org_id = :'b_org'::uuid));
+
 set role authenticated;
 select set_config('request.jwt.claims',
   '{"sub":"10000000-0000-0000-0000-000000000001","role":"authenticated"}', false);
@@ -170,9 +176,9 @@ do $$
 declare n integer; failed integer;
 begin
   select count(*), count(*) filter (where ok is not true) into n, failed from pg_temp.h7_checks;
-  if n <> 15 or failed <> 0 then
-    raise exception 'H7 smoke: expected 15 PASS / 0 FAIL; got % checks / % failures', n, failed;
+  if n <> 16 or failed <> 0 then
+    raise exception 'H7 smoke: expected 16 PASS / 0 FAIL; got % checks / % failures', n, failed;
   end if;
-  raise notice 'H7 smoke: 15 PASS / 0 FAIL; rolling back all changes';
+  raise notice 'H7 smoke: 16 PASS / 0 FAIL; rolling back all changes';
 end $$;
 rollback;
