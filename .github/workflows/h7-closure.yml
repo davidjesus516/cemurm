@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main, test/h7-closure-evidence]
   push:
-    branches: [main, ci/h7-closure-evidence]
+    branches: [main, ci/h7-closure-evidence-clean]
   workflow_dispatch:
 
 permissions:
