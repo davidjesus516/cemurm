@@ -33,3 +33,9 @@ test('module provider retries and ignores stale organization/account loads', asy
   await settle(5, { sessions: true }); await settle(4, { education: false });
   await expect(state).toHaveText('{"sessions":true}');
 });
+
+test('a rejected untagged lazy import renders the router error boundary', async ({ page }) => {
+  await page.route('**/src/features/auth/pages/Auth.jsx*', route => route.abort());
+  await page.goto('/auth');
+  await expect(page.getByRole('heading', { name: 'Unexpected Application Error!' })).toBeVisible();
+});

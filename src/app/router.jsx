@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { BrowserRouter } from 'react-router-dom'
+import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { DesignPageSkeleton } from '../features/design/components/skeleton.jsx'
 import AppLayout from './AppLayout.jsx'
 import {
@@ -269,20 +269,20 @@ const routes = [
     element: defer(<Landing />),
   },
 ]
+const router = createBrowserRouter([{ path: '*', element: <ModuleRouter table={routes} /> }])
 
 // eslint-disable-next-line react/prop-types
 function ModuleAwareRouter({ orgId }) {
   const { user } = useAuth()
   return (
     <ModuleStateProvider userId={user?.id} orgId={orgId}>
-      <BrowserRouter><ModuleRouter table={routes} /></BrowserRouter>
+      <RouterProvider router={router} />
     </ModuleStateProvider>
   )
 }
 
-// eslint-disable-next-line react/prop-types
-function App({ orgId } = {}) {
-  return <AuthProvider><ModuleAwareRouter orgId={orgId} /></AuthProvider>
+function App(props) {
+  return <AuthProvider><ModuleAwareRouter {...props} /></AuthProvider>
 }
 
 export default App
