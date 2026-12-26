@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useEffect, useState } from 'react'
 import { isModuleEnabled } from '../domain/modules/moduleState.js'
 
 import { NAV_CARDS, filterModuleNav } from './moduleNavigation.js'
@@ -7,23 +7,37 @@ const unscoped = { modules: null, nav: filterModuleNav(NAV_CARDS, null) }
 export const ModuleStateContext = createContext(unscoped.modules)
 export const ModuleNavContext = createContext(unscoped.nav)
 
-// The caller keys this provider by organization and user, so a change starts
-// with no module state rather than briefly rendering the previous org's pages.
+const fetchModules = async id => (await import('../data/repositories/orgModules.js')).getOrgModules(id)
+
 // eslint-disable-next-line react/prop-types
-export function ModuleStateProvider({ orgId, children }) {
+export function ModuleStateProvider({ orgId, userId, ...props }) {
+  const id = userId && orgId
+  return <Scope key={id ? JSON.stringify([userId, id]) : 'guest'} orgId={id} {...props} />
+}
+
+// eslint-disable-next-line react/prop-types
+function Scope({ orgId, children, load = fetchModules }) {
   const [state, setState] = useState(unscoped)
 
   useEffect(() => {
     if (!orgId) return
     let current = true
-    import('../data/repositories/orgModules.js')
-      .then(({ getOrgModules }) => current ? getOrgModules(orgId) : null)
-      .then((modules) => {
-        if (current) setState({ modules, nav: filterModuleNav(NAV_CARDS, modules) })
-      })
-      .catch(() => { if (current) setState(unscoped) })
-    return () => { current = false }
-  }, [orgId])
+    let timer
+    async function read(attempt = 0) {
+      let modules
+      try {
+        modules = await load(orgId)
+      } catch (error) {
+        if (current && attempt < 3 && !['not authorized', 'org not found'].includes(error?.message)) {
+          timer = setTimeout(() => read(attempt + 1), 1000 * 2 ** attempt)
+        }
+        return
+      }
+      if (current) setState({ modules, nav: filterModuleNav(NAV_CARDS, modules) })
+    }
+    read()
+    return () => { current = false; clearTimeout(timer) }
+  }, [orgId, load])
 
   return (
     <ModuleStateContext.Provider value={state.modules}>
@@ -32,20 +46,10 @@ export function ModuleStateProvider({ orgId, children }) {
   )
 }
 
-function ModuleRoute({ moduleKey, fallback, children }) {
-  const state = useContext(ModuleStateContext)
-  return state && isModuleEnabled(state, moduleKey) ? children : fallback
-}
-
-// Wrap only tagged elements. Matching stays static, but a blocked element
-// never mounts (and React.lazy never requests its page chunk).
-export function gateModuleRoutes(routes, fallback) {
-  return routes.map((route) => {
-    const branch = route.children ? { ...route, children: gateModuleRoutes(route.children, fallback) } : route
-    if (route.moduleKey === undefined) return branch
-    return {
-      ...branch,
-      element: <ModuleRoute moduleKey={route.moduleKey} fallback={fallback}>{route.element}</ModuleRoute>,
-    }
+// Exclude the entire branch before matching, including its loaders and actions.
+export function gateModuleRoutes(routes, state) {
+  return routes.flatMap((route) => {
+    if (route.moduleKey !== undefined && (!state || !isModuleEnabled(state, route.moduleKey))) return []
+    return route.children ? { ...route, children: gateModuleRoutes(route.children, state) } : route
   })
 }

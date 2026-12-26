@@ -1,6 +1,7 @@
+import { useContext } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { MemoryRouter, useRoutes } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { createMemoryRouter, MemoryRouter, useRoutes } from 'react-router-dom'
+import { describe, expect, it, vi } from 'vitest'
 import { MODULE_KEYS, normalizeModuleState } from '../domain/modules/moduleState.js'
 import { ModuleStateContext, gateModuleRoutes } from './moduleRouting.jsx'
 import { NAV_CARDS, filterModuleNav } from './moduleNavigation.js'
@@ -10,6 +11,7 @@ const fixtureCards = [{ label: 'Modules', links }]
 const routes = [{
   path: '/',
   children: [
+    { path: '*', element: <p>Route unavailable</p> },
     { path: 'songs', element: <p>Repertoire page</p> },
     { path: 'setlists/:id/stage', element: <p>Stage page</p> },
     ...links.map(({ href, moduleKey }) => ({ path: href, moduleKey, element: <p>{moduleKey} page</p> })),
@@ -17,7 +19,7 @@ const routes = [{
 }]
 
 function Match() {
-  return useRoutes(gateModuleRoutes(routes, <p>Route unavailable</p>))
+  return useRoutes(gateModuleRoutes(routes, useContext(ModuleStateContext)))
 }
 
 function renderRoute(state, path) {
@@ -65,4 +67,17 @@ describe('module gate at the route and navigation boundaries', () => {
     expect(renderRoute(null, path)).toBe('<p>Route unavailable</p>')
     expect(renderRoute(null, '/songs')).toBe('<p>Repertoire page</p>')
   })
+})
+
+it('removes a disabled branch before the router can run its loaders', () => {
+  const loader = vi.fn(() => null)
+  const branch = { path: '/school', moduleKey: 'education', children: [{ path: 'classes', loader }] }
+  for (const state of [null, allOff, normalizeModuleState({})]) {
+    const router = createMemoryRouter(gateModuleRoutes([branch, { path: '*' }], state), {
+      initialEntries: ['/school/classes'],
+    })
+    expect(router.state.matches.at(-1).route.path).toBe(state?.education ? 'classes' : '*')
+    expect(loader).toHaveBeenCalledTimes(state?.education ? 1 : 0)
+    router.dispose()
+  }
 })
