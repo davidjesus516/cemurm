@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { matchRoutes, Navigate, Outlet } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import '../../../app/router.jsx'
+import { ModuleRouter, gateModuleRoutes } from '../../../app/moduleRouting.jsx'
 import { RequireAuth, RequireGuardianConsent } from '../../../app/providers/AuthGuards.jsx'
 import { RequireOrgOwner } from '../../../app/providers/RequireOrgOwner.jsx'
 import { getMyOrganizations } from '../../../data/repositories/orgRepertoire.js'
@@ -73,7 +74,10 @@ function nodes(tree, type) {
 }
 
 function ownerGuard(path) {
-  const branch = matchRoutes(router.routes, path).map(({ route }) => route)
+  const shell = matchRoutes(router.routes, path).at(-1).route.element
+  expect(shell.type).toBe(ModuleRouter)
+  const visible = gateModuleRoutes(shell.props.table, null)
+  const branch = matchRoutes(visible, path).map(({ route }) => route)
   expect(branch.at(-1).path).toBe(path === '/dashboard' ? 'dashboard' : path)
   expect(branch.slice(-4, -1).map(({ element }) => element.props.children?.type ?? element.type))
     .toEqual([RequireAuth, RequireGuardianConsent, RequireOrgOwner])

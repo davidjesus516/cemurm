@@ -102,6 +102,8 @@ wrong "did not raise" check — replaced by a `tmp_expect_ok` helper. Run 3: **1
 
 ## Verification
 
+The table records the original run, before #630 added direct-write checks 16–18 to smoke 0055.
+
 | Check | Result |
 |---|---|
 | `pnpm exec supabase db reset` | exit 0 — migration 0055 applied |
@@ -110,16 +112,21 @@ wrong "did not raise" check — replaced by a `tmp_expect_ok` helper. Run 3: **1
 | `bash scripts/check-doc-counts.sh` | OK — 50 migrations, 26 smokes, 50 features, 806 scenarios, 0048 free |
 | `pnpm test && pnpm typecheck && pnpm lint && pnpm build` | see the commit message / PR body |
 
-### Where each contract scenario is pinned
+### Contract evidence and gaps
+
+`src/data/repositories/orgModules.test.js` checks RPC arguments, state normalization and error
+mapping with a simulated Supabase transport. It does not establish database permissions.
 
 | Scenario | Pinned by |
 |---|---|
 | default state (all enabled) | smoke 01, 02 · unit "treats an absent payload as everything enabled" |
 | org owner toggles | smoke 03, 11 · unit "reports a disabled module as disabled" |
-| toggling one does not change the others | smoke 12 · unit "hides only the disabled module" |
+| toggling one does not change the others | unit "hides only the disabled module" (client filtering only; smoke 12 checks a different organization) |
 | module state is per organization | smoke 12, 14 |
 | unknown module key rejected | smoke 07, 09 · unit "rejects an unknown key" |
-| org_admin / branch_admin / outsider cannot toggle | smoke 04, 05, 06 |
+| org_admin cannot toggle | smoke 04 |
+| org_member cannot toggle | smoke 05 |
+| branch_admin and outsider cannot toggle | Not exercised by smoke 0055. Smoke 06 checks an outsider **read**, not a toggle. |
 | server boundary rejects a disabled module | smoke 08 · unit "throws module disabled" |
 | navigation and routes hidden | unit "hides the navigation entry of a disabled module" (decision function; the wiring waits for the screens) |
 | re-enabling restores access without recreating data | smoke 11 |
@@ -140,7 +147,7 @@ each PR one coherent slice and each COMMIT at or under the slice:
 |---|---|---|---|---|
 | 1 | `feat/h7-module-activation-pr1-db-layer` | `main` | migration + RPCs + guard + smoke + doc counts | 597 (2 commits: 274 + 311) |
 | 2 | `feat/h7-module-activation-pr2-client-gate` | PR 1 | the gate's decision functions + 16 unit tests | 307 (1 commit) |
-| 3 | `feat/h7-module-activation-pr3-data-layer-record` | PR 2 | the data-layer seam + this record | ~220 (1 commit) |
+| 3 | `feat/h7-module-activation-pr3-data-layer-record` | `main` after PR 2 | repository, repository tests and this record | <400 |
 
 PR 1 carries the `size:exception` label: the migration and the smoke that proves it travel
 together — the repo's convention is "tests and docs alongside the behavior", and splitting them

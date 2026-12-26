@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { MemoryRouter, useRoutes } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { createMemoryRouter, MemoryRouter } from 'react-router-dom'
+import { describe, expect, it, vi } from 'vitest'
 import { MODULE_KEYS, normalizeModuleState } from '../domain/modules/moduleState.js'
-import { ModuleStateContext, gateModuleRoutes } from './moduleRouting.jsx'
+import { ModuleRouter, ModuleStateContext, gateModuleRoutes } from './moduleRouting.jsx'
 import { NAV_CARDS, filterModuleNav } from './moduleNavigation.js'
 
 const links = MODULE_KEYS.map((moduleKey) => ({ href: `/test/${moduleKey}`, moduleKey }))
@@ -10,20 +10,17 @@ const fixtureCards = [{ label: 'Modules', links }]
 const routes = [{
   path: '/',
   children: [
+    { path: '*', element: <p>Route unavailable</p> },
     { path: 'songs', element: <p>Repertoire page</p> },
     { path: 'setlists/:id/stage', element: <p>Stage page</p> },
     ...links.map(({ href, moduleKey }) => ({ path: href, moduleKey, element: <p>{moduleKey} page</p> })),
   ],
 }]
 
-function Match() {
-  return useRoutes(gateModuleRoutes(routes, <p>Route unavailable</p>))
-}
-
 function renderRoute(state, path) {
   return renderToStaticMarkup(
     <ModuleStateContext.Provider value={state}>
-      <MemoryRouter initialEntries={[path]}><Match /></MemoryRouter>
+      <MemoryRouter initialEntries={[path]}><ModuleRouter table={routes} /></MemoryRouter>
     </ModuleStateContext.Provider>,
   )
 }
@@ -65,4 +62,20 @@ describe('module gate at the route and navigation boundaries', () => {
     expect(renderRoute(null, path)).toBe('<p>Route unavailable</p>')
     expect(renderRoute(null, '/songs')).toBe('<p>Repertoire page</p>')
   })
+})
+
+it('removes disabled branches before loaders and actions run', async () => {
+  const loader = vi.fn(() => null)
+  const action = vi.fn(() => null)
+  const branch = { path: '/school', moduleKey: 'education', children: [{ path: 'classes', loader, action }] }
+  for (const state of [null, allOff, normalizeModuleState({})]) {
+    const router = createMemoryRouter(gateModuleRoutes([branch, { path: '*' }], state), {
+      initialEntries: ['/school/classes'],
+    })
+    expect(router.state.matches.at(-1).route.path).toBe(state?.education ? 'classes' : '*')
+    expect(loader).toHaveBeenCalledTimes(state?.education ? 1 : 0)
+    await router.navigate('/school/classes', { formMethod: 'post', formData: new FormData() })
+    expect(action).toHaveBeenCalledTimes(state?.education ? 1 : 0)
+    router.dispose()
+  }
 })

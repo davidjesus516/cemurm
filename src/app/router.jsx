@@ -8,7 +8,7 @@ import {
   RequireGuardianConsent,
 } from './providers/AuthGuards.jsx'
 import { AuthProvider, useAuth } from './providers/useAuth.jsx'
-import { gateModuleRoutes, ModuleStateProvider } from './moduleRouting.jsx'
+import { ModuleRouter, ModuleStateProvider } from './moduleRouting.jsx'
 import { RequireSystemAdmin } from './guards/RequireSystemAdmin.jsx'
 // L5 — every route element below is React.lazy. Section 7.1 makes this a
 // PREREQUISITE for the landing, not an optimisation: before it, the whole app was
@@ -274,27 +274,20 @@ const routes = [
     element: defer(<Landing />),
   },
 ]
-const router = createBrowserRouter(gateModuleRoutes(routes, defer(<NotFound />)))
+const router = createBrowserRouter([{ path: '*', element: <ModuleRouter table={routes} /> }])
 
 // eslint-disable-next-line react/prop-types
 function ModuleAwareRouter({ orgId }) {
   const { user } = useAuth()
-  const organization = user?.id ? orgId : undefined
-  const scope = organization ? JSON.stringify([user.id, organization]) : 'unscoped'
   return (
-    <ModuleStateProvider key={scope} orgId={organization}>
+    <ModuleStateProvider userId={user?.id} orgId={orgId}>
       <RouterProvider router={router} />
     </ModuleStateProvider>
   )
 }
 
-// eslint-disable-next-line react/prop-types
-function App({ orgId } = {}) {
-  return (
-    <AuthProvider>
-      <ModuleAwareRouter orgId={orgId} />
-    </AuthProvider>
-  )
+function App(props) {
+  return <AuthProvider><ModuleAwareRouter {...props} /></AuthProvider>
 }
 
 export default App
