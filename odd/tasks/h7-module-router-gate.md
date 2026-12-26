@@ -1,6 +1,6 @@
 # H7: Module routing and navigation (#478)
 
-Base: `feat/h7-module-activation-pr3-data-layer-record` (#626), `b9b3ad8`.
+Base: `main` after #626 (`6d3f515`); the merge retains its corrected evidence.
 
 ## Specs
 
@@ -18,8 +18,8 @@ Base: `feat/h7-module-activation-pr3-data-layer-record` (#626), `b9b3ad8`.
 
 ### Integration contract
 
-- Set `moduleKey` on a route object to one of `education`, `sessions`, `materials`, `observations`, `inventory`. Use the same key on its nav link. Untagged entries and routes are unchanged. A tagged route can match but does not mount its page (or trigger its `React.lazy` import) while disabled or without an org state. This guard does not gate route loaders or replace RLS.
-- The shell accepts an explicit `orgId` and reads `getOrgModules` only for a signed-in scope. The unit that creates the first real module screen must supply the organization ID and tag its route and link. No active-org selection, module screen, or settings toggle is added here.
+- Set `moduleKey` on a route object to one of `education`, `sessions`, `materials`, `observations`, `inventory`. Use the same key on its nav link. Untagged entries and routes are unchanged. Disabled or unresolved branches are excluded before matching, including loaders and actions. This is not authorization; RLS remains authoritative.
+- The first module screen supplies `orgId` and tags its route and link. The provider clears state on organization/account changes and retries failed reads after 1, 2 and 4 seconds, except for denied access or a missing organization. No active-org selector is added.
 
 ## Log
 
@@ -61,3 +61,5 @@ Ese es el de #478. El de #479 (panel de toggles en ajustes de org) va aparte, co
 - L6: Independent baseline comparison found that a query-only rerender reset the open CardNav timeline (height/opacity 420/1 before, 60/0 on the first candidate). The new regression assertion failed 1/7 with a structurally equal but new items array. The provider now projects navigation only on scope/module-state updates, and the filter preserves the input reference on no-op changes. Focused rerun: 7/7.
 - L7: After the CardNav correction, `pnpm test && pnpm typecheck && pnpm lint && pnpm build && bash scripts/check-visual-contract.sh` exited 0. The build still reports its chunk-size advisory; the visual gate reports zero failures.
 - L8: Independent S2 recheck passed. Baseline and candidate kept CardNav open at 420/1 with zero timeline resets on `/songs` → `/songs?q=jazz`, unscoped and with all modules on or off. All 14 original links and card metadata match; a tagged inventory fixture disappears and returns with its flag.
+
+- L9: #633 follow-up: “ok hagamozlo”. RED: blocked child still matched; no second request after 1s. GREEN: 8 routing tests and the provider browser test (recovery and stale responses across organizations/accounts). A verifier reproduced draft loss on route replacement; a stable BrowserRouter with useRoutes preserves the draft (Chromium RED → GREEN). The application currently uses declarative routes, not data loaders/actions.

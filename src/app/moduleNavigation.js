@@ -1,17 +1,5 @@
 import { filterByModule } from '../domain/modules/moduleState.js'
 
-// The existing destinations are grouped into the three
-// cards the component draws. `href` stays the route: CardNav's own anchor is
-// replaced by `renderNavLink` below, and it reads this field.
-//
-// Preserve the original 13 destinations and the existing Feedback Triage link.
-//
-// ALL THREE SHARE `surface`. A three-step ramp (surface / elevated / hover)
-// gave each card its own weight, but the step from the bar's `base` up to
-// `surface` is small enough that the first card read as bare bar with text on
-// it. One fill for all three, plus the 1px `elevated` edge the card CSS now
-// carries, makes each of them unambiguously a card. Separation between them
-// comes from the 12px gap, which is what the gap is for.
 export const NAV_CARDS = [
   {
     label: 'Play',

@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { matchRoutes, Navigate, Outlet } from 'react-router-dom'
 import { beforeEach, expect, it, vi } from 'vitest'
 import '../../../app/router.jsx'
+import { ModuleRouter, gateModuleRoutes } from '../../../app/moduleRouting.jsx'
 import { RequireAuth, RequireGuardianConsent } from '../../../app/providers/AuthGuards.jsx'
 import { RequireOrgOwner } from '../../../app/providers/RequireOrgOwner.jsx'
 import { getMyOrganizations } from '../../../data/repositories/orgRepertoire.js'
@@ -13,6 +14,7 @@ const router = vi.hoisted(() => ({}))
 vi.mock('react-router-dom', async (original) => ({
   ...await original(), createBrowserRouter: (routes) => { router.routes = routes },
 }))
+vi.mock('../../../app/moduleRouting.jsx', async original => ({ ...await original(), useModuleSelection: () => null }))
 vi.mock('../../../app/AppLayout.jsx', () => ({ default: () => null }))
 vi.mock('../../../routes/Router', () => ({ Router: [] }))
 vi.mock('../../../data/supabase.js', () => ({
@@ -73,7 +75,10 @@ function nodes(tree, type) {
 }
 
 function ownerGuard(path) {
-  const branch = matchRoutes(router.routes, path).map(({ route }) => route)
+  const shell = matchRoutes(router.routes, path).at(-1).route.element
+  expect(shell.type).toBe(ModuleRouter)
+  const visible = gateModuleRoutes(shell.props.table, null)
+  const branch = matchRoutes(visible, path).map(({ route }) => route)
   expect(branch.at(-1).path).toBe(path === '/dashboard' ? 'dashboard' : path)
   expect(branch.slice(-4, -1).map(({ element }) => element.props.children?.type ?? element.type))
     .toEqual([RequireAuth, RequireGuardianConsent, RequireOrgOwner])
@@ -173,13 +178,18 @@ it('shows stale-owner rejection verbatim, without replacing the confirmed state'
   expect(getOrgModules).toHaveBeenCalledTimes(1)
 })
 
-it('withholds the snapshot after a successful write with failed readback, until read-only retry', async () => {
+it.each(['Read failed', 'Response lost'])('withholds the snapshot until read-only retry: %s', async failure => {
   const panel = await openPanel()
-  getOrgModules.mockRejectedValueOnce(new Error('Read failed'))
+  let stored = initial
+  getOrgModules.mockImplementation(async () => stored)
+  toggleOrgModule.mockImplementation(async (_, key, enabled) => {
+    stored = { ...stored, [key]: enabled }
+    if (failure === 'Response lost') throw new Error(failure)
+  })
+  if (failure === 'Read failed') getOrgModules.mockRejectedValueOnce(new Error(failure))
   await nodes(panel.render(), 'input')[0].onChange({ target: { checked: false } })
   expect(nodes(panel.render(), 'input')).toEqual([])
-  expect(renderToStaticMarkup(panel.render())).toContain('Read failed')
-  getOrgModules.mockResolvedValueOnce({ ...initial, education: false })
+  expect(renderToStaticMarkup(panel.render())).toContain(failure)
   nodes(panel.render(), 'button')[0].onClick()
   panel.render()
   await flush()

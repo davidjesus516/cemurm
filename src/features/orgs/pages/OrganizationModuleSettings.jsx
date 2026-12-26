@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useModuleSelection } from '../../../app/moduleRouting.jsx'
 import { useAuth } from '../../../app/providers/useAuth.jsx'
 import { isOrgOwner } from '../../../app/providers/orgOwner.js'
 import { getMyOrganizations } from '../../../data/repositories/orgRepertoire.js'
@@ -14,6 +15,8 @@ export default function OrganizationModuleSettings() {
 }
 
 function AccountModuleSettings() {
+  const { selected, begin, pending: outstanding } = useModuleSelection() ?? {}
+  const initialOrg = useRef(selected)
   const [owners, setOwners] = useState(null)
   const [membershipError, setMembershipError] = useState('')
   const [orgId, setOrgId] = useState('')
@@ -27,24 +30,35 @@ function AccountModuleSettings() {
   useEffect(() => {
     let active = true
     getMyOrganizations().then((rows) => {
-      if (active) setOwners(rows.filter((row) => isOrgOwner([row])))
+      if (!active) return
+      const owned = rows.filter((row) => isOrgOwner([row]))
+      setOwners(owned)
+      if (owned.some(row => row.orgId === initialOrg.current)) setOrgId(initialOrg.current)
+      else if (initialOrg.current) begin?.('')
     }).catch((err) => {
       if (active) setMembershipError(err.message)
     })
     return () => { active = false }
-  }, [])
+  }, [begin])
 
   useEffect(() => {
     if (!orgId) return
     const request = {}
     scope.current = request
-    getOrgModules(orgId).then((state) => {
+    const publish = begin?.(orgId)
+    async function read() {
+      // Returning to settings during a save must not read its pre-write value.
+      if (outstanding?.current.has(orgId)) await outstanding.current.get(orgId)
+      // Shell publication outlives the panel; its ticket rejects stale results.
+      const state = await getOrgModules(orgId)
+      publish?.(state)
       if (scope.current === request) setModules(state)
-    }).catch((err) => {
+    }
+    read().catch((err) => {
       if (scope.current === request) setError(err.message)
     })
     return () => { scope.current = null }
-  }, [orgId, attempt])
+  }, [orgId, attempt, begin, outstanding])
 
   function selectOrganization(event) {
     const id = event.target.value
@@ -52,6 +66,7 @@ function AccountModuleSettings() {
     scope.current = null
     setModules(null)
     setError('')
+    begin?.(id)
     setOrgId(id)
   }
 
@@ -61,17 +76,30 @@ function AccountModuleSettings() {
     writing.current = true
     setPending(true)
     setError('')
+    const publish = begin?.(orgId)
     let wrote = false
     try {
-      await toggleOrgModule(orgId, key, enabled)
+      const write = toggleOrgModule(orgId, key, enabled)
+      const writes = outstanding?.current
+      writes?.set(orgId, write.then(() => writes.delete(orgId), () => writes.delete(orgId)))
+      await write
       wrote = true
-      if (scope.current !== request) return
       const state = await getOrgModules(orgId)
+      publish?.(state)
       if (scope.current === request) setModules(state)
     } catch (err) {
       if (scope.current === request) {
-        if (wrote) setModules(null)
+        // A transport failure can hide a committed write. Retry only the read.
+        const rejected = ['not authorized', 'org not found', 'unknown module', 'module disabled'].includes(err.message)
+        if (wrote || !rejected) setModules(null)
         setError(err.message)
+      }
+      if (!wrote && publish) {
+        try {
+          publish(await getOrgModules(orgId))
+        } catch {
+          // Keep the shell fail-closed if reconciliation also fails.
+        }
       }
     } finally {
       writing.current = false
