@@ -1,6 +1,6 @@
-import { createContext, useEffect, useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
+import { useRoutes } from 'react-router-dom'
 import { isModuleEnabled } from '../domain/modules/moduleState.js'
-
 import { NAV_CARDS, filterModuleNav } from './moduleNavigation.js'
 
 const unscoped = { modules: null, nav: filterModuleNav(NAV_CARDS, null) }
@@ -52,4 +52,10 @@ export function gateModuleRoutes(routes, state) {
     if (route.moduleKey !== undefined && (!state || !isModuleEnabled(state, route.moduleKey))) return []
     return route.children ? { ...route, children: gateModuleRoutes(route.children, state) } : route
   })
+}
+
+// Keep the router mounted while flags resolve so core pages retain drafts.
+// eslint-disable-next-line react/prop-types
+export function ModuleRouter({ table }) {
+  return useRoutes(gateModuleRoutes(table, useContext(ModuleStateContext)))
 }

@@ -1,9 +1,8 @@
-import { useContext } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { createMemoryRouter, MemoryRouter, useRoutes } from 'react-router-dom'
+import { createMemoryRouter, MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { MODULE_KEYS, normalizeModuleState } from '../domain/modules/moduleState.js'
-import { ModuleStateContext, gateModuleRoutes } from './moduleRouting.jsx'
+import { ModuleRouter, ModuleStateContext, gateModuleRoutes } from './moduleRouting.jsx'
 import { NAV_CARDS, filterModuleNav } from './moduleNavigation.js'
 
 const links = MODULE_KEYS.map((moduleKey) => ({ href: `/test/${moduleKey}`, moduleKey }))
@@ -18,14 +17,10 @@ const routes = [{
   ],
 }]
 
-function Match() {
-  return useRoutes(gateModuleRoutes(routes, useContext(ModuleStateContext)))
-}
-
 function renderRoute(state, path) {
   return renderToStaticMarkup(
     <ModuleStateContext.Provider value={state}>
-      <MemoryRouter initialEntries={[path]}><Match /></MemoryRouter>
+      <MemoryRouter initialEntries={[path]}><ModuleRouter table={routes} /></MemoryRouter>
     </ModuleStateContext.Provider>,
   )
 }
@@ -69,15 +64,18 @@ describe('module gate at the route and navigation boundaries', () => {
   })
 })
 
-it('removes a disabled branch before the router can run its loaders', () => {
+it('removes disabled branches before loaders and actions run', async () => {
   const loader = vi.fn(() => null)
-  const branch = { path: '/school', moduleKey: 'education', children: [{ path: 'classes', loader }] }
+  const action = vi.fn(() => null)
+  const branch = { path: '/school', moduleKey: 'education', children: [{ path: 'classes', loader, action }] }
   for (const state of [null, allOff, normalizeModuleState({})]) {
     const router = createMemoryRouter(gateModuleRoutes([branch, { path: '*' }], state), {
       initialEntries: ['/school/classes'],
     })
     expect(router.state.matches.at(-1).route.path).toBe(state?.education ? 'classes' : '*')
     expect(loader).toHaveBeenCalledTimes(state?.education ? 1 : 0)
+    await router.navigate('/school/classes', { formMethod: 'post', formData: new FormData() })
+    expect(action).toHaveBeenCalledTimes(state?.education ? 1 : 0)
     router.dispose()
   }
 })

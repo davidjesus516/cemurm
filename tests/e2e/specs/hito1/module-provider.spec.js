@@ -16,7 +16,10 @@ test('module provider retries and ignores stale organization/account loads', asy
   await expect(state).toHaveText('null');
   await page.clock.runFor(999); await requests(['a']);
   await page.clock.runFor(1); await requests(['a', 'a']);
+  const draft = page.getByLabel('Draft', { exact: true });
+  await draft.fill('Unsaved setlist draft');
   await settle(1, { inventory: true }); await expect(state).toHaveText('{"inventory":true}');
+  await expect(draft).toHaveValue('Unsaved setlist draft');
   expect(await page.evaluate(() => window.h.render('b', 'u1'))).toBe('null');
   await requests(['a', 'a', 'b']);
   expect(await page.evaluate(() => window.h.render('c', 'u1'))).toBe('null');

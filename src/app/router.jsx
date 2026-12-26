@@ -1,5 +1,5 @@
-import { lazy, Suspense, useContext, useLayoutEffect, useState } from 'react'
-import { createBrowserRouter, RouterProvider } from 'react-router-dom'
+import { lazy, Suspense } from 'react'
+import { BrowserRouter } from 'react-router-dom'
 import { DesignPageSkeleton } from '../features/design/components/skeleton.jsx'
 import AppLayout from './AppLayout.jsx'
 import {
@@ -8,7 +8,7 @@ import {
   RequireGuardianConsent,
 } from './providers/AuthGuards.jsx'
 import { AuthProvider, useAuth } from './providers/useAuth.jsx'
-import { gateModuleRoutes, ModuleStateContext, ModuleStateProvider } from './moduleRouting.jsx'
+import { ModuleRouter, ModuleStateProvider } from './moduleRouting.jsx'
 import { RequireSystemAdmin } from './guards/RequireSystemAdmin.jsx'
 // L5 — every route element below is React.lazy. Section 7.1 makes this a
 // PREREQUISITE for the landing, not an optimisation: before it, the whole app was
@@ -270,34 +270,19 @@ const routes = [
   },
 ]
 
-function ModuleRouter() {
-  const modules = useContext(ModuleStateContext)
-  const [router, setRouter] = useState(null)
-  useLayoutEffect(() => {
-    const next = createBrowserRouter(gateModuleRoutes(routes, modules))
-    setRouter({ instance: next, modules })
-    return () => next.dispose()
-  }, [modules])
-  return router?.modules === modules ? <RouterProvider router={router.instance} /> : null
-}
-
 // eslint-disable-next-line react/prop-types
 function ModuleAwareRouter({ orgId }) {
   const { user } = useAuth()
   return (
     <ModuleStateProvider userId={user?.id} orgId={orgId}>
-      <ModuleRouter />
+      <BrowserRouter><ModuleRouter table={routes} /></BrowserRouter>
     </ModuleStateProvider>
   )
 }
 
 // eslint-disable-next-line react/prop-types
 function App({ orgId } = {}) {
-  return (
-    <AuthProvider>
-      <ModuleAwareRouter orgId={orgId} />
-    </AuthProvider>
-  )
+  return <AuthProvider><ModuleAwareRouter orgId={orgId} /></AuthProvider>
 }
 
 export default App
