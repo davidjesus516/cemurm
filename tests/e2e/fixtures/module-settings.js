@@ -21,5 +21,5 @@ function Shell() {
     h(ModuleRouter, { table }));
 }
 const root = createRoot(document.getElementById('root'));
-window.account = userId => root.render(h(ModuleStateProvider, { userId }, h(Shell)));
+window.account = (userId, orgId) => root.render(h(ModuleStateProvider, { userId, orgId }, h(Shell)));
 window.account('first');

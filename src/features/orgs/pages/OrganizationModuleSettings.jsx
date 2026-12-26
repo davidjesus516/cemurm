@@ -49,7 +49,7 @@ function AccountModuleSettings() {
     async function read() {
       // Returning to settings during a save must not read its pre-write value.
       if (outstanding?.current.has(orgId)) await outstanding.current.get(orgId)
-      if (scope.current !== request) return
+      // Shell publication outlives the panel; its ticket rejects stale results.
       const state = await getOrgModules(orgId)
       publish?.(state)
       if (scope.current === request) setModules(state)
@@ -93,6 +93,13 @@ function AccountModuleSettings() {
         const rejected = ['not authorized', 'org not found', 'unknown module', 'module disabled'].includes(err.message)
         if (wrote || !rejected) setModules(null)
         setError(err.message)
+      }
+      if (!wrote && publish) {
+        try {
+          publish(await getOrgModules(orgId))
+        } catch {
+          // Keep the shell fail-closed if reconciliation also fails.
+        }
       }
     } finally {
       writing.current = false
