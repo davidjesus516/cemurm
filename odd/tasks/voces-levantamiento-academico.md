@@ -24,8 +24,10 @@ only whether an absence is justified or unjustified, never the report itself.
 
 **S2 — Admission formalization.** Stages: orientation/selection → registration in the
 institutional database → in-person formalization at the branch. Decided: paper contracts
-signed at the branch; administration uploads the scanned evidence attached to the enrollment
-with state registered/pending. No in-system digital signature.
+signed at the branch; administration uploads the scanned evidence attached to the
+institutional enrollment with state registered/pending. No in-system digital signature. This institutional
+registration is a product concept distinct from enrollment in an individual course
+offering; a dedicated institutional-enrollment table is not claimed to exist in H9.
 
 **S3 — Learning agreement.** "Tenemos diseñado un acuerdo de aprendizaje que aún no hemos
 logrado implementar formalmente… fechas, temáticas, actividades y ponderaciones". Decided:
@@ -73,9 +75,11 @@ Decided: the academy defines a default template (e.g. 4×25) that each chair/off
 adjust; pass/fail is computed automatically (≥65 approved, <65 repeats, history kept) but
 the teacher may override the consequence with a written justification — the computed score
 is never edited. The teacher records the override before closure; the consequence,
-justification, author and date freeze with the computed score in the result and its snapshot.
-After closure, teacher edits are refused. Only direction may record a separate audited
-exception with justification, author and date, leaving the frozen result and snapshot intact.
+non-clinical reason, author and date freeze with the computed score in the result and its
+snapshot. Medical evidence, if any, remains a separate restricted attachment, never in the
+academic result or snapshot. After closure, teacher edits are refused. Only direction may
+record a separate audited exception with a non-clinical reason, author and date, leaving
+the frozen result and snapshot intact.
 
 **S10 — Qualitative assessment.** Mixed quantitative+qualitative; direct observation,
 estimation scales, checklists; criteria such as performance, punctuality, home-study habit,
@@ -88,8 +92,10 @@ arrivals are recorded with no sanctions; justifications are mostly informal toda
 strengthening them is a stated improvement goal. Decided: per-session present/late/absent
 by the teacher; absences are unjustified by default. Only the session's teacher or the
 academic administrator responsible for the session (direction) can mark an absence justified
-and attach or open its supporting report. Representatives see only the justified/unjustified
-state (S1). The system surfaces patterns and imposes no automatic penalty.
+and attach or open its supporting report, held separately as restricted evidence. The academic
+record and its snapshots retain only the status and a non-clinical administrative reason, not
+the report or a diagnosis. Representatives see only the justified/unjustified state (S1).
+The system surfaces patterns and imposes no automatic penalty.
 
 **S12 — Student follow-up record.** To record: difficulties, developed skills, points to
 improve, practice recommendations, general observations. Today this lives in daily practice,
@@ -107,15 +113,23 @@ modality (online/in-person) and place when applicable.
 
 **S14 — Trajectory changes.** Chair changes (small share), group/teacher changes (most often
 for schedule reasons), temporary pauses and definitive withdrawals (≈60–100 withdrawn, ≈10
-returned); keeping withdrawn students' history matters. Decided: transfers close the origin
-enrollment with a coded reason (schedule, style, specialty change…) and create the
-destination enrollment; never edit the old enrollment. Enrollment states: active, paused,
-withdrawn; re-entry creates a new enrollment for the same student with prior history intact.
+returned); keeping withdrawn students' history matters. Transfers close the origin course
+offering enrollment with a coded reason (schedule, style, specialty change…) and create the
+destination course enrollment; never edit the old course enrollment. A course-offering pause
+is distinct from definitive withdrawal with a reason, and prior grades remain in history.
+Institutional enrollment and course-offering enrollment are distinct product entities (S2).
+Re-entry within the same
+academic period reactivates the institutional enrollment; re-entry in a later period creates
+a new institutional enrollment and preserves earlier history. This decision does not claim
+that H9 already implements an institutional-enrollment table or change the existing H9 RPC
+and smoke for course-offering enrollments; their same-offering re-entry contract needs its
+own H9 reconciliation.
 
 **S15 — Coordination reports (no finance).** Totals and filterable lists by branch, level,
 specialty, instrument and group. Special-condition students: decided as a minimal restricted
 marker ("requires adaptation" + short operational note, visible only to assigned teachers and
-direction) — no medical diagnoses in the system, tied to educational consent (F6).
+direction) — no medical diagnoses in the marker, coordination reports, academic results or
+snapshots; separate restricted supporting reports are governed by S11. Tied to educational consent (F6).
 
 **S16 — Events and closing gala.** Planning starts with individual teacher meetings defining
 each student's repertoire; guidelines cap pieces and prioritize group pieces over long solo
@@ -146,14 +160,16 @@ recorded by administration.
 
 | ID | Spec | Route | Commit |
 |----|------|-------|--------|
-| T1 | S0–S18 | This ODD record | — (pending) |
-| T2 | S2, S4, S5, S6, S14 | Append scenarios to `features/education-enrollment.feature` | — (pending) |
-| T3 | S9, S10 | Append scenarios to `features/education-teaching-assignments.feature` | — (pending) |
-| T4 | S5, S11, S13, S7, S8 | New `features/education-sessions.feature` | — (pending) |
-| T5 | S1, S12 | New `features/education-followup.feature`; representative role reserved to H8 catalog task | — (pending) |
-| T6 | S17 | New `features/inventory-loans.feature` | — (pending) |
-| T7 | S15, S16, S18 | Events/gala/report rules recorded here for the events phase (no new feature file yet) | — (pending) |
-| T8 | all | Verify scenario counts and spec consistency | — (pending) |
+| T1 | S0–S18 | This ODD record | `a2e73eb` (prior) |
+| T2 | S2, S4, S5, S6, S14 | `features/education-enrollment.feature` | `a2e73eb`, `b947532` (prior) |
+| T3 | S9, S10 | `features/education-teaching-assignments.feature` | `a2e73eb`, `b947532` (prior) |
+| T4 | S5, S11, S13, S7, S8 | `features/education-sessions.feature` | `a2e73eb`, `b947532` (prior) |
+| T5 | S1, S12 | `features/education-followup.feature`; representative role reserved to H8 catalog task | `a2e73eb`, `b947532` (prior) |
+| T6 | S17 | `features/inventory-loans.feature` | `a2e73eb` (prior) |
+| T7 | S15, S16, S18 | Events/gala/report rules recorded here for the events phase (no new feature file yet) | `a2e73eb` (prior) |
+| T8 | all | Verify scenario counts and spec consistency | `b947532` (prior) |
+| T9 | S2, S9, S11, S14, S15 | Clarify institutional re-entry and restricted medical evidence in affected BDD scenarios; keep course pause/withdrawal | — (open) |
+| T10 | S2, S9, S11, S14, S15 | Check BDD consistency, counts (including documentation), and H9 mismatch without changing H9 code | — (open) |
 
 ## Log
 
@@ -190,3 +206,30 @@ existing two capacity scenarios without adding duplicates. The count gate measur
 files and 845 scenarios (up from 844), then passed after both documented counts were updated.
 `pnpm test:gherkin` passed (44 tests in 5 files). It targets `src/test/gherkin`, not these
 `.feature` files; the academic scenarios were checked as specifications, not executed.
+
+**L5** (user request, verbatim):
+
+```text
+termina, y de paso revisa esto que me paso un agente que vigila el repo:
+Antony, hay un detalle importante para cerrar #622 (https://github.com/davidjesus516/cemurm/pull/622#pullrequestreview-6508389801) sin generar retrabajo. David ya dio por resueltas las tres observaciones anteriores y pidió dos aclaraciones nuevas:
+- Reingreso: reactivar la inscripción del mismo período o crear otra si es un período posterior, preservando el historial.
+- Expediente: separar las evidencias médicas restringidas del resultado académico.
+Revisé el smoke de H9 (https://github.com/davidjesus516/cemurm/blob/3e6eecaa/scripts/smoke/0060-education-enrollment.sql#L143-L153) y actualmente exige crear otro ID incluso para la misma oferta académica. Antes de cambiar las especificaciones, conviene confirmar si la inscripción institucional y la matrícula de un curso son entidades distintas. Si son la misma, tocará ajustar H9 por separado, no dentro del #622.
+
+Además, David solicitó tu revisión de #658 (https://github.com/davidjesus516/cemurm/pull/658). Hice una primera lectura del código: los controles de propietario y recuperación de escrituras inciertas están cubiertos, y el CI está verde. La validación del panel contra la base de datos real sigue pendiente. No hice cambios ni publiqué ninguna revisión.
+```
+
+**L6** (user choices, verbatim): "Institucional y curso son entidades distintas";
+"Informe aparte; resultado sin datos clínicos". H9's existing course-offering RPC/smoke
+creates a new ID on same-offering re-entry; do not modify it in this docs-only #622 unit.
+The product relationship is specified here without claiming a deployed institutional table.
+
+**L7** (T9/T10 verification): against baseline `b9475328`, one new course-level
+scenario restores the previously weakened pause/withdrawal/history rule. Independent
+verification found that loss in the first draft; after correction, targeted S14 verification
+passed with no new blocker, alongside S2/S9/S11/S15. `git diff --check`,
+`bash scripts/check-doc-counts.sh` (53 files, 846 scenarios), and `pnpm test:gherkin`
+(44/44) passed. Gherkin here does not execute the edited `.feature` specifications;
+no DB or H9 RPC/smoke was changed or rerun. The prior course same-offering ID mismatch
+with H9 remains an explicit separate follow-up. Risk: item 2 (privacy contract for
+clinical evidence and academic snapshots), with no shipped implementation in this PR.
