@@ -70,7 +70,9 @@ function AccountModuleSettings() {
       if (scope.current === request) setModules(state)
     } catch (err) {
       if (scope.current === request) {
-        if (wrote) setModules(null)
+        // A transport failure can hide a committed write. Retry only the read.
+        const rejected = ['not authorized', 'org not found', 'unknown module', 'module disabled'].includes(err.message)
+        if (wrote || !rejected) setModules(null)
         setError(err.message)
       }
     } finally {

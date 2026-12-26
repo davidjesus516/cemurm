@@ -177,13 +177,18 @@ it('shows stale-owner rejection verbatim, without replacing the confirmed state'
   expect(getOrgModules).toHaveBeenCalledTimes(1)
 })
 
-it('withholds the snapshot after a successful write with failed readback, until read-only retry', async () => {
+it.each(['Read failed', 'Response lost'])('withholds the snapshot until read-only retry: %s', async failure => {
   const panel = await openPanel()
-  getOrgModules.mockRejectedValueOnce(new Error('Read failed'))
+  let stored = initial
+  getOrgModules.mockImplementation(async () => stored)
+  toggleOrgModule.mockImplementation(async (_, key, enabled) => {
+    stored = { ...stored, [key]: enabled }
+    if (failure === 'Response lost') throw new Error(failure)
+  })
+  if (failure === 'Read failed') getOrgModules.mockRejectedValueOnce(new Error(failure))
   await nodes(panel.render(), 'input')[0].onChange({ target: { checked: false } })
   expect(nodes(panel.render(), 'input')).toEqual([])
-  expect(renderToStaticMarkup(panel.render())).toContain('Read failed')
-  getOrgModules.mockResolvedValueOnce({ ...initial, education: false })
+  expect(renderToStaticMarkup(panel.render())).toContain(failure)
   nodes(panel.render(), 'button')[0].onClick()
   panel.render()
   await flush()
