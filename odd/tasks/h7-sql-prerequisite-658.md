@@ -11,9 +11,9 @@ Verification: compare against #658, conflict-free merge simulation, and disposab
 ## Tasks
 
 - T1 · S1–S3 · parent · done · compare `c4d28ed...bdc9aec` is 189 lines in 3 files; `bdc9aec` is an ancestor of #660 and merges cleanly with #658.
-- T2 · S1–S3 · parent · in progress · reuse existing SQL history on a new branch; record this slice without modifying #658 or #660.
-- T3 · S1–S3 · parent · pending · verify candidate scope and SQL on isolated state; report any unavailable proof.
-- T4 · S1–S3 · parent · pending · assess committed candidate under RDD and follow native review only if due.
+- T2 · S1–S3 · parent · done · `be99fe8` documents the new `test/h7-sql-prerequisite-658` branch at historical SQL merge `bdc9aec`; #658/#660 unchanged.
+- T3 · S1–S3 · parent · done · 213-line/4-file candidate, no whitespace errors or merge conflicts. The SQL blob matches hosted H7 run `51966869954`; all migrations and the seed match that run's head, so its rollback-only 16/16 SQL proof is reused without a redundant stack reset.
+- T4 · S1–S3 · parent · in progress · assess committed candidate under RDD and follow native review only if due.
 - T5 · S1–S3 · parent · pending · publish a focused PR against #658, request the eligible reviewer, and report hosted checks.
 - T6 · S2–S3 · human · blocked on review/merge · integrate the prerequisite into #658 before refreshing #660; do not merge automatically.
 
@@ -22,3 +22,5 @@ Verification: compare against #658, conflict-free merge simulation, and disposab
 - L1: «entonces sigamos con lo que no sea bloqueante o este hecho»
 - L2: The human selected «Prepará la PR SQL intermedia» after being told the split needs an extra review and cannot clear the independent-verifier quota blocker on #660. The selected option says «Primero confirmar un diff acotado. No fusionar ni reescribir ramas; después revisar #660.»
 - L3: #660 currently has 415 changed lines and a failed authored-lines check because its merged #661 history adds the 184-line SQL smoke. Reusing historical merge `bdc9aec` as the new PR tip yields a three-file, 189-line compare against #658 (`c4d28ed`). Git confirms `bdc9aec` is an ancestor of #660 (`bc6322f`), and `git merge-tree --write-tree c4d28ed bdc9aec` completed without conflicts. No existing published branch was rewritten or merged.
+- L4: A new branch/worktree was created at `bdc9aec`; commit `be99fe8` adds only this ODD record (24 lines). The three-dot comparison with #658 is four files and 213 changed lines. Native assessment of the documentation-only commit against `bdc9aec` returned passive, review not due. The ancestry-preserving SQL unit itself still needs an assessment before PR publication.
+- L5: Structural verification: `git diff --check` passed, and the four-file PR compare remains under 400. The SQL file's Git blob is identical to the one in the hosted H7 push run `51966869954` (16/16 rollback smoke); `git diff` shows no migration or seed differences between #658 `c4d28ed` and that hosted `beba0d7` head. No behavior was authored here, so a new RED test would not be meaningful; the pre-existing hosted test is the functional proof for identical SQL on identical database inputs. No shared or disposable database was reset in this slice.
