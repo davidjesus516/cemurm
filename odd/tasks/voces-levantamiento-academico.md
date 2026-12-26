@@ -168,8 +168,8 @@ recorded by administration.
 | T6 | S17 | `features/inventory-loans.feature` | `a2e73eb` (prior) |
 | T7 | S15, S16, S18 | Events/gala/report rules recorded here for the events phase (no new feature file yet) | `a2e73eb` (prior) |
 | T8 | all | Verify scenario counts and spec consistency | `b947532` (prior) |
-| T9 | S2, S9, S11, S14, S15 | Clarify institutional re-entry and restricted medical evidence in affected BDD scenarios; keep course pause/withdrawal | — (open) |
-| T10 | S2, S9, S11, S14, S15 | Check BDD consistency, counts (including documentation), and H9 mismatch without changing H9 code | — (open) |
+| T9 | S2, S9, S11, S14, S15 | Clarify institutional re-entry and restricted medical evidence in affected BDD scenarios; keep course pause/withdrawal | `8ac121f` |
+| T10 | S2, S9, S11, S14, S15 | Check BDD consistency, counts (including documentation), and H9 mismatch without changing H9 code | `8ac121f` |
 
 ## Log
 
@@ -233,3 +233,13 @@ passed with no new blocker, alongside S2/S9/S11/S15. `git diff --check`,
 no DB or H9 RPC/smoke was changed or rerun. The prior course same-offering ID mismatch
 with H9 remains an explicit separate follow-up. Risk: item 2 (privacy contract for
 clinical evidence and academic snapshots), with no shipped implementation in this PR.
+
+**L8** (native review of work-unit commit `8ac121f`): high-risk item 2 assessment,
+independent verifier passed after one S14 correction; native lineage
+`review-84a6f48c4577faad` approved and its acknowledgement burned authority for that
+commit. Two non-blocking reliability follow-ups were reported: `R3-001`, seed a restricted
+synthetic report to prove neither result, snapshot nor exception exposes its contents;
+`R3-002`, assert the course-offering enrollment stays unchanged when formalization evidence
+is attached only to institutional enrollment. Neither finding opens a correction in this
+candidate. Human review of #622 remains pending; H9 course same-offering re-entry is still
+unresolved and must not be silently treated as implemented institutional re-entry.
