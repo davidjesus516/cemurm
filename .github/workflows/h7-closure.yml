@@ -1,0 +1,92 @@
+name: H7 closure evidence
+
+on:
+  pull_request:
+    branches: [main, test/h7-closure-evidence]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: h7-closure-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
+  POSTGRES_PASSWORD: postgres
+  VITE_SUPABASE_URL: http://127.0.0.1:54321
+  H7_APP_URL: http://127.0.0.1:5173
+
+jobs:
+  h7-closure:
+    name: Disposable H7 SQL and Chromium
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install exact dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Verify H7 fixture contract
+        run: node --test scripts/h7-closure-setup.test.mjs
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Authenticate Supabase image pulls
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Start and seed runner-owned Supabase once
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm exec supabase start
+          pnpm exec supabase db reset
+          # Do not print the minted key or copy credentials into the checkout.
+          key="$(pnpm exec supabase status -o env | awk -F= '$1 == "PUBLISHABLE_KEY" {sub(/^[\"]/, "", $2); sub(/[\"]$/, "", $2); print $2}')"
+          if [[ -z "$key" || "$key" == *$'\n'* ]]; then
+            echo '::error::missing or ambiguous local publishable key'
+            exit 1
+          fi
+          echo "::add-mask::$key"
+          printf 'VITE_SUPABASE_PUBLISHABLE_KEY=%s\n' "$key" >> "$GITHUB_ENV"
+      - name: Rollback-only H7 SQL evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker exec -i supabase_db_cemurm psql -U postgres -d postgres -X -v ON_ERROR_STOP=1 -f - < scripts/smoke/h7-closure-evidence.sql
+      - name: Prepare H7 public fixture
+        run: node scripts/h7-closure-setup.mjs
+      - name: Run standalone H7 Chromium acceptance
+        shell: bash
+        run: |
+          set -euo pipefail
+          pnpm exec vite --host 127.0.0.1 --port 5173 --strictPort > "$RUNNER_TEMP/h7-vite.log" 2>&1 &
+          vite_pid=$!
+          trap 'kill "$vite_pid" 2>/dev/null || true' EXIT
+          ready=0
+          for _ in {1..60}; do
+            if ! kill -0 "$vite_pid" 2>/dev/null; then
+              echo '::error::H7 Vite exited before readiness'
+              exit 1
+            fi
+            if curl --silent --show-error --fail --output /dev/null "$H7_APP_URL/" 2>/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          if [[ "$ready" != 1 ]]; then
+            echo '::error::H7 Vite did not become ready'
+            exit 1
+          fi
+          pnpm exec playwright test -c tests/e2e/h7-closure/playwright.config.js

@@ -21,6 +21,15 @@ writing credentials to files. Run from repository root:
 pnpm exec playwright test -c tests/e2e/h7-closure/playwright.config.js
 ```
 
+The isolated `.github/workflows/h7-closure.yml` job automates those preconditions
+on a fresh runner-owned Supabase stack; it never invokes the normal E2E global
+setup against a shared database. It runs the rollback-only SQL smoke first,
+then `scripts/h7-closure-setup.mjs` signs in both seeded identities, disables
+the five Demo Academy flags through the public owner RPC, verifies both
+organizations through their own sessions, and starts the app before Chromium.
+Run `node --test scripts/h7-closure-setup.test.mjs` to check the fixture
+preconditions and failed-auth behavior without a database.
+
 Playwright artifacts go to the system temporary directory, not the worktree.
 The owner route tests the five UI checkboxes, persisted RPC state, repertoire
 read/create, setlist read/create and stage next/back. The second identity tests
