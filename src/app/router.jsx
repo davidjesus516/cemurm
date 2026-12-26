@@ -7,7 +7,8 @@ import {
   RequireAuth,
   RequireGuardianConsent,
 } from './providers/AuthGuards.jsx'
-import { AuthProvider } from './providers/useAuth.jsx'
+import { AuthProvider, useAuth } from './providers/useAuth.jsx'
+import { ModuleRouter, ModuleStateProvider } from './moduleRouting.jsx'
 import { RequireSystemAdmin } from './guards/RequireSystemAdmin.jsx'
 // L5 — every route element below is React.lazy. Section 7.1 makes this a
 // PREREQUISITE for the landing, not an optimisation: before it, the whole app was
@@ -108,7 +109,8 @@ import { Router as AdminRoutes } from '../routes/Router'
 import { RequireOrgOwner } from './providers/RequireOrgOwner.jsx'
 import AdminThemeBoundary from './providers/AdminThemeBoundary.jsx'
 
-const router = createBrowserRouter([
+// Optional module routes declare `moduleKey`; today's routes are all untagged.
+const routes = [
   // Dashboard template (shadcn-dashboard). Deliberately FIRST so its subtree
   // is unambiguous, and OUTSIDE AppLayout so the template's own
   // sidebar/header are the only chrome on a dashboard route. The guards are
@@ -266,14 +268,21 @@ const router = createBrowserRouter([
     path: '/landing',
     element: defer(<Landing />),
   },
-])
+]
+const router = createBrowserRouter([{ path: '*', element: <ModuleRouter table={routes} /> }])
 
-function App() {
+// eslint-disable-next-line react/prop-types
+function ModuleAwareRouter({ orgId }) {
+  const { user } = useAuth()
   return (
-    <AuthProvider>
+    <ModuleStateProvider userId={user?.id} orgId={orgId}>
       <RouterProvider router={router} />
-    </AuthProvider>
+    </ModuleStateProvider>
   )
+}
+
+function App(props) {
+  return <AuthProvider><ModuleAwareRouter {...props} /></AuthProvider>
 }
 
 export default App
