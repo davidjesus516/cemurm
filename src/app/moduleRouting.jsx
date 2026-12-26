@@ -55,7 +55,6 @@ export function gateModuleRoutes(routes, state) {
 }
 
 // Keep the router mounted while flags resolve so core pages retain drafts.
-// eslint-disable-next-line react/prop-types
 export function ModuleRouter({ table }) {
   return useRoutes(gateModuleRoutes(table, useContext(ModuleStateContext)))
 }
