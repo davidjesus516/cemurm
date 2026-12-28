@@ -14,6 +14,7 @@ const router = vi.hoisted(() => ({}))
 vi.mock('react-router-dom', async (original) => ({
   ...await original(), createBrowserRouter: (routes) => { router.routes = routes },
 }))
+vi.mock('../../../app/moduleRouting.jsx', async original => ({ ...await original(), useModuleSelection: () => null }))
 vi.mock('../../../app/AppLayout.jsx', () => ({ default: () => null }))
 vi.mock('../../../routes/Router', () => ({ Router: [] }))
 vi.mock('../../../data/supabase.js', () => ({
