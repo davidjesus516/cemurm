@@ -2,12 +2,12 @@
 -- isolation / musical-core independence / ACL
 -- (local dev only; fresh reset DB, single run.)
 --
--- expects 15 PASS / 0 FAIL (minimum assertions listed)
+-- expects 18 PASS / 0 FAIL (minimum assertions listed)
 --
 -- Contract under test: features/module-activation.feature (PR #591) + odd/tasks/h7-module-activation-bdd.md
 --
 -- This file sets ON_ERROR_STOP itself and raises at the end if any assertion failed or if any of
--- the 15 went missing, so a failing run exits non-zero whether or not the caller passed the flag.
+-- the 18 went missing, so a failing run exits non-zero whether or not the caller passed the flag.
 \set ON_ERROR_STOP on
 set client_min_messages to notice;
 
@@ -293,7 +293,29 @@ select tmp_assert('15 authenticated holds only select on organization_modules; a
 
 reset role;
 
--- Accounting: the header declares 15 assertions. A run that passed 8 and skipped 7 prints
+-- ═══════════════════════════════════════════════════════════════════════════════════════
+-- 16-18. ACL — direct writes are denied even for the org owner. authenticated holds SELECT
+-- only on organization_modules (assert 15 shows the grant; these three show it bites): the
+-- toggle RPC is the only door, and a client cannot flip a module with a raw INSERT/UPDATE/DELETE.
+-- ═══════════════════════════════════════════════════════════════════════════════════════
+select set_config('role', 'authenticated', false);
+select set_config('request.jwt.claims', '{"sub":"60000000-0000-0000-0000-000000000001","role":"authenticated"}', false);
+
+select tmp_expect_error_msg('16 a direct INSERT is denied even for the org owner',
+  $$insert into public.organization_modules (org_id, module_key, enabled) values ('60000000-0000-0000-0000-000000000011', 'education', false)$$,
+  'permission denied');
+
+select tmp_expect_error_msg('17 a direct UPDATE is denied even for the org owner',
+  $$update public.organization_modules set enabled = false where org_id = '60000000-0000-0000-0000-000000000011' and module_key = 'sessions'$$,
+  'permission denied');
+
+select tmp_expect_error_msg('18 a direct DELETE is denied even for the org owner',
+  $$delete from public.organization_modules where org_id = '60000000-0000-0000-0000-000000000011' and module_key = 'sessions'$$,
+  'permission denied');
+
+select set_config('role', 'postgres', false);
+
+-- Accounting: the header declares 18 assertions. A run that passed 8 and skipped 7 prints
 -- "8 PASS / 7 FAIL" but is really a run that lost seven checks, so a missing assertion fails too.
 do $$
 declare v_total int; v_failed int;
@@ -301,8 +323,8 @@ begin
   -- `where not ok` drops a NULL result from the failure count, so an assertion that evaluated to
   -- NULL printed [FAIL] and still let the run exit 0. `ok is not true` counts it as a failure.
   select count(*), count(*) filter (where ok is not true) into v_total, v_failed from tmp_smoke_asserts;
-  if v_total <> 15 then
-    raise exception 'smoke 0055: expected 15 assertions, % ran', v_total;
+  if v_total <> 18 then
+    raise exception 'smoke 0055: expected 18 assertions, % ran', v_total;
   end if;
   if v_failed > 0 then
     raise exception 'smoke 0055: % of % assertions failed', v_failed, v_total;
