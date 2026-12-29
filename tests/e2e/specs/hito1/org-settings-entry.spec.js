@@ -1,4 +1,16 @@
 import { test, expect } from '@playwright/test';
+import { loginViaUi } from '../../fixtures/auth.js';
+import { demoUser, demoOrgId } from '../../fixtures/users.js';
+
+test('the seeded owner reaches module settings through the production router', async ({ page }) => {
+  await loginViaUi(page, demoUser);
+  await page.goto('/organizations');
+  await page.getByRole('link', { name: 'Organization modules', exact: true }).click();
+  await expect(page).toHaveURL('/settings/organization');
+  await expect(page.getByRole('heading', { name: 'Organization modules' })).toBeVisible();
+  await page.getByRole('combobox', { name: 'Organization', exact: true }).selectOption(demoOrgId);
+  await expect(page.getByRole('checkbox', { name: /^education$/i })).toBeVisible();
+});
 
 async function openOrganizations(page, role, status) {
   await page.route('**/auth', async route => {
