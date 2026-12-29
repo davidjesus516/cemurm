@@ -249,7 +249,7 @@ docker exec -i supabase_db_cemurm psql -U postgres -d postgres -X -f - < scripts
 
 **Development uses local Supabase.** See [local development](docs/local-dev.md) for the stack and [deployment](docs/deployment.md) for the Vercel frontend, hosted Supabase and pending production work.
 
-Migrations: **52 files on this branch**, numbered `0001`–`0056`, with **`0022` a
+Migrations: **53 files on this branch**, numbered `0001`–`0056` plus `0062_period_education_gate.sql`, with **`0022` a
 deliberate free gap** and **`0048` absent because open PR #460 claims it** (`0047` landed on `main`). After `0054_public_arrangement_lineage.sql` (#613) and
 `0055_organization_modules.sql`, this tree adds `0056_academic_periods.sql`. `0052` is claimed by open PR #544 and
 `0053` by the `feat/home-nextgig-catalog` and `feat/home-quick-actions-2` branches. The `0020`–`0022` window closed when
