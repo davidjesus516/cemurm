@@ -55,10 +55,11 @@ Feature: Education Sessions, Attendance and Make-Up Classes
   Scenario Outline: The session teacher or academic direction records an absence justification
     Given Tomas was absent from Pedro's Friday session of "Lenguaje Musical I"
     And Tomas's linked representative sees that the absence is unjustified
-    When <actor> attaches the family's medical report and marks the absence justified
-    Then the absence reads justified and the justification shows who recorded it and when
-    And the family's report stays attached and can be opened only by Pedro and the academic administrator responsible for the session
-    And Tomas's representative sees the justified state but cannot open the report
+    When <actor> stores the family's medical report as separate restricted evidence and marks the absence justified with the non-clinical administrative reason "documentation received"
+    Then the absence reads justified and its academic justification records the non-clinical reason, author and date
+    And its snapshot retains the justified state and non-clinical reason, never the medical report, diagnosis or clinical details
+    And the family's separate report can be opened only by Pedro and the academic administrator responsible for the session
+    And Tomas's representative sees only the justified state, cannot open the report and cannot mark the absence justified or attach evidence
     And no sanction or block follows automatically from either state
 
     Examples:

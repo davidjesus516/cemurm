@@ -141,24 +141,26 @@ Feature: Education Teaching Assignments
   Scenario: A teacher override before closure changes the consequence, never the computed score
     Given Tomas scored a total of 55 in "Lenguaje Musical I"
     And the period of "Lenguaje Musical I" is still open
-    And Pedro records that Tomas was hospitalized during the period
-    When Pedro overrides the not-approved consequence with that written justification
+    And any medical report is held separately as restricted evidence, not in the academic result
+    When Pedro overrides the not-approved consequence with the written non-clinical reason "approved academic recovery plan"
     Then the total still reads 55
-    And the chair consequence reads approved by override, with Pedro's justification, name and date attached
+    And the chair consequence reads approved by override, with only that non-clinical reason, Pedro's name and date in the academic result
     When the period closes
-    Then the result and its snapshot freeze the total of 55 and the approved-by-override consequence with its justification, author and date
+    Then the result and its snapshot freeze the total of 55, approved-by-override consequence, non-clinical reason, author and date
+    And neither the academic result nor its snapshot contains the medical report, diagnosis or clinical details
 
   Scenario: A teacher cannot edit an evaluation result after closure
     Given Tomas's total of 55 closed as not approved in "Lenguaje Musical I" and was captured in the period snapshot
-    When Pedro tries to change that closed result to approved by override with a written justification
+    When Pedro tries to change that closed result to approved by override with a non-clinical written reason
     Then the request is refused and no exception is recorded
     And the frozen score and consequence still read 55 and not approved in both the result and its snapshot
 
   Scenario: After closure an exception is a separate audited decision, never an edit
     Given Tomas's total of 55 closed as not approved when the period of "Lenguaje Musical I" closed
-    When direction records a post-closure exception with written justification
+    When direction records a post-closure exception with a non-clinical written administrative reason
     Then the closed result and its snapshot still read 55 and not approved
-    And a separate exception record carries the excepted consequence with its justification, author and date
+    And a separate audited exception carries the excepted consequence, non-clinical reason, author and date
+    And neither the exception nor the frozen academic result or snapshot contains medical evidence or clinical details
 
   Scenario: Each evaluation carries a qualitative rubric beside its score
     Given Pedro grades Lucia's second evaluation of "Piano I"
