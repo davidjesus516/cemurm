@@ -23,7 +23,8 @@ pnpm exec playwright test -c tests/e2e/h7-closure/playwright.config.js
 
 Playwright artifacts go to the system temporary directory, not the worktree.
 The owner route tests the five UI checkboxes, persisted RPC state, repertoire
-read/create, setlist read/create and stage next/back. The second identity tests
+read/create, setlist read/create and stage next/back. The second identity must finish the redirect to `/` before the test checks
+that the owner panel is absent. It also tests
 its distinct module state, scoped table/RPC reads (including an ordinary
 cross-org denial), own repertoire and the accepted collaborator's view-only
 setlist controls. This does **not** prove H7 institutional write rejection or

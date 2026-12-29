@@ -116,6 +116,8 @@ test('S1: isolation org enabled state does not expose other org config or repert
   await expect(page.getByRole('link', { name: 'Isolation Anthem', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'Way Maker', exact: true })).toHaveCount(0);
   await page.goto('/settings/organization');
+  // The owner guard renders nothing while membership is pending. Wait for its decision.
+  await expect(page).toHaveURL('/');
   await expect(page.getByRole('heading', { name: 'Organization modules' })).toHaveCount(0);
   await page.goto('/setlists');
   await expect(page.getByRole('link', { name: 'Demo Setlist', exact: true })).toBeVisible();
