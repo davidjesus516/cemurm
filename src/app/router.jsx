@@ -7,7 +7,8 @@ import {
   RequireAuth,
   RequireGuardianConsent,
 } from './providers/AuthGuards.jsx'
-import { AuthProvider } from './providers/useAuth.jsx'
+import { AuthProvider, useAuth } from './providers/useAuth.jsx'
+import { ModuleRouter, ModuleStateProvider } from './moduleRouting.jsx'
 import { RequireSystemAdmin } from './guards/RequireSystemAdmin.jsx'
 // L5 — every route element below is React.lazy. Section 7.1 makes this a
 // PREREQUISITE for the landing, not an optimisation: before it, the whole app was
@@ -52,6 +53,7 @@ const GigDetail = lazy(() => import('../features/gigs/pages/GigDetail.jsx'))
 const Bandmates = lazy(() => import('../features/bandmates/pages/Bandmates.jsx'))
 const Organizations = lazy(() => import('../features/orgs/pages/Organizations.jsx'))
 const OrganizationMembers = lazy(() => import('../features/orgs/pages/OrganizationMembers.jsx'))
+const OrganizationModuleSettings = lazy(() => import('../features/orgs/pages/OrganizationModuleSettings.jsx'))
 const Services = lazy(() => import('../features/services/pages/Services.jsx'))
 const ServiceDetail = lazy(() => import('../features/services/pages/ServiceDetail.jsx'))
 const SubstitutionAssignment = lazy(() => import('../features/services/pages/SubstitutionAssignment.jsx'))
@@ -108,7 +110,8 @@ import { Router as AdminRoutes } from '../routes/Router'
 import { RequireOrgOwner } from './providers/RequireOrgOwner.jsx'
 import AdminThemeBoundary from './providers/AdminThemeBoundary.jsx'
 
-const router = createBrowserRouter([
+// Optional module routes declare `moduleKey`; today's routes are all untagged.
+const routes = [
   // Dashboard template (shadcn-dashboard). Deliberately FIRST so its subtree
   // is unambiguous, and OUTSIDE AppLayout so the template's own
   // sidebar/header are the only chrome on a dashboard route. The guards are
@@ -174,6 +177,10 @@ const router = createBrowserRouter([
               { path: '/settings', element: defer(<Settings />) },
               { path: '/settings/accounts', element: defer(<AccountSettings />) },
               { path: '/settings/storage', element: defer(<Storage />) },
+              {
+                element: <RequireOrgOwner />,
+                children: [{ path: '/settings/organization', element: defer(<OrganizationModuleSettings />) }],
+              },
               { path: '/analytics', element: defer(<Analytics />) },
               { path: '/analytics/organization', element: defer(<OrgAnalytics />) },
               { path: '/analytics/repertoire', element: defer(<RepertoireInsights />) },
@@ -266,14 +273,21 @@ const router = createBrowserRouter([
     path: '/landing',
     element: defer(<Landing />),
   },
-])
+]
+const router = createBrowserRouter([{ path: '*', element: <ModuleRouter table={routes} /> }])
 
-function App() {
+// eslint-disable-next-line react/prop-types
+function ModuleAwareRouter({ orgId }) {
+  const { user } = useAuth()
   return (
-    <AuthProvider>
+    <ModuleStateProvider userId={user?.id} orgId={orgId}>
       <RouterProvider router={router} />
-    </AuthProvider>
+    </ModuleStateProvider>
   )
+}
+
+function App(props) {
+  return <AuthProvider><ModuleAwareRouter {...props} /></AuthProvider>
 }
 
 export default App
