@@ -29,7 +29,8 @@ Feature: Education Follow-Up, Student History and Representatives
     And she is linked to her children Lucia and Tomas
     When Maria opens her linked students
     Then she sees Lucia's and Tomas's attendance, grades, progress and follow-up cards
-    And an absence shows to her as justified or unjustified, but she cannot view or download any attached report
+    And an absence shows to her only as justified or unjustified; she cannot view or download its separate restricted medical report
+    And any absence reason visible in the academic result or its snapshots is non-clinical, never medical evidence or clinical detail
     And she cannot open any other student's record
 
   Scenario: Two representatives can follow the same student independently
@@ -43,7 +44,8 @@ Feature: Education Follow-Up, Student History and Representatives
     When Maria tries to change a grade, edit a follow-up card or move a session
     And she separately tries to attach a medical report and to mark the absence justified without attaching a report
     Then each request is refused immediately
-    And Lucia's record is unchanged: the absence still reads unjustified and no report was attached
+    And Lucia's academic record and snapshots are unchanged: the absence still reads unjustified with no administrative reason
+    And no restricted medical report was attached
 
   Scenario: Accepting the learning agreement is the representative's only write
     Given Maria is linked to Lucia as a representative
@@ -61,6 +63,7 @@ Feature: Education Follow-Up, Student History and Representatives
   Scenario: The adaptation marker is minimal and restricted
     Given a student needs a ground-floor classroom
     When direction records it
-    Then the marker reads "requires adaptation" with the short note "ground-floor classroom"
+    Then the marker reads "requires adaptation" with the short operational note "ground-floor classroom"
     And only direction and that student's assigned teachers can see it
-    And no diagnosis or medical detail is stored anywhere in the record
+    And the marker, coordination reports, academic results and snapshots contain no diagnosis or clinical detail
+    And a medical report, if supplied to justify an absence, stays separate as restricted evidence accessible only to the session teacher and responsible academic administrator
