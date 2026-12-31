@@ -128,13 +128,12 @@ function Auth() {
 
   const isSignUp = mode === 'signup'
 
-  // The card is already mounted when the gate links to /auth with
-  // `state.mode`, and a same-route navigation does not remount the page — so
-  // the initial state alone would leave the visitor on Sign In after tapping
-  // "Create an account".
+  // The in-form switch changes local mode without changing the URL. A new
+  // location key reapplies even the same menu choice while /auth stays mounted.
   useEffect(() => {
-    if (location.state?.mode === 'signup') setMode('signup')
-  }, [location.state?.mode])
+    const requested = location.state?.mode
+    if (requested === 'signup' || requested === 'signin') setMode(requested)
+  }, [location.key, location.state?.mode])
 
   function toggleReveal(name) {
     setRevealed((prev) => ({ ...prev, [name]: !prev[name] }))
