@@ -10,7 +10,9 @@
 // are hidden entirely.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../../../app/providers/useAuth.jsx'
+import { isOrgOwner } from '../../../app/providers/orgOwner.js'
 import * as orgRepertoire from '../../../data/repositories/orgRepertoire.js'
 import * as songs from '../../../data/repositories/songs.js'
 
@@ -244,6 +246,15 @@ export default function Organizations() {
   return (
     <div>
       <h1 className="text-2xl font-bold text-cem-text">Organizations</h1>
+
+      {!loading && !error && isOrgOwner(memberships) && (
+        <Link
+          to="/settings/organization"
+          className="mt-4 inline-flex min-h-12 min-w-12 items-center justify-center rounded-md bg-cem-surface px-4 py-3 text-sm font-medium text-cem-text hover:bg-cem-elevated active:bg-cem-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cem-text/90"
+        >
+          Organization modules
+        </Link>
+      )}
 
       {error && (
         <p className="mt-3 rounded-md bg-cem-rose/10 px-3 py-2 text-sm text-cem-rose">{error}</p>
