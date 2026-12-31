@@ -1,0 +1,49 @@
+name: Education module gates
+
+on:
+  pull_request:
+    branches: [main, feat/h9-pr5-enrollment-rpcs]
+  push:
+    branches: [main, feat/h9-pr6-enrollment-smoke]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: education-gates-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  education-gates:
+    name: Education SQL on disposable Postgres
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Start a fresh migrated and seeded database
+        run: pnpm exec supabase db start
+      - name: Verify period and enrollment writes and preserved history
+        shell: bash
+        run: |
+          set -euo pipefail
+          for smoke in 0056-academic-periods 0060-education-enrollment; do
+            echo "Running $smoke"
+            docker exec -i supabase_db_cemurm psql -U postgres -d postgres -X -v ON_ERROR_STOP=1 -f - < "scripts/smoke/$smoke.sql"
+          done
