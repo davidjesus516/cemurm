@@ -566,11 +566,11 @@ last — it depends on four other surfaces being stable.
 ### Education gate upgrades on existing development databases
 
 `0062_period_education_gate.sql` and `0063_enrollment_education_gate.sql` upgrade the period
-and enrollment education-module write gates without removing authorized history. Apply with
-`supabase migration up --local`; only on disposable local development databases, add
-`--include-all` when earlier migration versions arrive after later versions were applied.
-This is not a hosted/production upgrade procedure. The `0056` and `0060` smokes roll back
-and do not require resetting the user's stack.
+and enrollment write gates without removing authorized history. For a disposable local stack only (pinned CLI 3.5.0, never `--remote`):
+1. Reproduce from #643 (58 migrations through `0063`, missing `0061`). With #644 files, `pnpm exec supabase db push --skip-vault --dry-run` rejected the earlier version (`DbPushMissingRemoteError`).
+2. Run `pnpm exec supabase db push --skip-vault --include-all --dry-run`. Stop unless the target is local and only `0061_academic_period_integrity.sql` is pending.
+3. Run `pnpm exec supabase db push --skip-vault --include-all` without resetting. If existing periods conflict, stop and investigate; never force the ledger or delete rows.
+4. Verified: the ordinary dry run then reported up to date (59 versions including `0061`–`0063`). Rollback-only smokes `0061`, `0056`, `0060` passed 24/24, 35/35 and 50/50 respectively.
 
 ## 5. Doc rot — status as of 2026-09-30
 
