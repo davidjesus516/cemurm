@@ -19,6 +19,7 @@ function AccountModuleSettings() {
   const initialOrg = useRef(selected)
   const [owners, setOwners] = useState(null)
   const [membershipError, setMembershipError] = useState('')
+  const [membershipAttempt, setMembershipAttempt] = useState(0)
   const [orgId, setOrgId] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [modules, setModules] = useState(null)
@@ -39,7 +40,7 @@ function AccountModuleSettings() {
       if (active) setMembershipError(err.message)
     })
     return () => { active = false }
-  }, [begin])
+  }, [begin, membershipAttempt])
 
   useEffect(() => {
     if (!orgId) return
@@ -107,7 +108,18 @@ function AccountModuleSettings() {
     }
   }
 
-  if (membershipError) return <p role="alert">{membershipError}</p>
+  if (membershipError) return (
+    <div className="space-y-4">
+      <p role="alert">{membershipError}</p>
+      <button type="button" className={control} onClick={() => {
+        setMembershipError('')
+        setOwners(null)
+        setMembershipAttempt(membershipAttempt + 1)
+      }}>
+        Retry loading organizations
+      </button>
+    </div>
+  )
   if (!owners) return <p role="status">Loading organizations…</p>
   if (!owners.length) return <p>No active organization ownership found.</p>
 

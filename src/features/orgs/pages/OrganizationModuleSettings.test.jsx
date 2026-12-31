@@ -125,6 +125,43 @@ it.each([owner, membership('org_admin'), membership('branch_admin'), membership(
 
 it('preserves the dashboard owner route', () => expect(ownerGuard('/dashboard')).toBe(RequireOrgOwner))
 
+it.each([{ rows: [owner] }, { rows: [] }])('retries only membership reads after failure and recovers with %j', async ({ rows }) => {
+  const retryRead = Promise.withResolvers()
+  getMyOrganizations.mockRejectedValueOnce(new Error('Membership read failed'))
+    .mockReturnValueOnce(retryRead.promise)
+    .mockResolvedValueOnce(rows)
+  const panel = driver(OrganizationModuleSettings().type)
+  expect(renderToStaticMarkup(panel.render())).toBe('<p role="status">Loading organizations…</p>')
+  await flush()
+  expect(nodes(panel.render(), 'p').find(({ role }) => role === 'alert').children).toBe('Membership read failed')
+  const retry = nodes(panel.render(), 'button')[0]
+  expect(retry).toMatchObject({ type: 'button', children: 'Retry loading organizations' })
+  expect(retry.className).toContain('focus-visible:outline-2')
+  expect(retry.className).toContain('min-h-12')
+  retry.onClick()
+  expect(renderToStaticMarkup(panel.render())).toBe('<p role="status">Loading organizations…</p>')
+  expect(getMyOrganizations).toHaveBeenCalledTimes(2)
+  retryRead.reject(new Error('Still unavailable'))
+  await flush()
+  expect(nodes(panel.render(), 'p').find(({ role }) => role === 'alert').children).toBe('Still unavailable')
+  nodes(panel.render(), 'button')[0].onClick()
+  expect(renderToStaticMarkup(panel.render())).toBe('<p role="status">Loading organizations…</p>')
+  await flush()
+  const recovered = panel.render()
+  expect(nodes(recovered, 'p').filter(({ role }) => role === 'alert')).toEqual([])
+  expect(nodes(recovered, 'button')).toEqual([])
+  if (rows.length) {
+    const picker = nodes(recovered, 'select')[0]
+    expect(picker.value).toBe('')
+    expect(nodes(picker.children, 'option').map(({ value }) => value)).toEqual(['', owner.orgId])
+  } else {
+    expect(renderToStaticMarkup(recovered)).toBe('<p>No active organization ownership found.</p>')
+  }
+  expect(getMyOrganizations.mock.calls).toEqual([[], [], []])
+  expect(getOrgModules).not.toHaveBeenCalled()
+  expect(toggleOrgModule).not.toHaveBeenCalled()
+})
+
 it('reads five real states, serializes toggles, and reloads the saved state', async () => {
   let stored = initial
   getOrgModules.mockImplementation(async () => stored)
