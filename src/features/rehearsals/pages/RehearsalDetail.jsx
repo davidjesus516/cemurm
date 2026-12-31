@@ -4,6 +4,8 @@ import { useAuth } from '../../../app/providers/useAuth.jsx'
 import { useSongs } from '../../../hooks/shared/useSongs.js'
 import * as rehearsalStore from '../../../data/repositories/rehearsals.js'
 import { StatusBadge, formatWhen } from './Rehearsals.jsx'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { useConfirm } from '../../../hooks/shared/useConfirm.js'
 
 const btn = 'rounded-md px-3 py-1.5 text-sm font-medium'
 const inputClass =
@@ -39,6 +41,7 @@ export default function RehearsalDetail() {
   const [timeboxEditing, setTimeboxEditing] = useState(false)
   const [timeboxDraft, setTimeboxDraft] = useState('')
   const [showLog, setShowLog] = useState(false)
+  const { requestConfirm, confirmProps } = useConfirm()
 
   useEffect(() => {
     let cancelled = false
@@ -106,15 +109,29 @@ export default function RehearsalDetail() {
   const pickerSongs = songs.filter((s) => !items.some((i) => i.songId === s.id))
   const showAttendance = rehearsal.status === 'published' || (completed && rsvps.length > 0)
 
-  async function handlePublish() {
-    if (!window.confirm(`Publish "${rehearsal.name}"? Assigned members will be invited.`)) return
-    await runRpc(() => rehearsalStore.publishRehearsal(id), (count) =>
-      `Invitations sent to ${count} member${count === 1 ? '' : 's'}.`)
+  function handlePublish() {
+    requestConfirm({
+      title: 'Publish rehearsal',
+      description: `Publish "${rehearsal.name}"? Assigned members will be invited.`,
+      action: 'Publish',
+      actionVariant: 'default',
+      cancelLabel: 'Cancel',
+      onAction: () =>
+        runRpc(() => rehearsalStore.publishRehearsal(id), (count) =>
+          `Invitations sent to ${count} member${count === 1 ? '' : 's'}.`),
+    })
   }
 
-  async function handleComplete() {
-    if (!window.confirm('Mark this rehearsal as completed? The agenda becomes read-only.')) return
-    await runRpc(() => rehearsalStore.completeRehearsal(id), 'Rehearsal archived — the agenda is now read-only.')
+  function handleComplete() {
+    requestConfirm({
+      title: 'Complete rehearsal',
+      description: 'Mark this rehearsal as completed? The agenda becomes read-only.',
+      action: 'Complete',
+      actionVariant: 'default',
+      cancelLabel: 'Cancel',
+      onAction: () =>
+        runRpc(() => rehearsalStore.completeRehearsal(id), 'Rehearsal archived — the agenda is now read-only.'),
+    })
   }
 
   async function handleRun(item) {
@@ -580,6 +597,7 @@ export default function RehearsalDetail() {
           )}
         </div>
       )}
+      {confirmProps && <ConfirmDialog {...confirmProps} />}
     </div>
   )
 }
