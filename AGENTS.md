@@ -239,8 +239,8 @@ supabase db reset   # REQUIRED first — see below
 docker exec -i supabase_db_cemurm psql -U postgres -d postgres -X -f - < scripts/smoke/0028-import-integrations.sql
 ```
 
-- **Exceptions: `0054-public-arrangement-lineage.sql`, `0056-academic-periods.sql` and `0060-education-enrollment.sql` are transaction-only and always roll back; run against a migrated seeded database without resetting the user's stack.**
-- Existing development databases need `0062_period_education_gate.sql` and `0063_enrollment_education_gate.sql` to upgrade period and enrollment education-module write gates while preserving authorized history. Only on disposable local development databases, use `supabase migration up --local --include-all` when earlier migration versions arrive after later versions were applied; otherwise use `supabase migration up --local`. This is not a hosted/production upgrade procedure.
+- **Exceptions: `0054-public-arrangement-lineage.sql`, `0056-academic-periods.sql`, `0060-education-enrollment.sql` and `0061-academic-period-integrity.sql` are transaction-only and always roll back; run against a migrated seeded database without resetting the user's stack.**
+- Existing development databases need `0062_period_education_gate.sql` and `0063_enrollment_education_gate.sql` to gate writes while preserving authorized history. If both are applied but `0061_academic_period_integrity.sql` is missing, follow the verified **Education gate upgrades** procedure in `docs/master-plan.md` on a disposable local database only. A default push rejects this order.
 - **Other smokes: fresh `supabase db reset` before every run. Single run only — not idempotent.** There is no transaction wrapper, so scripts commit their writes. Re-running without a reset produces false PASS/FAIL.
 - Pass `-v ON_ERROR_STOP=1` or a failure mid-file won't halt.
 - `supabase db query` cannot run these (single-statement only). The container name `supabase_db_cemurm` comes from `project_id = "cemurm"` in `supabase/config.toml`.
