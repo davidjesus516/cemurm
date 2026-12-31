@@ -4,11 +4,22 @@ import { useAuth } from './useAuth.jsx'
 import { getAgeStatus, getConsentStatus } from '../../data/repositories/minors.js'
 import DateOfBirthRequired from '../../features/auth/pages/DateOfBirthRequired.jsx'
 import GuardianConsentRequired from '../../features/auth/pages/GuardianConsentRequired.jsx'
+import {
+  forgetVerifiedGuardian,
+  hasVerifiedGuardian,
+  rememberVerifiedGuardian,
+} from './guardianSession.js'
 
 // Redirects signed-out users to /auth, preserving the intended destination.
 export function RequireAuth() {
   const { user, loading } = useAuth()
   const location = useLocation()
+
+  // A new sign-out must not leave the previous session's guardian
+  // verification behind for whoever signs in next (guardianSession.js).
+  useEffect(() => {
+    if (!loading && !user) forgetVerifiedGuardian()
+  }, [loading, user])
 
   if (loading) return null
   if (!user) {
@@ -40,6 +51,10 @@ export function RequireGuardianConsent() {
   const [readFailed, setReadFailed] = useState(false)
   const [consent, setConsent] = useState(null)
   const [checkingConsent, setCheckingConsent] = useState(false)
+  // Verified earlier in THIS session (see guardianSession.js). `admitted` 
+  // short-circuits both gates, so crossing a route boundary between the shell
+  // and stage mode does not depend on the network being up.
+  const [admitted, setAdmitted] = useState(() => hasVerifiedGuardian(userId))
 
   // Read the age status ONCE per user id and keep it for the component's
   // lifetime — the deps are [userId] only, so no re-render can trigger a
@@ -47,6 +62,11 @@ export function RequireGuardianConsent() {
   const refreshAge = useCallback(async () => {
     try {
       const status = await getAgeStatus()
+      // Declaring an adult date of birth is a positive verification; a minor
+      // is only admitted once its consent reads back active.
+      if (status?.dobKnown === true && status.isMinor !== true) {
+        rememberVerifiedGuardian(userId)
+      }
       setAge(status)
       setReadFailed(false)
     } catch {
@@ -55,15 +75,29 @@ export function RequireGuardianConsent() {
       setAge(null)
       setReadFailed(true)
     }
-  }, [])
+  }, [userId])
 
   useEffect(() => {
     if (!userId) return undefined
+    // Already verified in this session: re-reading could only take the
+    // admission away, and with the network down it would take the performance
+    // surface away with it. The FIRST mount of the session still reads.
+    if (hasVerifiedGuardian(userId)) {
+      setAdmitted(true)
+      return undefined
+    }
+    setAdmitted(false)
     let cancelled = false
     setAge(null)
     setReadFailed(false)
     getAgeStatus()
-      .then((status) => { if (!cancelled) setAge(status) })
+      .then((status) => {
+        if (cancelled) return
+        if (status?.dobKnown === true && status.isMinor !== true) {
+          rememberVerifiedGuardian(userId)
+        }
+        setAge(status)
+      })
       .catch(() => { if (!cancelled) { setAge(null); setReadFailed(true) } })
     return () => { cancelled = true }
   }, [userId])
@@ -75,11 +109,21 @@ export function RequireGuardianConsent() {
     let cancelled = false
     setCheckingConsent(true)
     getConsentStatus(userId)
-      .then((row) => { if (!cancelled) setConsent(row) })
+      .then((row) => {
+        if (cancelled) return
+        if (row?.status === 'active') rememberVerifiedGuardian(userId)
+        setConsent(row)
+      })
       .catch(() => { if (!cancelled) setConsent(null) })
       .finally(() => { if (!cancelled) setCheckingConsent(false) })
     return () => { cancelled = true }
   }, [userId, isMinor])
+
+  // Verified earlier in this session. Deliberately BEFORE the pending and
+  // fail-closed branches: a remount must not flash "Checking age
+  // requirements…" or the date-of-birth screen at someone already admitted,
+  // and must not need a read it cannot get offline.
+  if (admitted) return <Outlet />
 
   // Still deciding. Renders nothing usable rather than guessing.
   if (age === null && !readFailed) {
@@ -116,6 +160,7 @@ export function RequireGuardianConsent() {
       onSuccess={async () => {
         try {
           const row = await getConsentStatus(userId)
+          if (row?.status === 'active') rememberVerifiedGuardian(userId)
           setConsent(row)
         } catch {
           // Transient read failure — the next navigation re-checks.
