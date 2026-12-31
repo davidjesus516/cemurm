@@ -61,12 +61,13 @@ CI runs `install → lint → typecheck → test → test:gherkin → build → 
 ## Documentation
 
 - [Master Plan](docs/master-plan.md) — **authoritative sequencing** for what is not yet on `main`
-- [Expansion Roadmap H7–H13](docs/roadmap-expansion.md) — institutional/academic expansion; one hito per GitHub milestone
+- [Expansion Roadmap H7–H13](docs/roadmap-expansion.md) — institutional/academic expansion; one hito per GitHub milestone — **single source of truth for H7–H13**
+- [Hito map H1–H13](docs/diagrams/hito-roadmap-h1-h13.explorer.html) — interactive explorer: one line of status per hito, expand for scope, real state and evidence ([diagram version](docs/diagrams/hito-roadmap-h1-h13.html))
 - [Archived plans](docs/archive/README.md) — superseded plans and the technical decisions they still record
 - [Local Development](docs/local-dev.md) — local Supabase stack, reset procedure, seed identities
 - [Technical Specification](docs/technical-spec.md)
 - [Database Schema v2](docs/database-schema-v2.md)
-- [MVP Scope & Milestones](docs/mvp-scope.md)
+- [MVP Scope & Milestones](docs/mvp-scope.md) — H1–H6 delivery record and the H7–H13 index (numbering fixed by ADR-013)
 - [Engineering Review Backlog](docs/engineering-review-backlog.md)
 - [Visual System — `skills/cemurm-visual-system/SKILL.md`](skills/cemurm-visual-system/SKILL.md) — **the single source of visual truth**
 - [Design System](docs/design-system.md) — ⚠️ **partially superseded** by the visual-system skill; retained for brand voice, mascot, notification behaviour, onboarding and empty states

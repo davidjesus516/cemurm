@@ -19,7 +19,7 @@ flowchart LR
     Wasm["WASM modules<br/>Rust to wasm-pack"] -. planned .-> DomainLibs
 ```
 
-The diagram shows the hosted deployment and the local development flow. See the [editable deployment diagram](uml/current-deployment.archify.json) and the [artifact status list](deployment.md#diagram-status) for the hosted environment and historical exports.
+The diagram shows the hosted deployment and the local development flow. See the [editable deployment diagram](uml/current-deployment.archify.json) and the [artifact status list](deployment.md#diagram-status) for the hosted environment and historical exports. The H1–H13 scope, with the real state of each hito, is in the [interactive hito map](docs/diagrams/hito-roadmap-h1-h13.explorer.html) — one line of status per hito, expandable to scope, evidence and open decisions; its [diagram export](docs/diagrams/hito-roadmap-h1-h13.html) is verified against `main` `12ebe85`.
 
 ## 3. Tech Stack
 

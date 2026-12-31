@@ -1,0 +1,908 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CEMURM — Mapa de hitos H1–H13</title>
+<style>
+  /* ── Tokens ──────────────────────────────────────────────────────────────
+     Mismo lenguaje visual que el export archify: slate + un acento ámbar.
+     El ámbar es el acento único; el color de estado vive en la escala de
+     estado y no se usa como acento de interfaz. */
+  :root {
+    --bg: #f8fafc;
+    --panel: #ffffff;
+    --panel-border: #e2e8f0;
+    --text: #0f172a;
+    --text-muted: #64748b;
+    --text-faint: #94a3b8;
+    --grid: #e2e8f0;
+    --accent: #d97706;
+    --accent-soft: rgba(251, 191, 36, 0.14);
+    --state-delivered: #059669;
+    --state-partial: #d97706;
+    --state-active: #0891b2;
+    --state-planned: #64748b;
+    --state-conditional: #7c3aed;
+    --radius: 0.5rem;
+    --radius-sm: 0.35rem;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  html[data-theme="dark"] {
+    --bg: #020617;
+    --panel: rgba(15, 23, 42, 0.72);
+    --panel-border: #1e293b;
+    --text: #f8fafc;
+    --text-muted: #94a3b8;
+    --text-faint: #64748b;
+    --grid: #1e293b;
+    --accent: #fbbf24;
+    --accent-soft: rgba(251, 191, 36, 0.16);
+    --state-delivered: #34d399;
+    --state-partial: #fbbf24;
+    --state-active: #22d3ee;
+    --state-planned: #94a3b8;
+    --state-conditional: #a78bfa;
+  }
+
+  * { box-sizing: border-box; }
+  html { color-scheme: light; }
+  html[data-theme="dark"] { color-scheme: dark; }
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 400 15px/1.6 var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap { max-width: 68rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+
+  /* ── Cabecera ───────────────────────────────────────────────────────── */
+  header.top { display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start; justify-content: space-between; }
+  .brand { display: flex; gap: 0.75rem; align-items: flex-start; }
+  .brand-dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--accent); margin-top: 0.55rem; flex: none; }
+  h1 { font-size: 1.5rem; line-height: 1.25; margin: 0; letter-spacing: -0.015em; }
+  .sub { color: var(--text-muted); margin: 0.3rem 0 0; font-size: 0.9rem; }
+  .meta-line { color: var(--text-faint); font-size: 0.8rem; margin: 0.45rem 0 0; font-family: var(--mono); }
+
+  .theme-toggle {
+    border: 1px solid var(--panel-border); background: var(--panel); color: var(--text);
+    border-radius: 999px; padding: 0.5rem 0.95rem; font: inherit; font-size: 0.85rem;
+    cursor: pointer; min-height: 44px;
+  }
+  .theme-toggle:hover { border-color: var(--accent); }
+
+  /* ── Barra de filtros ──────────────────────────────────────────────── */
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center;
+    margin: 1.75rem 0 0; padding: 0.85rem 1rem;
+    background: var(--panel); border: 1px solid var(--panel-border); border-radius: var(--radius);
+    position: sticky; top: 0; z-index: 10; backdrop-filter: blur(8px);
+  }
+  .filters { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .filter {
+    border: 1px solid var(--panel-border); background: transparent; color: var(--text-muted);
+    border-radius: 999px; padding: 0.45rem 0.85rem; font: inherit; font-size: 0.82rem; cursor: pointer; min-height: 40px;
+  }
+  .filter:hover { color: var(--text); border-color: var(--accent); }
+  .filter[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
+  .search {
+    flex: 1 1 14rem; min-width: 10rem; padding: 0.55rem 0.85rem; font: inherit; font-size: 0.88rem;
+    color: var(--text); background: var(--bg); border: 1px solid var(--panel-border); border-radius: var(--radius-sm); min-height: 44px;
+  }
+  .search:focus-visible, .filter:focus-visible, .theme-toggle:focus-visible, .hito-head:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px;
+  }
+
+  /* ── Resumen ───────────────────────────────────────────────────────── */
+  .summary-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0.75rem; margin: 1.5rem 0 0;
+  }
+  .stat { background: var(--panel); border: 1px solid var(--panel-border); border-radius: var(--radius); padding: 0.9rem 1rem; }
+  .stat-n { font-size: 1.6rem; font-weight: 600; line-height: 1.1; letter-spacing: -0.02em; }
+  .stat-l { color: var(--text-muted); font-size: 0.82rem; margin-top: 0.25rem; }
+  .stat .dot { display: inline-block; width: 0.5rem; height: 0.5rem; border-radius: 50%; margin-right: 0.4rem; vertical-align: 0.1em; }
+  .dot-delivered { background: var(--state-delivered); }
+  .dot-partial { background: var(--state-partial); }
+  .dot-active { background: var(--state-active); }
+  .dot-planned { background: var(--state-planned); }
+  .dot-conditional { background: var(--state-conditional); }
+
+  h2.section {
+    font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.09em; color: var(--text-faint);
+    margin: 2.25rem 0 0.75rem; font-weight: 600;
+  }
+
+  /* ── Fichas de hito ─────────────────────────────────────────────────── */
+  .hito {
+    background: var(--panel); border: 1px solid var(--panel-border); border-radius: var(--radius);
+    margin-bottom: 0.6rem; overflow: hidden;
+  }
+  .hito[hidden] { display: none; }
+  .hito-head {
+    width: 100%; display: grid; grid-template-columns: auto 1fr auto auto; gap: 0.85rem; align-items: center;
+    padding: 0.95rem 1.1rem; background: transparent; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer;
+    min-height: 56px;
+  }
+  .hito-head:hover { background: var(--accent-soft); }
+  .hito-n { font-family: var(--mono); font-size: 0.85rem; color: var(--text-muted); min-width: 2rem; }
+  .hito-head-main { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+  .hito-title { font-weight: 600; letter-spacing: -0.01em; }
+  .hito-summary { color: var(--text-muted); font-size: 0.85rem; }
+  .chip {
+    font-size: 0.74rem; padding: 0.22rem 0.6rem; border-radius: 999px; white-space: nowrap;
+    border: 1px solid currentColor; font-weight: 500;
+  }
+  .chip-emerald { color: var(--state-delivered); }
+  .chip-amber { color: var(--state-partial); }
+  .chip-cyan { color: var(--state-active); }
+  .chip-slate { color: var(--state-planned); }
+  .chip-violet { color: var(--state-conditional); }
+  .chev { width: 0.55rem; height: 0.55rem; border-right: 2px solid var(--text-faint); border-bottom: 2px solid var(--text-faint); transform: rotate(45deg); transition: transform 160ms ease; flex: none; }
+  .hito-head[aria-expanded="true"] .chev { transform: rotate(-135deg); }
+
+  .hito-body { padding: 0 1.1rem 1.1rem; border-top: 1px solid var(--panel-border); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.25rem; padding-top: 1rem; }
+  .block h4 { margin: 0 0 0.4rem; font-size: 0.76rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-faint); font-weight: 600; }
+  .block p { margin: 0; }
+  .block ul { margin: 0; padding-left: 1.1rem; }
+  .block li { margin-bottom: 0.3rem; }
+  .caveats { margin-top: 0.6rem !important; color: var(--text-muted); font-size: 0.88rem; }
+  .feats { list-style: none; padding: 0 !important; }
+  .feat { display: grid; grid-template-columns: 1fr auto; gap: 0.5rem; align-items: baseline; padding: 0.25rem 0; border-bottom: 1px dotted var(--panel-border); }
+  .feat:last-child { border-bottom: 0; }
+  .feat code, .evidence code { font-family: var(--mono); font-size: 0.78rem; color: var(--text-muted); }
+  .feat-n { font-family: var(--mono); font-size: 0.78rem; color: var(--text-faint); }
+  .feat-note { grid-column: 1 / -1; color: var(--text-faint); font-size: 0.78rem; }
+  .evidence { margin: 1rem 0 0; color: var(--text-faint); font-size: 0.8rem; }
+
+  /* ── Invariantes y decisiones ───────────────────────────────────────── */
+  .panel { background: var(--panel); border: 1px solid var(--panel-border); border-radius: var(--radius); padding: 1.1rem 1.25rem; }
+  .invariants { list-style: none; margin: 0; padding: 0; }
+  .invariants li { display: grid; grid-template-columns: 1.6rem 1fr; gap: 0.6rem; padding: 0.45rem 0; border-bottom: 1px dotted var(--panel-border); }
+  .invariants li:last-child { border-bottom: 0; }
+  .inv-n { font-family: var(--mono); font-size: 0.78rem; color: var(--accent); }
+  .decisions { list-style: none; margin: 0; padding: 0; }
+  .decisions li { display: grid; grid-template-columns: 1.6rem 1fr auto; gap: 0.6rem 0.9rem; align-items: baseline; padding: 0.5rem 0; border-bottom: 1px dotted var(--panel-border); }
+  .decisions li:last-child { border-bottom: 0; }
+  .dec-n { font-family: var(--mono); font-size: 0.78rem; color: var(--text-faint); }
+  .dec-text { font-weight: 500; }
+  .dec-blocks { font-family: var(--mono); font-size: 0.76rem; color: var(--accent); white-space: nowrap; }
+  .dec-state { grid-column: 2 / -1; color: var(--text-faint); font-size: 0.8rem; }
+
+  footer { margin-top: 2.5rem; padding-top: 1.25rem; border-top: 1px solid var(--panel-border); color: var(--text-faint); font-size: 0.8rem; }
+  footer a { color: var(--text-muted); }
+
+  .empty { display: none; text-align: center; padding: 2.5rem 1rem; color: var(--text-faint); }
+  .empty.show { display: block; }
+
+  @media (max-width: 640px) {
+    .hito-head { grid-template-columns: auto 1fr auto; row-gap: 0.5rem; }
+    .chip { grid-column: 3; grid-row: 1; }
+    .chev { grid-column: 3; grid-row: 2; justify-self: end; }
+    .decisions li { grid-template-columns: 1.4rem 1fr; }
+    .dec-blocks { grid-column: 2; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <span class="brand-dot" aria-hidden="true"></span>
+      <div>
+        <h1>CEMURM — Mapa de hitos H1–H13</h1>
+        <p class="sub">Alcance, estado real y trazabilidad de cada fase</p>
+        <p class="meta-line">Verificado contra main 12ebe85 · 2026-12-13 · fuente única de la expansión: docs/roadmap-expansion.md (ADR-013)</p>
+      </div>
+    </div>
+    <button class="theme-toggle" id="theme-toggle" type="button">Tema</button>
+  </header>
+
+  <div class="controls">
+    <div class="filters" role="group" aria-label="Filtrar por grupo">
+      <button class="filter" type="button" data-group="all" aria-pressed="true">Todos</button>
+      <button class="filter" type="button" data-group="mvp" aria-pressed="false">Base MVP (H1–H6)</button>
+      <button class="filter" type="button" data-group="expansion" aria-pressed="false">Expansión (H7–H13)</button>
+    </div>
+    <div class="filters" role="group" aria-label="Filtrar por estado">
+      <button class="filter" type="button" data-status="all" aria-pressed="true">Todo estado</button>
+      <button class="filter" type="button" data-status="delivered" aria-pressed="false">Entregado</button>
+      <button class="filter" type="button" data-status="partial" aria-pressed="false">Parcial</button>
+      <button class="filter" type="button" data-status="active" aria-pressed="false">En curso</button>
+      <button class="filter" type="button" data-status="planned" aria-pressed="false">Planeado</button>
+      <button class="filter" type="button" data-status="conditional" aria-pressed="false">Condicional</button>
+    </div>
+    <input class="search" id="search" type="search" placeholder="Buscar hito, feature o objetivo…" aria-label="Buscar">
+  </div>
+
+  <div class="summary-grid">
+    <div class="stat"><div class="stat-n">6</div><div class="stat-l">hitos del núcleo musical, H1–H6</div></div>
+    <div class="stat"><div class="stat-n"><span class="dot dot-delivered"></span>5</div><div class="stat-l">entregados y en main</div></div>
+    <div class="stat"><div class="stat-n"><span class="dot dot-partial"></span>1</div><div class="stat-l">parciales</div></div>
+    <div class="stat"><div class="stat-n"><span class="dot dot-active"></span>1</div><div class="stat-l">en curso, con PRs abiertos</div></div>
+    <div class="stat"><div class="stat-n"><span class="dot dot-planned"></span>5</div><div class="stat-l">planeados</div></div>
+    <div class="stat"><div class="stat-n"><span class="dot dot-conditional"></span>1</div><div class="stat-l">condicionales</div></div>
+  </div>
+
+  <h2 class="section">Los 13 hitos</h2>
+  <p class="sub" style="margin: -0.35rem 0 0.9rem">Cada fila es un resumen. Abrila para el alcance, el estado real verificado y la evidencia.</p>
+
+    <article class="hito" id="h1" data-group="mvp" data-status="delivered" data-search="core viewer + auth autenticación, crud de canciones y setlists, búsqueda y la vista de práctica. que el usuario entre, cargue su repertorio y encuentre lo que busca. entregado authentication-and-profiles repertoire-mgmt setlist-creation search-and-discovery song-lifecycle">
+      <button class="hito-head" type="button" aria-expanded="false" aria-controls="h1-body">
+        <span class="hito-n">H1</span>
+        <span class="hito-head-main">
+          <span class="hito-title">Core Viewer + Auth</span>
+          <span class="hito-summary">Autenticación, CRUD de canciones y setlists, búsqueda y la vista de práctica.</span>
+        </span>
+        <span class="chip chip-emerald">Entregado</span>
+        <span class="chev" aria-hidden="true"></span>
+      </button>
+      <div class="hito-body" id="h1-body" hidden>
+        <div class="grid">
+          <section class="block">
+            <h4>Objetivo</h4>
+            <p>Que el usuario entre, cargue su repertorio y encuentre lo que busca.</p>
+          </section>
+          <section class="block">
+            <h4>Alcance</h4>
+            <ul><li>Login, perfil y ChordPro</li>
+<li>Canciones, setlists y búsqueda</li>
+<li>Vista de práctica con transposition</li></ul>
+          </section>
+          <section class="block">
+            <h4>Estado real</h4>
+            <p>Completo. Canciones y setlists con RLS por dueño, búsqueda real, vista de práctica.</p>
+            <ul class="caveats"><li>Google/GitHub OAuth sigue pendiente</li></ul>
+          </section>
+          <section class="block">
+            <h4>BDD</h4>
+            <ul class="feats"><li class="feat"><code>features/authentication-and-profiles.feature</code><span class="feat-n">31</span></li>
+<li class="feat"><code>features/repertoire-mgmt.feature</code><span class="feat-n">4</span></li>
+<li class="feat"><code>features/setlist-creation.feature</code><span class="feat-n">4</span></li>
+<li class="feat"><code>features/search-and-discovery.feature</code><span class="feat-n">22</span></li>
+<li class="feat"><code>features/song-lifecycle.feature</code><span class="feat-n">22</span><span class="feat-note">solo el modelo de estado; el historial de versiones y merge van en H3</span></li></ul>
+          </section>
+        </div>
+        <p class="evidence">Evidencia: <code>docs/mvp-scope.md</code> · <code>README.md</code></p>
+      </div>
+    </article>
+
+    <article class="hito" id="h2" data-group="mvp" data-status="delivered" data-search="stage mode modo escenario a pantalla completa, transposición y trabajo offline-first. que el músico pueda tocar en vivo sin red y sin perder lo que escribió. entregado (core) live-performance-mode offline-access gigs-and-performance-history foot-pedal-hid pwa-updates-and-storage personal-preferences-and-adaptations">
+      <button class="hito-head" type="button" aria-expanded="false" aria-controls="h2-body">
+        <span class="hito-n">H2</span>
+        <span class="hito-head-main">
+          <span class="hito-title">Stage Mode</span>
+          <span class="hito-summary">Modo escenario a pantalla completa, transposición y trabajo offline-first.</span>
+        </span>
+        <span class="chip chip-emerald">Entregado</span>
+        <span class="chev" aria-hidden="true"></span>
+      </button>
+      <div class="hito-body" id="h2-body" hidden>
+        <div class="grid">
+          <section class="block">
+            <h4>Objetivo</h4>
+            <p>Que el músico pueda tocar en vivo sin red y sin perder lo que escribió.</p>
+          </section>
+          <section class="block">
+            <h4>Alcance</h4>
+            <ul><li>Modo escenario con navegación touch, teclado y pedal</li>
+<li>Transposición en vivo</li>
+<li>Service worker + cola de escritura offline</li></ul>
+          </section>
+          <section class="block">
+            <h4>Estado real</h4>
+            <p>Core completo en #87 (8/8 entregables). Service worker y caché IndexedDB vivos.</p>
+            <ul class="caveats"><li>El HID necesita un pedal físico y chrome://flags</li>
+<li>QA offline a nivel navegador y UX de actualización PWA quedan bajo pwa-updates-and-storage</li></ul>
+          </section>
+          <section class="block">
+            <h4>BDD</h4>
+            <ul class="feats"><li class="feat"><code>features/live-performance-mode.feature</code><span class="feat-n">18</span></li>
+<li class="feat"><code>features/offline-access.feature</code><span class="feat-n">3</span></li>
+<li class="feat"><code>features/gigs-and-performance-history.feature</code><span class="feat-n">18</span></li>
+<li class="feat"><code>features/foot-pedal-hid.feature</code><span class="feat-n">13</span></li>
+<li class="feat"><code>features/pwa-updates-and-storage.feature</code><span class="feat-n">18</span></li>
+<li class="feat"><code>features/personal-preferences-and-adaptations.feature</code><span class="feat-n">39</span></li></ul>
+          </section>
+        </div>
+        <p class="evidence">Evidencia: <code>docs/mvp-scope.md</code> · <code>public/sw.js</code></p>
+      </div>
+    </article>
+
+    <article class="hito" id="h3" data-group="mvp" data-status="delivered" data-search="collaboration setlists compartidos, bandmates, comentarios y notificaciones. que la banda trabaje sobre el mismo(setlist) y sepa qué cambió. entregado shared-setlist-collaboration collaboration-bandmates collaborative-comments notifications offline-edit-conflict-policy collections music-notation practice-mode song-lifecycle">
+      <button class="hito-head" type="button" aria-expanded="false" aria-controls="h3-body">
+        <span class="hito-n">H3</span>
+        <span class="hito-head-main">
+          <span class="hito-title">Collaboration</span>
+          <span class="hito-summary">Setlists compartidos, bandmates, comentarios y notificaciones.</span>
+        </span>
+        <span class="chip chip-emerald">Entregado</span>
+        <span class="chev" aria-hidden="true"></span>
+      </button>
+      <div class="hito-body" id="h3-body" hidden>
+        <div class="grid">
+          <section class="block">
+            <h4>Objetivo</h4>
+            <p>Que la banda trabaje sobre el mismo(setlist) y sepa qué cambió.</p>
+          </section>
+          <section class="block">
+            <h4>Alcance</h4>
+            <ul><li>Setlists compartidos en tiempo real</li>
+<li>Bandmates y comentarios</li>
+<li>Notificaciones de actividad</li></ul>
+          </section>
+          <section class="block">
+            <h4>Estado real</h4>
+            <p>Colaboración de banda y notificaciones mergeadas y archivadas en openspec/changes/archive/.</p>
+            <ul class="caveats"><li>MusicXML/ABC, colecciones temáticas y la superficie completa de practice-mode siguen pendientes</li></ul>
+          </section>
+          <section class="block">
+            <h4>BDD</h4>
+            <ul class="feats"><li class="feat"><code>features/shared-setlist-collaboration.feature</code><span class="feat-n">15</span></li>
+<li class="feat"><code>features/collaboration-bandmates.feature</code><span class="feat-n">15</span></li>
+<li class="feat"><code>features/collaborative-comments.feature</code><span class="feat-n">13</span></li>
+<li class="feat"><code>features/notifications.feature</code><span class="feat-n">29</span></li>
+<li class="feat"><code>features/offline-edit-conflict-policy.feature</code><span class="feat-n">16</span></li>
+<li class="feat"><code>features/collections.feature</code><span class="feat-n">14</span></li>
+<li class="feat"><code>features/music-notation.feature</code><span class="feat-n">3</span></li>
+<li class="feat"><code>features/practice-mode.feature</code><span class="feat-n">20</span><span class="feat-note">superficie completa</span></li>
+<li class="feat"><code>features/song-lifecycle.feature</code><span class="feat-n">22</span><span class="feat-note">historial de versiones, rollback y merge</span></li></ul>
+          </section>
+        </div>
+        <p class="evidence">Evidencia: <code>docs/mvp-scope.md</code> · <code>openspec/changes/archive/</code></p>
+      </div>
+    </article>
+
+    <article class="hito" id="h4" data-group="mvp" data-status="delivered" data-search="basic community biblioteca pública, contribuciones, moderación y repertorio organizacional. que la comunidad pueda publicar, seguir y el conjunto pueda moderar. entregado public-library-community community-moderation organizational-repertoire-model minors-and-guardian-consent music-theory service-planning rehearsal-workflow">
+      <button class="hito-head" type="button" aria-expanded="false" aria-controls="h4-body">
+        <span class="hito-n">H4</span>
+        <span class="hito-head-main">
+          <span class="hito-title">Basic Community</span>
+          <span class="hito-summary">Biblioteca pública, contribuciones, moderación y repertorio organizacional.</span>
+        </span>
+        <span class="chip chip-emerald">Entregado</span>
+        <span class="chev" aria-hidden="true"></span>
+      </button>
+      <div class="hito-body" id="h4-body" hidden>
+        <div class="grid">
+          <section class="block">
+            <h4>Objetivo</h4>
+            <p>Que la comunidad pueda publicar, seguir y el conjunto pueda moderar.</p>
+          </section>
+          <section class="block">
+            <h4>Alcance</h4>
+            <ul><li>Biblioteca pública y contribución de canciones</li>
+<li>Contribuciones, perfiles y follows</li>
+<li>Moderación, consentimiento de menores y teoría musical</li></ul>
+          </section>
+          <section class="block">
+            <h4>Estado real</h4>
+            <p>Completo: biblioteca, contribuciones, moderación, theory, menores y planeación de servicios mergeados.</p>
+            <ul class="caveats"><li>El importador de URL (metadata MusicBrainz/LRCLIB) no está entregado; viaja con H5</li></ul>
+          </section>
+          <section class="block">
+            <h4>BDD</h4>
+            <ul class="feats"><li class="feat"><code>features/public-library-community.feature</code><span class="feat-n">16</span></li>
+<li class="feat"><code>features/community-moderation.feature</code><span class="feat-n">18</span></li>
+<li class="feat"><code>features/organizational-repertoire-model.feature</code><span class="feat-n">21</span></li>
+<li class="feat"><code>features/minors-and-guardian-consent.feature</code><span class="feat-n">10</span></li>
+<li class="feat"><code>features/music-theory.feature</code><span class="feat-n">33</span></li>
+<li class="feat"><code>features/service-planning.feature</code><span class="feat-n">17</span></li>
+<li class="feat"><code>features/rehearsal-workflow.feature</code><span class="feat-n">16</span></li></ul>
+          </section>
+        </div>
+        <p class="evidence">Evidencia: <code>docs/mvp-scope.md</code></p>
+      </div>
+    </article>
+
+    <article class="hito" id="h5" data-group="mvp" data-status="delivered" data-search="integrations midi, display externo, overlay obs, pdfs, importación y ejecución de la semana de servicio. que cemurm se conecte con el equipo y con la semana de servicio real. entregado midi-integration external-display obs-overlay pdf-scan-charts external-integrations external-autotagging in-app-feedback congregation-projection published-plan-freeze substitutions-and-coverage">
+      <button class="hito-head" type="button" aria-expanded="false" aria-controls="h5-body">
+        <span class="hito-n">H5</span>
+        <span class="hito-head-main">
+          <span class="hito-title">Integrations</span>
+          <span class="hito-summary">MIDI, display externo, overlay OBS, PDFs, importación y ejecución de la semana de servicio.</span>
+        </span>
+        <span class="chip chip-emerald">Entregado</span>
+        <span class="chev" aria-hidden="true"></span>
+      </button>
+      <div class="hito-body" id="h5-body" hidden>
+        <div class="grid">
+          <section class="block">
+            <h4>Objetivo</h4>
+            <p>Que CEMURM se conecte con el equipo y con la semana de servicio real.</p>
+          </section>
+          <section class="block">
+            <h4>Alcance</h4>
+            <ul><li>Control MIDI y display externo</li>
+<li>Overlay OBS, PDFs y pipeline de importación</li>
+<li>Congregación, freeze de plan y sustituciones</li></ul>
+          </section>
+          <section class="block">
+            <h4>Estado real</h4>
+            <p>Las diez features están mergeadas en main.</p>
+            <ul class="caveats"><li>Los clientes Spotify/MusicBrainz/LRCLib corren contra un mock determinista hasta poner los flags live</li>
+<li>El overlay OBS está token-gated y sin pipeline de deploy detrás</li>
+<li>external-display no tiene registro odd/tasks/ propio</li></ul>
+          </section>
+          <section class="block">
+            <h4>BDD</h4>
+            <ul class="feats"><li class="feat"><code>features/midi-integration.feature</code><span class="feat-n">11</span></li>
+<li class="feat"><code>features/external-display.feature</code><span class="feat-n">11</span></li>
+<li class="feat"><code>features/obs-overlay.feature</code><span class="feat-n">10</span></li>
+<li class="feat"><code>features/pdf-scan-charts.feature</code><span class="feat-n">9</span></li>
+<li class="feat"><code>features/external-integrations.feature</code><span class="feat-n">17</span></li>
+<li class="feat"><code>features/external-autotagging.feature</code><span class="feat-n">9</span></li>
+<li class="feat"><code>features/in-app-feedback.feature</code><span class="feat-n">8</span></li>
+<li class="feat"><code>features/congregation-projection.feature</code><span class="feat-n">19</span></li>
+<li class="feat"><code>features/published-plan-freeze.feature</code><span class="feat-n">9</span></li>
+<li class="feat"><code>features/substitutions-and-coverage.feature</code><span class="feat-n">17</span></li></ul>
+          </section>
+        </div>
+        <p class="evidence">Evidencia: <code>docs/mvp-scope.md</code> · <code>docs/master-plan.md</code></p>
+      </div>
+    </article>
+
+    <article class="hito" id="h6" data-group="mvp" data-status="partial" data-search="beta polish onboarding, exportación de datos, baja en cascada y analítica personal. que la app esté pulida y que el usuario pueda salir y llevar sus datos. parcial user-onboarding account-data-export-and-erasure offboarding-cascade analytics-and-insights export-and-sharing cross-organization-event-collaboration">
+      <button class="hito-head" type="button" aria-expanded="false" aria-controls="h6-body">
+        <span class="hito-n">H6</span>
+        <span class="hito-head-main">
+          <span class="hito-title">Beta Polish</span>
+          <span class="hito-summary">Onboarding, exportación de datos, baja en cascada y analítica personal.</span>
+        </span>
+        <span class="chip chip-amber">Parcial</span>
+        <span class="chev" aria-hidden="true"></span>
+      </button>
+      <div class="hito-body" id="h6-body" hidden>
+        <div class="grid">
+          <section class="block">
+            <h4>Objetivo</h4>
+            <p>Que la app esté pulida y que el usuario pueda salir y llevar sus datos.</p>
+          </section>
+          <section class="block">
+            <h4>Alcance</h4>
+            <ul><li>Welcome flow de primera vez</li>
+<li>Exportación y borrado de cuenta</li>
+<li>Exportación y analítica de repertorio</li></ul>
+          </section>
+          <section class="block">
+            <h4>Estado real</h4>
+            <p>La mitad de privacidad está: offboarding-cascade (0038/0039) y account-data-export-and-erasure (0042–0044) están en main.</p>
+            <ul class="caveats"><li>export-and-sharing, user-onboarding, analytics-and-insights y cross-organization-event-collaboration no tienen implementación</li>
+<li>En offboarding-cascade queda abierto el handoff de setlists (requiere salida en dos fases)</li></ul>
+          </section>
+          <section class="block">
+            <h4>BDD</h4>
+            <ul class="feats"><li class="feat"><code>features/user-onboarding.feature</code><span class="feat-n">16</span></li>
+<li class="feat"><code>features/account-data-export-and-erasure.feature</code><span class="feat-n">11</span></li>
+<li class="feat"><code>features/offboarding-cascade.feature</code><span class="feat-n">10</span></li>
+<li class="feat"><code>features/analytics-and-insights.feature</code><span class="feat-n">23</span></li>
+<li class="feat"><code>features/export-and-sharing.feature</code><span class="feat-n">23</span></li>
+<li class="feat"><code>features/cross-organization-event-collaboration.feature</code><span class="feat-n">16</span></li></ul>
+          </section>
+        </div>
+        <p class="evidence">Evidencia: <code>docs/master-plan.md</code> · <code>docs/mvp-scope.md</code></p>
+      </div>
+    </article>
+
+    <article class="hito" id="h7" data-group="expansion" data-status="active" data-search="límites de dominio y activación de módulos que “módulo académico opcional” sea un hecho verificable y no una intención. un guard que se puede probar: sin módulo académico, el núcleo musical funciona igual. en curso module-activation">
+      <button class="hito-head" type="button" aria-expanded="false" aria-controls="h7-body">
+        <span class="hito-n">H7</span>
+        <span class="hito-head-main">
+          <span class="hito-title">Límites de dominio y activación de módulos</span>
+          <span class="hito-summary">Que “módulo académico opcional” sea un hecho verificable y no una intención.</span>
+        </span>
+        <span class="chip chip-cyan">En curso</span>
+        <span class="chev" aria-hidden="true"></span>
+      </button>
+      <div class="hito-body" id="h7-body" hidden>
+        <div class="grid">
+          <section class="block">
+            <h4>Objetivo</h4>
+            <p>Un guard que se puede probar: sin módulo académico, el núcleo musical funciona igual.</p>
+          </section>
+          <section class="block">
+            <h4>Alcance</h4>
+            <ul><li>organization_modules(org_id, module_key, enabled, disabled_at, disabled_by)</li>
+<li>Guard de módulo en los RPC institucionales y en navegación</li>
+<li>Gate de independencia: el núcleo musical con todos los módulos apagados</li></ul>
+          </section>
+          <section class="block">
+            <h4>Estado real</h4>
+            <p>En curso: PR #624 (capa DB) está en conflicto y con un check en rojo; #625 y #626 están abiertos con CI verde.</p>
+            <ul class="caveats"><li>El guard es de producto, no de seguridad: la autorización sigue en RLS</li></ul>
+          </section>
+          <section class="block">
+            <h4>BDD</h4>
+            <ul class="feats"><li class="feat"><code>features/module-activation.feature</code><span class="feat-n">17</span></li></ul>
+          </section>
+        </div>
+        <p class="evidence">Evidencia: <code>docs/roadmap-expansion.md</code> · <code>features/module-activation.feature</code></p>
+      </div>
+    </article>
+
+    <article class="hito" id="h8" data-group="expansion" data-status="planned" data-search="acceso, roles y permisos varios roles por usuario, contexto activo y un delegado que no excede su ámbito. que la autorización sea un catálogo, no arrays cableados en 191 policies. planeado organization-members">
+      <button class="hito-head" type="button" aria-expanded="false" aria-controls="h8-body">
+        <span class="hito-n">H8</span>
+        <span class="hito-head-main">
+          <span class="hito-title">Acceso, roles y permisos</span>
+          <span class="hito-summary">Varios roles por usuario, contexto activo y un delegado que no excede su ámbito.</span>
+        </span>
+        <span class="chip chip-slate">Planeado</span>
+        <span class="chev" aria-hidden="true"></span>
+      </button>
+      <div class="hito-body" id="h8-body" hidden>
+        <div class="grid">
+          <section class="block">
+            <h4>Objetivo</h4>
+            <p>Que la autorización sea un catálogo, no arrays cableados en 191 policies.</p>
+          </section>
+          <section class="block">
+            <h4>Alcance</h4>
+            <ul><li>Catálogo de permisos y mapeo rol → permiso con equivalencia exacta</li>
+<li>Contexto activo: único → directo, múltiple → selector</li>
+<li>Roles personalizados aislados por organización</li>
+<li>Administración delegada con límite de escalada</li></ul>
+          </section>
+          <section class="block">
+            <h4>Estado real</h4>
+            <p>Nada implementado. Es el cuello de botella: 191 policies, `session_role_in` en 13 usos y `session_org_ids` en 19, sin catálogo de permisos.</p>
+            <ul class="caveats"><li>Bloqueado por la decisión 1: claim de sesión o consulta por operación define el contrato de revocación</li>
+<li>org_memberships.role es text NOT NULL sin CHECK</li></ul>
+          </section>
+          <section class="block">
+            <h4>BDD</h4>
+            <ul class="feats"><li class="feat"><code>features/organization-members.feature</code><span class="feat-n">13</span><span class="feat-note">base ya entregada; H8 la extiende</span></li></ul>
+          </section>
+        </div>
+        <p class="evidence">Evidencia: <code>docs/roadmap-expansion.md</code> · <code>docs/decisions.md</code></p>
+      </div>
+    </article>
+
+    <article class="hito" id="h9" data-group="expansion" data-status="planned" data-search="estructura académica períodos, cursos, ofertas y matrícula, sin dependencia musical. la estructura mínima sobre la que se apoya todo lo demás. planeado education-enrollment education-courses-and-exercises education-student-progress education-teaching-assignments">
+      <button class="hito-head" type="button" aria-expanded="false" aria-controls="h9-body">
+        <span class="hito-n">H9</span>
+        <span class="hito-head-main">
+          <span class="hito-title">Estructura académica</span>
+          <span class="hito-summary">Períodos, cursos, ofertas y matrícula, sin dependencia musical.</span>
+        </span>
+        <span class="chip chip-slate">Planeado</span>
+        <span class="chev" aria-hidden="true"></span>
+      </button>
+      <div class="hito-body" id="h9-body" hidden>
+        <div class="grid">
+          <section class="block">
+            <h4>Objetivo</h4>
+            <p>La estructura mínima sobre la que se apoya todo lo demás.</p>
+          </section>
+          <section class="block">
+            <h4>Alcance</h4>
+            <ul><li>Períodos académicos, cursos y ofertas (curso + período + grupo + sede + instructor)</li>
+<li>Asignaturas, solo si el catálogo se comparte entre cursos</li>
+<li>Matrícula a oferta escrita solo por RPC, con auditoría</li></ul>
+          </section>
+          <section class="block">
+            <h4>Estado real</h4>
+            <p>Nada implementado. Cero código académico en el árbol: no existe src/domain/education.</p>
+            <ul class="caveats"><li>La decisión 4 (vínculo persona ↔ registro) está contradicha por el árbol: la identidad única no se parte</li>
+<li>Docente y estudiante son roles por oferta, no roles de plataforma</li></ul>
+          </section>
+          <section class="block">
+            <h4>BDD</h4>
+            <ul class="feats"><li class="feat"><code>features/education-enrollment.feature</code><span class="feat-n">21</span></li>
+<li class="feat"><code>features/education-courses-and-exercises.feature</code><span class="feat-n">13</span></li>
+<li class="feat"><code>features/education-student-progress.feature</code><span class="feat-n">20</span></li>
+<li class="feat"><code>features/education-teaching-assignments.feature</code><span class="feat-n">13</span></li></ul>
+          </section>
+        </div>
+        <p class="evidence">Evidencia: <code>docs/roadmap-expansion.md</code></p>
+      </div>
+    </article>
+
+    <article class="hito" id="h10" data-group="expansion" data-status="planned" data-search="operación académica que una clase exista en el calendario con salón e instructor. sin inventar un segundo calendario. planeado education-sessions">
+      <button class="hito-head" type="button" aria-expanded="false" aria-controls="h10-body">
+        <span class="hito-n">H10</span>
+        <span class="hito-head-main">
+          <span class="hito-title">Operación académica</span>
+          <span class="hito-summary">Que una clase exista en el calendario con salón e instructor.</span>
+        </span>
+        <span class="chip chip-slate">Planeado</span>
+        <span class="chev" aria-hidden="true"></span>
+      </button>
+      <div class="hito-body" id="h10-body" hidden>
+        <div class="grid">
+          <section class="block">
+            <h4>Objetivo</h4>
+            <p>Sin inventar un segundo calendario.</p>
+          </section>
+          <section class="block">
+            <h4>Alcance</h4>
+            <ul><li>Espacios, sesiones y patrones de recurrencia</li>
+<li>Detección de conflictos de horario</li>
+<li>Materiales del curso, oferta o sesión</li>
+<li>Extensión de events con los atributos académicos</li></ul>
+          </section>
+          <section class="block">
+            <h4>Estado real</h4>
+            <p>Nada implementado.</p>
+            <ul class="caveats"><li>La extensión de events pertenece a H10, no a H12: sin esto se inventa un segundo calendario</li></ul>
+          </section>
+          <section class="block">
+            <h4>BDD</h4>
+            <ul class="feats"><li class="feat"><code>features/education-sessions.feature</code><span class="feat-n">9</span><span class="feat-note">BDD en la rama de levantamiento (#622), no en main</span></li></ul>
+          </section>
+        </div>
+        <p class="evidence">Evidencia: <code>docs/roadmap-expansion.md</code></p>
+      </div>
+    </article>
+
+    <article class="hito" id="h11" data-group="expansion" data-status="planned" data-search="evaluación y seguimiento que la configuración de evaluación sea dato, no código. que dos instituciones con escalas diferentes entren en el mismo modelo. planeado education-followup education-student-progress">
+      <button class="hito-head" type="button" aria-expanded="false" aria-controls="h11-body">
+        <span class="hito-n">H11</span>
+        <span class="hito-head-main">
+          <span class="hito-title">Evaluación y seguimiento</span>
+          <span class="hito-summary">Que la configuración de evaluación sea dato, no código.</span>
+        </span>
+        <span class="chip chip-slate">Planeado</span>
+        <span class="chev" aria-hidden="true"></span>
+      </button>
+      <div class="hito-body" id="h11-body" hidden>
+        <div class="grid">
+          <section class="block">
+            <h4>Objetivo</h4>
+            <p>Que dos instituciones con escalas diferentes entren en el mismo modelo.</p>
+          </section>
+          <section class="block">
+            <h4>Alcance</h4>
+            <ul><li>Modelo de evaluación versionado con fecha de vigencia</li>
+<li>Escalas numéricas y cualitativas, ponderaciones y agregación</li>
+<li>Cierre, reapertura y snapshot de la configuración usada</li>
+<li>Observaciones con visibilidad por registro</li></ul>
+          </section>
+          <section class="block">
+            <h4>Estado real</h4>
+            <p>Nada implementado. El DDL archivado fija kind in (&#39;exam&#39;,&#39;assignment&#39;) y score numeric not null: no admite rúbrica cualitativa.</p>
+            <ul class="caveats"><li>Bloqueado por la decisión 2: nivel de configuración y herencia define la clave del DDL</li></ul>
+          </section>
+          <section class="block">
+            <h4>BDD</h4>
+            <ul class="feats"><li class="feat"><code>features/education-followup.feature</code><span class="feat-n">6</span><span class="feat-note">BDD en la rama de levantamiento (#622), no en main</span></li>
+<li class="feat"><code>features/education-student-progress.feature</code><span class="feat-n">20</span></li></ul>
+          </section>
+        </div>
+        <p class="evidence">Evidencia: <code>docs/roadmap-expansion.md</code> · <code>docs/archive/database-schema-ampliacion-F0-F8.md</code></p>
+      </div>
+    </article>
+
+    <article class="hito" id="h12" data-group="expansion" data-status="conditional" data-search="vínculo musical opcional y recursos que compartir el sistema de eventos sea una capacidad, no una dependencia. el evento musical funciona con el módulo académico apagado. condicional inventory-loans">
+      <button class="hito-head" type="button" aria-expanded="false" aria-controls="h12-body">
+        <span class="hito-n">H12</span>
+        <span class="hito-head-main">
+          <span class="hito-title">Vínculo musical opcional y recursos</span>
+          <span class="hito-summary">Que compartir el sistema de eventos sea una capacidad, no una dependencia.</span>
+        </span>
+        <span class="chip chip-violet">Condicional</span>
+        <span class="chev" aria-hidden="true"></span>
+      </button>
+      <div class="hito-body" id="h12-body" hidden>
+        <div class="grid">
+          <section class="block">
+            <h4>Objetivo</h4>
+            <p>El evento musical funciona con el módulo académico apagado.</p>
+          </section>
+          <section class="block">
+            <h4>Alcance</h4>
+            <ul><li>Relación opcional entre actividad académica y evento musical</li>
+<li>Inventario y préstamos, solo si el requisito se confirma</li></ul>
+          </section>
+          <section class="block">
+            <h4>Estado real</h4>
+            <p>Nada implementado y sin decisión de entrar: el DDL existe en el documento archivado y puede recuperarse.</p>
+            <ul class="caveats"><li>Bloqueado por la decisión 6: inventario y préstamos es la pregunta de entra-o-no</li></ul>
+          </section>
+          <section class="block">
+            <h4>BDD</h4>
+            <ul class="feats"><li class="feat"><code>features/inventory-loans.feature</code><span class="feat-n">5</span><span class="feat-note">BDD en la rama de levantamiento (#622), no en main</span></li></ul>
+          </section>
+        </div>
+        <p class="evidence">Evidencia: <code>docs/roadmap-expansion.md</code></p>
+      </div>
+    </article>
+
+    <article class="hito" id="h13" data-group="expansion" data-status="planned" data-search="reportes, auditoría y entrega cerrar con evidencia, no con una demo. que el cierre traiga documentación operativa y plan de mantenimiento. planeado analytics-and-insights">
+      <button class="hito-head" type="button" aria-expanded="false" aria-controls="h13-body">
+        <span class="hito-n">H13</span>
+        <span class="hito-head-main">
+          <span class="hito-title">Reportes, auditoría y entrega</span>
+          <span class="hito-summary">Cerrar con evidencia, no con una demo.</span>
+        </span>
+        <span class="chip chip-slate">Planeado</span>
+        <span class="chev" aria-hidden="true"></span>
+      </button>
+      <div class="hito-body" id="h13-body" hidden>
+        <div class="grid">
+          <section class="block">
+            <h4>Objetivo</h4>
+            <p>Que el cierre traiga documentación operativa y plan de mantenimiento.</p>
+          </section>
+          <section class="block">
+            <h4>Alcance</h4>
+            <ul><li>Agregación institucional por módulo, sin tablas nuevas</li>
+<li>Auditoría de toda operación sensible</li>
+<li>Regresión completa de H1–H6</li>
+<li>Documentación de operación y plan de mantenimiento</li></ul>
+          </section>
+          <section class="block">
+            <h4>Estado real</h4>
+            <p>Nada implementado.</p>
+            <ul class="caveats"><li>Depende de H7–H12: la agregación institucional no tiene sobre qué trabajar antes</li></ul>
+          </section>
+          <section class="block">
+            <h4>BDD</h4>
+            <ul class="feats"><li class="feat"><code>features/analytics-and-insights.feature</code><span class="feat-n">23</span><span class="feat-note">se reescribe de personal a institucional</span></li></ul>
+          </section>
+        </div>
+        <p class="evidence">Evidencia: <code>docs/roadmap-expansion.md</code></p>
+      </div>
+    </article>
+  <p class="empty" id="empty">Ningún hito coincide con el filtro.</p>
+
+  <h2 class="section">Invariantes de la expansión</h2>
+  <div class="panel"><ul class="invariants"><li><span class="inv-n">1</span>Una organización sin módulo académico usa todo el núcleo musical sin degradación.</li>
+<li><span class="inv-n">2</span>Desactivar el módulo bloquea operaciones nuevas; no borra historia.</li>
+<li><span class="inv-n">3</span>Los permisos efectivos son los del contexto activo, no la unión de todos los contextos.</li>
+<li><span class="inv-n">4</span>Toda integración entre dominios es explícita, opcional y documentada.</li></ul></div>
+
+  <h2 class="section">Decisiones abiertas que bloquean diseño</h2>
+  <div class="panel"><ul class="decisions"><li><span class="dec-n">1</span><span class="dec-text">Resolución de permisos del contexto: claim de sesión o consulta por operación</span><span class="dec-blocks">bloquea H8</span><span class="dec-state">Abierta</span></li>
+<li><span class="dec-n">2</span><span class="dec-text">Nivel de configuración y herencia de evaluaciones</span><span class="dec-blocks">bloquea H11</span><span class="dec-state">Abierta</span></li>
+<li><span class="dec-n">3</span><span class="dec-text">Rol base: ¿editable, clonable o solo asignable?</span><span class="dec-blocks">bloquea H8</span><span class="dec-state">Abierta</span></li>
+<li><span class="dec-n">4</span><span class="dec-text">Vínculo opcional persona musical ↔ registro académico</span><span class="dec-blocks">bloquea H9</span><span class="dec-state">Contradicha por el árbol</span></li>
+<li><span class="dec-n">5</span><span class="dec-text">Consentimiento de menores y datos académicos</span><span class="dec-blocks">bloquea H9</span><span class="dec-state">Abierta</span></li>
+<li><span class="dec-n">6</span><span class="dec-text">Inventario y préstamos: ¿entra o no?</span><span class="dec-blocks">bloquea H12</span><span class="dec-state">Abierta</span></li></ul></div>
+
+  <footer>
+    <p>Fuente única de la expansión H7–H13: <code>docs/roadmap-expansion.md</code> (ADR-013). Los hitos H1–H6 se describen en <code>docs/mvp-scope.md</code>. Estado verificado contra <code>main</code> 12ebe85.</p>
+    <p>Diagrama del roadmap: <a href="hito-roadmap-h1-h13.html">hito-roadmap-h1-h13.html</a> · Especificación: <a href="hito-roadmap-h1-h13.archify.json">hito-roadmap-h1-h13.archify.json</a></p>
+  </footer>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var root = document.documentElement;
+  var toggle = document.getElementById('theme-toggle');
+  var search = document.getElementById('search');
+  var empty = document.getElementById('empty');
+  var hitos = Array.prototype.slice.call(document.querySelectorAll('.hito'));
+
+  /* Tema: por defecto claro, como el export archify; el toggle alterna y la
+     preferencia se recuerda solo en esta sesión del documento. */
+  try {
+    var saved = sessionStorage.getItem('cemurm-roadmap-theme');
+    if (saved) root.setAttribute('data-theme', saved);
+  } catch (e) { /* sessionStorage bloqueado: se queda el tema por defecto */ }
+  toggle.addEventListener('click', function () {
+    var next = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { sessionStorage.setItem('cemurm-roadmap-theme', next); } catch (e) { /* ignorado */ }
+  });
+
+  /* Acordeón: una ficha abierta a la vez.
+     El hash permite enlazar un hito puntual: #h7 abre H7 al cargar. */
+  function closeAll() {
+    hitos.forEach(function (other) {
+      other.querySelector('.hito-head').setAttribute('aria-expanded', 'false');
+      document.getElementById(other.id + '-body').hidden = true;
+    });
+  }
+  function openHito(id, scroll) {
+    var hito = document.getElementById(id);
+    if (!hito) return false;
+    var head = hito.querySelector('.hito-head');
+    var body = document.getElementById(id + '-body');
+    closeAll();
+    head.setAttribute('aria-expanded', 'true');
+    body.hidden = false;
+    if (scroll) {
+      var y = hito.getBoundingClientRect().top + window.scrollY - scrollOffset();
+      window.scrollTo({ top: y, behavior: 'smooth' });
+    }
+    return true;
+  }
+
+  /* La barra de filtros es sticky: el offset deja la ficha abierta debajo,
+     no tapada. */
+  function scrollOffset() {
+    var controls = document.querySelector('.controls');
+    return (controls ? controls.getBoundingClientRect().height : 0) + 16;
+  }
+
+  hitos.forEach(function (hito) {
+    var head = hito.querySelector('.hito-head');
+    head.addEventListener('click', function () {
+      var open = head.getAttribute('aria-expanded') === 'true';
+      if (open) {
+        closeAll();
+        if (location.hash === '#' + hito.id) history.replaceState(null, '', location.pathname + location.search);
+      } else {
+        openHito(hito.id, false);
+        history.replaceState(null, '', '#' + hito.id);
+      }
+    });
+  });
+
+  window.addEventListener('hashchange', function () {
+    if (location.hash) openHito(location.hash.slice(1), true);
+  });
+
+  /* Filtros: grupo, estado y texto. */
+  var groupFilters = Array.prototype.slice.call(document.querySelectorAll('[data-group]'))
+    .filter(function (el) { return el.classList.contains('filter'); });
+  var statusFilters = Array.prototype.slice.call(document.querySelectorAll('[data-status]'))
+    .filter(function (el) { return el.classList.contains('filter'); });
+
+  var activeGroup = 'all';
+  var activeStatus = 'all';
+
+  function apply() {
+    var query = (search.value || '').trim().toLowerCase();
+    var visible = 0;
+    hitos.forEach(function (hito) {
+      var matchesGroup = activeGroup === 'all' || hito.dataset.group === activeGroup;
+      var matchesStatus = activeStatus === 'all' || hito.dataset.status === activeStatus;
+      var matchesQuery = !query || hito.dataset.search.indexOf(query) !== -1;
+      var show = matchesGroup && matchesStatus && matchesQuery;
+      hito.hidden = !show;
+      if (show) visible += 1;
+    });
+    empty.classList.toggle('show', visible === 0);
+  }
+
+  groupFilters.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      activeGroup = btn.dataset.group;
+      groupFilters.forEach(function (b) { b.setAttribute('aria-pressed', String(b === btn)); });
+      apply();
+    });
+  });
+  statusFilters.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      activeStatus = btn.dataset.status;
+      statusFilters.forEach(function (b) { b.setAttribute('aria-pressed', String(b === btn)); });
+      apply();
+    });
+  });
+  search.addEventListener('input', apply);
+
+  apply();
+
+  /* Deep-link: #h7 abre la ficha H7 al cargar.
+     Se espera al evento load porque el scroll nativo al ancla ocurre después
+     del parseo y pisaría el ajuste. */
+  if (location.hash) {
+    var target = location.hash.slice(1);
+    if (document.getElementById(target)) {
+      openHito(target, false);
+      var settle = function () {
+        var y = document.getElementById(target).getBoundingClientRect().top + window.scrollY - scrollOffset();
+        window.scrollTo(0, y);
+      };
+      window.addEventListener('load', function () {
+        settle();
+        requestAnimationFrame(settle);
+      });
+      setTimeout(settle, 120);
+    }
+  }
+})();
+</script>
+</body>
+</html>

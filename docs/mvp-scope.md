@@ -10,14 +10,24 @@
 | 4    | 7–8    | Basic Community    |
 | 5    | 9–10   | Integrations       |
 | 6    | 11–12  | Beta Polish        |
-| 7    | post-beta | Identity & Org Admin (F1) |
-| 8    | post-beta | Education & Institutional (F3–F8, ADR-012) |
+| 7    | post-beta | Límites de dominio y activación de módulos |
+| 8    | post-beta | Acceso, roles y permisos |
+| 9    | post-beta | Estructura académica |
+| 10   | post-beta | Operación académica |
+| 11   | post-beta | Evaluación y seguimiento |
+| 12   | post-beta | Vínculo musical opcional y recursos |
+| 13   | post-beta | Reportes, auditoría y entrega |
+
+The numbering is fixed by **ADR-013**: H1–H6 are the delivered musical MVP, H7–H13 are the
+institutional expansion. The single source of truth for H7–H13 — scope, verifiable outcome,
+dependencies and open decisions — is **`docs/roadmap-expansion.md`**; the sections below summarize
+it and must not diverge from it. The `F0`–`F8` phase labels are archived and are not hito numbers.
 
 ---
 
 ## Feature → Hito Mapping
 
-Forty-six of the 48 BDD features (`features/*.feature` — 776 scenarios in total) are assigned to a hito; `feedback-triage` and `internal-operations-console` are not assigned yet. Two features are documented splits (see below). The four `education-*` features (`education-courses-and-exercises`, `education-enrollment`, `education-student-progress`, `education-teaching-assignments`, 67 scenarios) are **assigned to Hito 8** as a native expansion under ADR-012 — the scope decision is closed, not pending. Assignments follow dependency logic: a feature ships in the same or a later hito than the features it depends on; prerequisites land early; tightly-coupled surfaces are grouped. `practice-mode` is the only feature split across hitos by *surface slice* — Hito 1 ships a thin practice-view slice, the full surface (metronome, auto-scroll, session tracking) is Hito 3. `song-lifecycle` is partially split by *scenario class*: Hito 1 covers the state-model scenarios (draft/ready/retired/deleted), and the version-history/rollback and duplicate/merge scenarios are deferred to Hito 3 — same feature file, two maturity tiers (see Hito 1 and Hito 3 notes).
+Forty-eight of the 50 BDD features (`features/*.feature` — 806 scenarios in total) are assigned to a hito; `feedback-triage` (13) and `internal-operations-console` (29) are not assigned yet. Assignments follow dependency logic: a feature ships in the same or a later hito than the features it depends on; prerequisites land early; tightly-coupled surfaces are grouped. `practice-mode` is the only feature split across hitos by *surface slice* — Hito 1 ships a thin practice-view slice, the full surface (metronome, auto-scroll, session tracking) is Hito 3. `song-lifecycle` is partially split by *scenario class*: Hito 1 covers the state-model scenarios (draft/ready/retired/deleted), and the version-history/rollback and duplicate/merge scenarios are deferred to Hito 3 — same feature file, two maturity tiers (see Hito 1 and Hito 3 notes). `education-student-progress` and `analytics-and-insights` each appear under two hitos because the expansion extends them rather than replacing them.
 
 ### Hito 1 — Core Viewer + Auth
 - `authentication-and-profiles`
@@ -74,16 +84,31 @@ Forty-six of the 48 BDD features (`features/*.feature` — 776 scenarios in tota
 - `export-and-sharing`
 - `cross-organization-event-collaboration` (advanced cross-org coordination; depends on org + service + performance bases from Hito 4/5)
 
-### Hito 7 — Identity & Org Admin (F1)
-- `organization-members` (member roster, role changes, soft removal — ADR-012 F1; the three membership RPCs are the prerequisite for all enrollment)
+### Hito 7 — Límites de dominio y activación de módulos
+- `module-activation` (org-scoped `organization_modules`, module guard on institutional RPCs and navigation, and the independence gate that proves the musical core runs with every module disabled)
 
-### Hito 8 — Education & Institutional (F3–F8, ADR-012)
-- `education-courses-and-exercises` (courses, offerings, exercises, optional song anchor)
-- `education-enrollment` (offering-targeted enrollment; the 21 scenarios are rewritten in F3)
-- `education-student-progress` (XP ledger, streak, daily goal — conserved by B2)
-- `education-teaching-assignments` (formal evaluations, grades and assignment of work)
-- `education-structure`, `education-sessions`, `education-materials`, `education-followup`, `inventory-assets`, `inventory-loans` (new files shipped per phase; ~110 scenarios)
-- `analytics-and-insights` (rewritten from personal to institutional in F8)
+### Hito 8 — Acceso, roles y permisos
+- `organization-members` (member roster, role changes, soft removal — the base already delivered by migration `0021` and PR #87-era org admin; H8 extends it with the permission catalog, active context and delegated administration)
+
+### Hito 9 — Estructura académica
+- `education-enrollment` (offering-targeted enrollment written only by RPC, audited)
+- `education-courses-and-exercises` (periods, courses, offerings, subjects, exercises)
+- `education-student-progress` (progress and XP ledger, extended by H11)
+- `education-teaching-assignments` (instructor and teaching assignments per offering)
+
+### Hito 10 — Operación académica
+- `education-sessions` (spaces, sessions, recurrence and the `events` extension — **not** H12: a session without a room and a calendar entry would invent a second calendar)
+
+### Hito 11 — Evaluación y seguimiento
+- `education-followup` (configurable evaluation model, observations and per-record visibility)
+- `education-student-progress` (grading, closure and snapshot of the configuration used)
+
+### Hito 12 — Vínculo musical opcional y recursos
+- `inventory-loans` (inventory and loans — **conditional**: enters only if the requirement is confirmed; open decision 6 in `docs/roadmap-expansion.md`)
+
+### Hito 13 — Reportes, auditoría y entrega
+- `analytics-and-insights` (rewritten from personal to institutional; institutional aggregation adds no tables)
+- Complete H1–H6 regression, operational documentation and the maintenance plan (no new feature file)
 
 ---
 
@@ -340,77 +365,44 @@ A beta tester installs the PWA on their phone, goes through the onboarding tutor
 
 ---
 
-## Hito 7 — Identity & Org Admin (post-beta, F1)
+## Expansion — H7–H13 (post-beta)
 
-**Implementation status: not started.** This is the hinge of the institutional expansion (ADR-012):
-`org_memberships` has `grant select` only (`0016:552`) and the sole writer is the self-only
-`private.org_leave` (`0016:437`), so no screen can add a member, change a role or remove a third
-party today.
+**Implementation status: H7 in progress; H8–H13 not started.** The numbering and scope are fixed by
+**ADR-013**; `docs/roadmap-expansion.md` §4 is authoritative for scope, verifiable outcome,
+dependencies and the six open design decisions. This section only records where the delivered code
+stands, so it must be corrected from the tree, never from the plan.
 
-### Objectives
-- Give organizations the three missing membership mutations through `SECURITY DEFINER` RPCs
-- Record every membership decision in `admin_audit_log`
-- Make the roster and account status administrable from the UI
+What exists in the tree today:
 
-### Deliverables
-- [ ] Private cores `add_org_member_core`, `change_member_role_core`, `remove_org_member_core` plus thin public wrappers
-- [ ] `admin_audit_log` (append-only) and the `org_memberships.role` CHECK
-- [ ] `profiles.account_status`, `profiles.created_at` and `FORCE ROW LEVEL SECURITY` on the tables the phase touches
-- [ ] `/organization/members` and `/settings/accounts`
-- [ ] Smoke `scripts/smoke/<número>-identity.sql` (the filename takes the migration number; it is contested, see `docs/archive/database-schema-ampliacion-F0-F8.md` §9)
+- **H7 — in progress.** `supabase/migrations/0055_organization_modules.sql`, the guard and the
+  product gate are in PR #624/#625/#626. Nothing is on `main` yet.
+- **H8 — not started as designed.** Migration `0021` already delivered the membership base
+  (`add_org_member`, `change_member_role`, `remove_org_member`, `admin_audit_log`); what H8 adds —
+  the permission catalog, active context and delegated administration — does not exist.
+  `org_memberships.role` is still `text NOT NULL` with no `CHECK`, and there are 191 policies with
+  `session_role_in` in 13 of them and `session_org_ids` in 19.
+- **H9–H13 — not started.** No academic code exists: there is no `src/domain/education` and no
+  reference to `education` under `src/`. The four `education-*` feature files (67 scenarios) are
+  product truth with no implementation behind them.
 
-### BDD coverage
-Membership administration is specified by the new `features/organization-members.feature` (~12
-scenarios): roster by branch, role filter, role change, reactivation of a `former` member and the
-three separation-of-duties negatives. BDD lands before the migration (entry rule).
+Because the expansion is planned but unbuilt, the per-hito deliverables below are **not** a
+breakdown to execute as written — they are the plan of record in the roadmap. Read
+`docs/roadmap-expansion.md` before starting any of H8–H13.
 
-### Estimated Team Effort
-- 1 full-stack developer (full-time, 4–6 weeks)
-- 0.25 backend developer (part-time — smoke tests, RLS review)
+### Why H7 comes before H8
 
----
+H7 exists so that “optional academic module” is a testable fact: with every module disabled, the
+musical core works unchanged. H8 then decides how authorization resolves (open decision 1: a
+session claim or a per-operation query) — that choice defines the revocation contract and cannot be
+made after the catalog is written.
 
-## Hito 8 — Education & Institutional (post-beta, F3–F8)
+### Where the archived design still helps
 
-**Implementation status: not started.** ADR-012 replaces the Moodle integration (ADR-011): the
-academic surface is built natively, org-scoped, on the same database and offline queue. Hito 8 is
-F3–F8. Its prerequisite F2 (Module Activation) is not assigned a hito of its own: it is built at
-the opening of Hito 8, because F3 cannot be gated without `organization_modules` (`module_key`
-values from decision D5: `education`, `sessions`, `materials`, `observations`, `inventory`).
-
-### Objectives
-- Build the academic core: periods, courses, offerings, enrollment, exercises, progress, XP ledger, evaluations and grades
-- Add class sessions and spaces, extending the existing `events` table instead of duplicating a calendar
-- Attach materials through the org-scoped `education_materials` bucket (D4) and record pedagogical observations
-- Add inventory, loans and (conditionally) inter-branch movements
-- Rewrite analytics from personal to institutional
-
-### Deliverables
-- [ ] F3: `academic_periods`, `education_courses`, `education_subjects` (conditional), `education_course_offerings`, `education_enrollments`, `education_exercises`, `education_progress`, `education_events`, `education_evaluations`, `education_grades` + enrollment RPCs T4
-- [ ] F4: `spaces`, `education_sessions`, `recurrence_patterns` (D2) and the `events` extension (`academic_type`, `space_id`, `recurrence_rule`, `session_number`)
-- [ ] F5: `education_materials` + the org-scoped bucket
-- [ ] F6: `education_observations` (per-observation visibility, D3) and the guardian-consent extension (`educational_data_access`, `expires_at`, D1)
-- [ ] F7: `inventory_asset_types`, `inventory_assets`, `inventory_loans`, `inventory_movements` (conditional)
-- [ ] F8: institutional analytics views/RPCs (zero tables) and the rewritten analytics feature
-
-### BDD coverage
-The 67 existing scenarios in the four `education-*` files stay product truth and are extended,
-not discarded. New/rewritten files by phase: `education-structure` (~15) and
-`education-enrollment` (21, rewritten) in F3; `education-sessions` (~20) in F4;
-`education-materials` (~12) in F5; `education-followup` (~15) in F6; `inventory-assets` and
-`inventory-loans` (~15 each) in F7; `analytics-and-insights` (~30, rewritten from personal to
-institutional) in F8. `education-courses-and-exercises`, `education-student-progress` and
-`education-teaching-assignments` are implemented as written in F3. Total: ~160 scenarios across
-~10 new/rewritten files.
-
-### Dependencies
-Hito 7 (membership RPCs) is a hard prerequisite for enrollment; F2 is a hard prerequisite for F3
-(module gating); F3 precedes F4, F5 and F6; F7 depends on F1/F2 and on `spaces` (F4) for asset
-location; F8 depends on F3–F7 being complete.
-
-### Estimated Team Effort
-- 1 full-stack developer (full-time, 16–20 weeks across F2–F8)
-- 0.5 backend developer (part-time — RLS, RPCs, smoke tests)
+`docs/archive/database-schema-ampliacion-F0-F8.md` keeps the DDL of the retired `F0`–`F8` sequence.
+Its phase labels are dead, but its table shapes are not: they record what was decided about
+`education_evaluations` (`kind in ('exam','assignment')`), `education_grades` (`score numeric not
+null`, which cannot express a qualitative rubric) and the composite keys that make offline replay a
+no-op. Read it as evidence, never as scope.
 
 ---
 
@@ -424,8 +416,13 @@ location; F8 depends on F3–F7 being complete.
 | 4 | 2 months | Community | Public library exists, users can contribute and discover |
 | 5 | 2 months | Integrations | MIDI control, external display, OBS overlay work |
 | 6 | 2 months | Beta Ready | App is polished, documented, and ready for public beta |
-| 7 | post-beta | Membership Admin | An org admin can add, re-role and remove members without direct table writes |
-| 8 | post-beta | Education & Institutional | Courses, offerings, enrollment, sessions, materials, follow-up, evaluations, inventory and institutional reports work org-scoped |
+| 7 | post-beta | Module Activation | With every module disabled, the musical core works unchanged — proven by the independence gate |
+| 8 | post-beta | Access & Roles | Permission catalog, active context and delegated administration resolve authorization without array-drift |
+| 9 | post-beta | Academic Structure | Enrollment into an offering is operational, written only by RPC and audited |
+| 10 | post-beta | Academic Operations | A class is scheduled with a room and an instructor, and a time conflict is detected |
+| 11 | post-beta | Evaluation | Configurable evaluation, grades, progress and observations, with the used configuration snapshotted |
+| 12 | post-beta | Optional Musical Link | A musical event works without the academic extension; inventory enters only if confirmed |
+| 13 | post-beta | Reports & Delivery | Institutional aggregation, full audit, H1–H6 regression, operational docs and maintenance plan |
 
 ---
 
@@ -467,6 +464,7 @@ location; F8 depends on F3–F7 being complete.
 - **Hito 3 — Collaboration: complete.** Band collaboration (shared setlists, bandmates, comments) and notifications shipped and archived (`openspec/changes/archive/2026-09-18-hito-3-band-collaboration/`, `2026-09-19-hito-3-notifications/`). Outstanding from the original feature list: MusicXML/ABC notation, thematic collections, and the full practice-mode surface.
 - **Hito 4 — Basic Community: complete.** Public library (S4.1 #125–#127), contributions/profiles/follows (S4.2 #131/#136), music theory (#137), community moderation (#138), org repertoire (#139), minors & guardian consent, service planning, and rehearsal workflow are merged on main (migrations through `0019_rehearsal_workflow.sql`). The URL-importer deliverable is not shipped — it rides Hito 5's integrations surface.
 - **Hito 5 — Integrations: complete.** All ten features are merged on `main`: migrations `0023`–`0033` plus the renumbered `0034`/`0035` (`main` carries 33 files numbered `0001`–`0035`). Plan-freeze landed via #192/#193 (as `0034_plan_freeze.sql` since #344), congregation projection via #181/#182/#186/#188/#189 (as `0035_projection.sql` since #344), in-app feedback via #190/#191/#228 (as `0033_feedback.sql` after two renumberings), and the earlier `0023`–`0028` run via #147/#148/#155/#156/#159/#165. ODD execution records exist in `odd/tasks/hito5-*.md`; the one gap is `external-display`, which has no ODD record yet. Deliverable-level caveats: the Spotify/MusicBrainz/LRCLIB clients run against a deterministic **mock** until live flags are set, and the OBS overlay is token-gated with no deploy pipeline behind it.
-- **Hito 6 — Beta Polish: not started.** No implementation for any of its six features. Planned for months 11–12; `docs/master-plan.md` §4 sequences it by privacy obligation first (`offboarding-cascade`, `account-data-export-and-erasure`).
-- **Hito 7 — Identity & Org Admin: delivered (F1).** `0021_identity_account_lifecycle.sql` ships the membership RPCs (`add_org_member`, `change_member_role`, `remove_org_member`), `admin_audit_log`, `profiles.account_status` and `FORCE ROW LEVEL SECURITY`; `src/features/orgs/pages/OrganizationMembers.jsx` and `src/data/repositories/orgMembers.js` ship the UI. It is the prerequisite every enrollment path depends on.
-- **Hito 8 — Education & Institutional: not started, replanned.** Zero academic code exists — no `src/domain/education`, no reference to `education` in `src/`, no academic migration — while four Gherkin files specify 67 scenarios. The F0–F8 sequence was archived (ADR-013) and replaced by **H7–H13** in `docs/roadmap-expansion.md`; the archived design remains in `docs/archive/` for the technical decisions it records.
+- **Hito 6 — Beta Polish: partial.** Two of its six features are on `main`: `offboarding-cascade` (`0038`/`0039`) and `account-data-export-and-erasure` (`0042`–`0044`). `user-onboarding`, `analytics-and-insights`, `export-and-sharing` and `cross-organization-event-collaboration` have no implementation. `analytics-and-insights` is later rewritten from personal to institutional in H13.
+- **Hito 7 — Límites de dominio y activación de módulos: in progress.** `0055_organization_modules.sql`, the RPC guard and the client gate are open as #624/#625/#626; nothing is merged. It is the prerequisite for H8.
+- **Hito 8 — Acceso, roles y permisos: not started.** The membership base it extends was delivered by `0021_identity_account_lifecycle.sql` (`add_org_member`, `change_member_role`, `remove_org_member`, `admin_audit_log`, `profiles.account_status`, `FORCE ROW LEVEL SECURITY`) with `/organization/members` and `/settings/accounts` in the UI. Missing: the permission catalog, active context, custom roles and delegated administration; `org_memberships.role` has no `CHECK`.
+- **Hito 9–13 — Academic expansion: not started.** Zero academic code exists — no `src/domain/education`, no reference to `education` in `src/`, no academic migration — while four Gherkin files specify 67 scenarios. The archived `F0`–`F8` sequence is superseded by **H7–H13** (ADR-013); `docs/roadmap-expansion.md` §4 is authoritative.

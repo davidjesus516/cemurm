@@ -1,0 +1,376 @@
+{
+  "meta": {
+    "title": "CEMURM — Mapa de hitos H1–H13",
+    "subtitle": "Alcance, estado real y trazabilidad de cada fase",
+    "revision": "12ebe8524b782a389bb8c8a9561da030c76baeb9",
+    "revisionShort": "12ebe85",
+    "verifiedOn": "2026-12-13",
+    "sourceOfTruth": "docs/roadmap-expansion.md",
+    "decision": "ADR-013"
+  },
+  "invariants": [
+    "Una organización sin módulo académico usa todo el núcleo musical sin degradación.",
+    "Desactivar el módulo bloquea operaciones nuevas; no borra historia.",
+    "Los permisos efectivos son los del contexto activo, no la unión de todos los contextos.",
+    "Toda integración entre dominios es explícita, opcional y documentada."
+  ],
+  "openDecisions": [
+    { "n": 1, "text": "Resolución de permisos del contexto: claim de sesión o consulta por operación", "blocks": "H8", "state": "Abierta" },
+    { "n": 2, "text": "Nivel de configuración y herencia de evaluaciones", "blocks": "H11", "state": "Abierta" },
+    { "n": 3, "text": "Rol base: ¿editable, clonable o solo asignable?", "blocks": "H8", "state": "Abierta" },
+    { "n": 4, "text": "Vínculo opcional persona musical ↔ registro académico", "blocks": "H9", "state": "Contradicha por el árbol" },
+    { "n": 5, "text": "Consentimiento de menores y datos académicos", "blocks": "H9", "state": "Abierta" },
+    { "n": 6, "text": "Inventario y préstamos: ¿entra o no?", "blocks": "H12", "state": "Abierta" }
+  ],
+  "hitos": [
+    {
+      "id": "h1",
+      "n": 1,
+      "title": "Core Viewer + Auth",
+      "status": "delivered",
+      "statusLabel": "Entregado",
+      "group": "mvp",
+      "summary": "Autenticación, CRUD de canciones y setlists, búsqueda y la vista de práctica.",
+      "goal": "Que el usuario entre, cargue su repertorio y encuentre lo que busca.",
+      "scope": [
+        "Login, perfil y ChordPro",
+        "Canciones, setlists y búsqueda",
+        "Vista de práctica con transposition"
+      ],
+      "features": [
+        { "name": "authentication-and-profiles", "scenarios": 31 },
+        { "name": "repertoire-mgmt", "scenarios": 4 },
+        { "name": "setlist-creation", "scenarios": 4 },
+        { "name": "search-and-discovery", "scenarios": 22 },
+        { "name": "song-lifecycle", "scenarios": 22, "note": "solo el modelo de estado; el historial de versiones y merge van en H3" }
+      ],
+      "delivered": "Completo. Canciones y setlists con RLS por dueño, búsqueda real, vista de práctica.",
+      "caveats": [
+        "Google/GitHub OAuth sigue pendiente"
+      ],
+      "evidence": ["docs/mvp-scope.md", "README.md"]
+    },
+    {
+      "id": "h2",
+      "n": 2,
+      "title": "Stage Mode",
+      "status": "delivered",
+      "statusLabel": "Entregado (core)",
+      "group": "mvp",
+      "summary": "Modo escenario a pantalla completa, transposición y trabajo offline-first.",
+      "goal": "Que el músico pueda tocar en vivo sin red y sin perder lo que escribió.",
+      "scope": [
+        "Modo escenario con navegación touch, teclado y pedal",
+        "Transposición en vivo",
+        "Service worker + cola de escritura offline"
+      ],
+      "features": [
+        { "name": "live-performance-mode", "scenarios": 18 },
+        { "name": "offline-access", "scenarios": 3 },
+        { "name": "gigs-and-performance-history", "scenarios": 18 },
+        { "name": "foot-pedal-hid", "scenarios": 13 },
+        { "name": "pwa-updates-and-storage", "scenarios": 18 },
+        { "name": "personal-preferences-and-adaptations", "scenarios": 39 }
+      ],
+      "delivered": "Core completo en #87 (8/8 entregables). Service worker y caché IndexedDB vivos.",
+      "caveats": [
+        "El HID necesita un pedal físico y chrome://flags",
+        "QA offline a nivel navegador y UX de actualización PWA quedan bajo pwa-updates-and-storage"
+      ],
+      "evidence": ["docs/mvp-scope.md", "public/sw.js"]
+    },
+    {
+      "id": "h3",
+      "n": 3,
+      "title": "Collaboration",
+      "status": "delivered",
+      "statusLabel": "Entregado",
+      "group": "mvp",
+      "summary": "Setlists compartidos, bandmates, comentarios y notificaciones.",
+      "goal": "Que la banda trabaje sobre el mismo(setlist) y sepa qué cambió.",
+      "scope": [
+        "Setlists compartidos en tiempo real",
+        "Bandmates y comentarios",
+        "Notificaciones de actividad"
+      ],
+      "features": [
+        { "name": "shared-setlist-collaboration", "scenarios": 15 },
+        { "name": "collaboration-bandmates", "scenarios": 15 },
+        { "name": "collaborative-comments", "scenarios": 13 },
+        { "name": "notifications", "scenarios": 29 },
+        { "name": "offline-edit-conflict-policy", "scenarios": 16 },
+        { "name": "collections", "scenarios": 14 },
+        { "name": "music-notation", "scenarios": 3 },
+        { "name": "practice-mode", "scenarios": 20, "note": "superficie completa" },
+        { "name": "song-lifecycle", "scenarios": 22, "note": "historial de versiones, rollback y merge" }
+      ],
+      "delivered": "Colaboración de banda y notificaciones mergeadas y archivadas en openspec/changes/archive/.",
+      "caveats": [
+        "MusicXML/ABC, colecciones temáticas y la superficie completa de practice-mode siguen pendientes"
+      ],
+      "evidence": ["docs/mvp-scope.md", "openspec/changes/archive/"]
+    },
+    {
+      "id": "h4",
+      "n": 4,
+      "title": "Basic Community",
+      "status": "delivered",
+      "statusLabel": "Entregado",
+      "group": "mvp",
+      "summary": "Biblioteca pública, contribuciones, moderación y repertorio organizacional.",
+      "goal": "Que la comunidad pueda publicar, seguir y el conjunto pueda moderar.",
+      "scope": [
+        "Biblioteca pública y contribución de canciones",
+        "Contribuciones, perfiles y follows",
+        "Moderación, consentimiento de menores y teoría musical"
+      ],
+      "features": [
+        { "name": "public-library-community", "scenarios": 16 },
+        { "name": "community-moderation", "scenarios": 18 },
+        { "name": "organizational-repertoire-model", "scenarios": 21 },
+        { "name": "minors-and-guardian-consent", "scenarios": 10 },
+        { "name": "music-theory", "scenarios": 33 },
+        { "name": "service-planning", "scenarios": 17 },
+        { "name": "rehearsal-workflow", "scenarios": 16 }
+      ],
+      "delivered": "Completo: biblioteca, contribuciones, moderación, theory, menores y planeación de servicios mergeados.",
+      "caveats": [
+        "El importador de URL (metadata MusicBrainz/LRCLIB) no está entregado; viaja con H5"
+      ],
+      "evidence": ["docs/mvp-scope.md"]
+    },
+    {
+      "id": "h5",
+      "n": 5,
+      "title": "Integrations",
+      "status": "delivered",
+      "statusLabel": "Entregado",
+      "group": "mvp",
+      "summary": "MIDI, display externo, overlay OBS, PDFs, importación y ejecución de la semana de servicio.",
+      "goal": "Que CEMURM se conecte con el equipo y con la semana de servicio real.",
+      "scope": [
+        "Control MIDI y display externo",
+        "Overlay OBS, PDFs y pipeline de importación",
+        "Congregación, freeze de plan y sustituciones"
+      ],
+      "features": [
+        { "name": "midi-integration", "scenarios": 11 },
+        { "name": "external-display", "scenarios": 11 },
+        { "name": "obs-overlay", "scenarios": 10 },
+        { "name": "pdf-scan-charts", "scenarios": 9 },
+        { "name": "external-integrations", "scenarios": 17 },
+        { "name": "external-autotagging", "scenarios": 9 },
+        { "name": "in-app-feedback", "scenarios": 8 },
+        { "name": "congregation-projection", "scenarios": 19 },
+        { "name": "published-plan-freeze", "scenarios": 9 },
+        { "name": "substitutions-and-coverage", "scenarios": 17 }
+      ],
+      "delivered": "Las diez features están mergeadas en main.",
+      "caveats": [
+        "Los clientes Spotify/MusicBrainz/LRCLib corren contra un mock determinista hasta poner los flags live",
+        "El overlay OBS está token-gated y sin pipeline de deploy detrás",
+        "external-display no tiene registro odd/tasks/ propio"
+      ],
+      "evidence": ["docs/mvp-scope.md", "docs/master-plan.md"]
+    },
+    {
+      "id": "h6",
+      "n": 6,
+      "title": "Beta Polish",
+      "status": "partial",
+      "statusLabel": "Parcial",
+      "group": "mvp",
+      "summary": "Onboarding, exportación de datos, baja en cascada y analítica personal.",
+      "goal": "Que la app esté pulida y que el usuario pueda salir y llevar sus datos.",
+      "scope": [
+        "Welcome flow de primera vez",
+        "Exportación y borrado de cuenta",
+        "Exportación y analítica de repertorio"
+      ],
+      "features": [
+        { "name": "user-onboarding", "scenarios": 16 },
+        { "name": "account-data-export-and-erasure", "scenarios": 11 },
+        { "name": "offboarding-cascade", "scenarios": 10 },
+        { "name": "analytics-and-insights", "scenarios": 23 },
+        { "name": "export-and-sharing", "scenarios": 23 },
+        { "name": "cross-organization-event-collaboration", "scenarios": 16 }
+      ],
+      "delivered": "La mitad de privacidad está: offboarding-cascade (0038/0039) y account-data-export-and-erasure (0042–0044) están en main.",
+      "caveats": [
+        "export-and-sharing, user-onboarding, analytics-and-insights y cross-organization-event-collaboration no tienen implementación",
+        "En offboarding-cascade queda abierto el handoff de setlists (requiere salida en dos fases)"
+      ],
+      "evidence": ["docs/master-plan.md", "docs/mvp-scope.md"]
+    },
+    {
+      "id": "h7",
+      "n": 7,
+      "title": "Límites de dominio y activación de módulos",
+      "status": "active",
+      "statusLabel": "En curso",
+      "group": "expansion",
+      "summary": "Que “módulo académico opcional” sea un hecho verificable y no una intención.",
+      "goal": "Un guard que se puede probar: sin módulo académico, el núcleo musical funciona igual.",
+      "scope": [
+        "organization_modules(org_id, module_key, enabled, disabled_at, disabled_by)",
+        "Guard de módulo en los RPC institucionales y en navegación",
+        "Gate de independencia: el núcleo musical con todos los módulos apagados"
+      ],
+      "features": [
+        { "name": "module-activation", "scenarios": 17 }
+      ],
+      "delivered": "En curso: PR #624 (capa DB) está en conflicto y con un check en rojo; #625 y #626 están abiertos con CI verde.",
+      "caveats": [
+        "El guard es de producto, no de seguridad: la autorización sigue en RLS"
+      ],
+      "evidence": ["docs/roadmap-expansion.md", "features/module-activation.feature"]
+    },
+    {
+      "id": "h8",
+      "n": 8,
+      "title": "Acceso, roles y permisos",
+      "status": "planned",
+      "statusLabel": "Planeado",
+      "group": "expansion",
+      "summary": "Varios roles por usuario, contexto activo y un delegado que no excede su ámbito.",
+      "goal": "Que la autorización sea un catálogo, no arrays cableados en 191 policies.",
+      "scope": [
+        "Catálogo de permisos y mapeo rol → permiso con equivalencia exacta",
+        "Contexto activo: único → directo, múltiple → selector",
+        "Roles personalizados aislados por organización",
+        "Administración delegada con límite de escalada"
+      ],
+      "features": [
+        { "name": "organization-members", "scenarios": 13, "note": "base ya entregada; H8 la extiende" }
+      ],
+      "delivered": "Nada implementado. Es el cuello de botella: 191 policies, `session_role_in` en 13 usos y `session_org_ids` en 19, sin catálogo de permisos.",
+      "caveats": [
+        "Bloqueado por la decisión 1: claim de sesión o consulta por operación define el contrato de revocación",
+        "org_memberships.role es text NOT NULL sin CHECK"
+      ],
+      "evidence": ["docs/roadmap-expansion.md", "docs/decisions.md"]
+    },
+    {
+      "id": "h9",
+      "n": 9,
+      "title": "Estructura académica",
+      "status": "planned",
+      "statusLabel": "Planeado",
+      "group": "expansion",
+      "summary": "Períodos, cursos, ofertas y matrícula, sin dependencia musical.",
+      "goal": "La estructura mínima sobre la que se apoya todo lo demás.",
+      "scope": [
+        "Períodos académicos, cursos y ofertas (curso + período + grupo + sede + instructor)",
+        "Asignaturas, solo si el catálogo se comparte entre cursos",
+        "Matrícula a oferta escrita solo por RPC, con auditoría"
+      ],
+      "features": [
+        { "name": "education-enrollment", "scenarios": 21 },
+        { "name": "education-courses-and-exercises", "scenarios": 13 },
+        { "name": "education-student-progress", "scenarios": 20 },
+        { "name": "education-teaching-assignments", "scenarios": 13 }
+      ],
+      "delivered": "Nada implementado. Cero código académico en el árbol: no existe src/domain/education.",
+      "caveats": [
+        "La decisión 4 (vínculo persona ↔ registro) está contradicha por el árbol: la identidad única no se parte",
+        "Docente y estudiante son roles por oferta, no roles de plataforma"
+      ],
+      "evidence": ["docs/roadmap-expansion.md"]
+    },
+    {
+      "id": "h10",
+      "n": 10,
+      "title": "Operación académica",
+      "status": "planned",
+      "statusLabel": "Planeado",
+      "group": "expansion",
+      "summary": "Que una clase exista en el calendario con salón e instructor.",
+      "goal": "Sin inventar un segundo calendario.",
+      "scope": [
+        "Espacios, sesiones y patrones de recurrencia",
+        "Detección de conflictos de horario",
+        "Materiales del curso, oferta o sesión",
+        "Extensión de events con los atributos académicos"
+      ],
+      "features": [
+        { "name": "education-sessions", "scenarios": 9, "note": "BDD en la rama de levantamiento (#622), no en main" }
+      ],
+      "delivered": "Nada implementado.",
+      "caveats": [
+        "La extensión de events pertenece a H10, no a H12: sin esto se inventa un segundo calendario"
+      ],
+      "evidence": ["docs/roadmap-expansion.md"]
+    },
+    {
+      "id": "h11",
+      "n": 11,
+      "title": "Evaluación y seguimiento",
+      "status": "planned",
+      "statusLabel": "Planeado",
+      "group": "expansion",
+      "summary": "Que la configuración de evaluación sea dato, no código.",
+      "goal": "Que dos instituciones con escalas diferentes entren en el mismo modelo.",
+      "scope": [
+        "Modelo de evaluación versionado con fecha de vigencia",
+        "Escalas numéricas y cualitativas, ponderaciones y agregación",
+        "Cierre, reapertura y snapshot de la configuración usada",
+        "Observaciones con visibilidad por registro"
+      ],
+      "features": [
+        { "name": "education-followup", "scenarios": 6, "note": "BDD en la rama de levantamiento (#622), no en main" },
+        { "name": "education-student-progress", "scenarios": 20 }
+      ],
+      "delivered": "Nada implementado. El DDL archivado fija kind in ('exam','assignment') y score numeric not null: no admite rúbrica cualitativa.",
+      "caveats": [
+        "Bloqueado por la decisión 2: nivel de configuración y herencia define la clave del DDL"
+      ],
+      "evidence": ["docs/roadmap-expansion.md", "docs/archive/database-schema-ampliacion-F0-F8.md"]
+    },
+    {
+      "id": "h12",
+      "n": 12,
+      "title": "Vínculo musical opcional y recursos",
+      "status": "conditional",
+      "statusLabel": "Condicional",
+      "group": "expansion",
+      "summary": "Que compartir el sistema de eventos sea una capacidad, no una dependencia.",
+      "goal": "El evento musical funciona con el módulo académico apagado.",
+      "scope": [
+        "Relación opcional entre actividad académica y evento musical",
+        "Inventario y préstamos, solo si el requisito se confirma"
+      ],
+      "features": [
+        { "name": "inventory-loans", "scenarios": 5, "note": "BDD en la rama de levantamiento (#622), no en main" }
+      ],
+      "delivered": "Nada implementado y sin decisión de entrar: el DDL existe en el documento archivado y puede recuperarse.",
+      "caveats": [
+        "Bloqueado por la decisión 6: inventario y préstamos es la pregunta de entra-o-no"
+      ],
+      "evidence": ["docs/roadmap-expansion.md"]
+    },
+    {
+      "id": "h13",
+      "n": 13,
+      "title": "Reportes, auditoría y entrega",
+      "status": "planned",
+      "statusLabel": "Planeado",
+      "group": "expansion",
+      "summary": "Cerrar con evidencia, no con una demo.",
+      "goal": "Que el cierre traiga documentación operativa y plan de mantenimiento.",
+      "scope": [
+        "Agregación institucional por módulo, sin tablas nuevas",
+        "Auditoría de toda operación sensible",
+        "Regresión completa de H1–H6",
+        "Documentación de operación y plan de mantenimiento"
+      ],
+      "features": [
+        { "name": "analytics-and-insights", "scenarios": 23, "note": "se reescribe de personal a institucional" }
+      ],
+      "delivered": "Nada implementado.",
+      "caveats": [
+        "Depende de H7–H12: la agregación institucional no tiene sobre qué trabajar antes"
+      ],
+      "evidence": ["docs/roadmap-expansion.md"]
+    }
+  ]
+}
