@@ -119,13 +119,15 @@ Feature: Education Course Enrollment
     Then "Guitar Fundamentals" is not on it
     And she cannot open it
 
-  # The pre-existing single-record course rule needs separate reconciliation with
-  # H9's offering-keyed RPC; it does not define institutional re-entry.
-  Scenario: Enrolling again revives the one record instead of creating a second
-    Given Lucia was withdrawn from "Guitar Fundamentals"
-    When the org admin enrols Lucia in "Guitar Fundamentals" again
-    Then she is enrolled in "Guitar Fundamentals" once
-    And the course holds a single record of her, not two
+  # Course-offering re-enrolment creates a new episode; institutional re-entry
+  # follows the separate rules in S14.
+  Scenario: Enrolling again in the same offering creates a new active episode
+    Given Lucia has a withdrawn enrollment in a course offering of "Guitar Fundamentals"
+    And she has no active enrollment in that offering
+    When the org admin enrols Lucia in that same course offering again
+    Then a new active enrollment episode is created for the same user, Lucia, in that offering
+    And her previous withdrawn enrollment record remains unchanged
+    And she has exactly one active enrollment in that offering
 
   Scenario: Nobody but the organization can withdraw a student
     Given Lucia is enrolled in "Guitar Fundamentals"
@@ -160,11 +162,13 @@ Feature: Education Course Enrollment
   REPEATED ENROLMENT
   ──────────────────────────────────────────────
 
-  Scenario: Enrolling the same student twice leaves one enrolment
-    Given Lucia is enrolled in "Guitar Fundamentals"
-    When the org admin enrols Lucia in "Guitar Fundamentals" again
-    Then there is still exactly one enrolment for Lucia in that course
-    And the repeated request does not fail the operation that carried it
+  Scenario: Enrolling a student already active in the same offering is refused
+    Given Lucia has an active enrollment in a course offering of "Guitar Fundamentals"
+    When the org admin tries to enrol Lucia in that same course offering again
+    Then the duplicate active enrollment request is refused
+    And her existing enrollment record remains unchanged
+    And the total and active enrollment counts for that offering remain unchanged
+    And Lucia still has exactly one active enrollment in that offering
 
   ──────────────────────────────────────────────
   PENSUM PAIRING, AGE BANDS, PLACEMENT (levantamiento Voces Que Se Unen, S4-S6)
