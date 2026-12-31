@@ -119,11 +119,15 @@ Feature: Education Course Enrollment
     Then "Guitar Fundamentals" is not on it
     And she cannot open it
 
-  Scenario: Enrolling again revives the one record instead of creating a second
-    Given Lucia was withdrawn from "Guitar Fundamentals"
-    When the org admin enrols Lucia in "Guitar Fundamentals" again
-    Then she is enrolled in "Guitar Fundamentals" once
-    And the course holds a single record of her, not two
+  # Course-offering re-enrolment creates a new episode; institutional re-entry
+  # follows the separate rules in S14.
+  Scenario: Enrolling again in the same offering creates a new active episode
+    Given Lucia has a withdrawn enrollment in a course offering of "Guitar Fundamentals"
+    And she has no active enrollment in that offering
+    When the org admin enrols Lucia in that same course offering again
+    Then a new active enrollment episode is created for the same user, Lucia, in that offering
+    And her previous withdrawn enrollment record remains unchanged
+    And she has exactly one active enrollment in that offering
 
   Scenario: Nobody but the organization can withdraw a student
     Given Lucia is enrolled in "Guitar Fundamentals"
@@ -158,11 +162,13 @@ Feature: Education Course Enrollment
   REPEATED ENROLMENT
   ──────────────────────────────────────────────
 
-  Scenario: Enrolling the same student twice leaves one enrolment
-    Given Lucia is enrolled in "Guitar Fundamentals"
-    When the org admin enrols Lucia in "Guitar Fundamentals" again
-    Then there is still exactly one enrolment for Lucia in that course
-    And the repeated request does not fail the operation that carried it
+  Scenario: Enrolling a student already active in the same offering is refused
+    Given Lucia has an active enrollment in a course offering of "Guitar Fundamentals"
+    When the org admin tries to enrol Lucia in that same course offering again
+    Then the duplicate active enrollment request is refused
+    And her existing enrollment record remains unchanged
+    And the total and active enrollment counts for that offering remain unchanged
+    And Lucia still has exactly one active enrollment in that offering
 
   ──────────────────────────────────────────────
   PENSUM PAIRING, AGE BANDS, PLACEMENT (levantamiento Voces Que Se Unen, S4-S6)
@@ -195,13 +201,15 @@ Feature: Education Course Enrollment
     Then Marco is enrolled in "Guitarra II"
     And the placement record shows its level, evaluator and date
 
-  Scenario: Formalization at the branch is recorded on the enrolment
-    Given Lucia is enrolled in "Piano I"
-    And no formalization evidence is attached yet
-    When her representative signs the commitment act at the branch
-    And administration uploads the scanned act
-    Then the enrolment shows the formalization as registered with its evidence attached
-    And before the upload it showed as pending
+  Scenario: Formalization at the branch belongs to institutional enrollment, not a course offering
+    Given Lucia completed orientation and selection for "Academia Musical"
+    And her institutional enrollment for this academic period is pending formalization
+    And she has a separate course-offering enrollment in "Piano I"
+    When her representative signs the paper commitment act at the branch
+    And administration uploads the scanned act to her institutional enrollment
+    Then the institutional enrollment shows formalization as registered with its evidence attached
+    And before the upload its formalization showed as pending
+    And the "Piano I" course-offering enrollment remains a separate record
 
   Scenario: A section has no capacity limit by default
     Given no capacity has been configured for the "Piano I" section at "Academia Musical"
@@ -234,14 +242,27 @@ Feature: Education Course Enrollment
     And she is enrolled in "Canto I"
     And her Piano history remains consultable
 
-  Scenario: A temporary pause differs from a definitive withdrawal
-    Given Sofia is enrolled in "Guitarra I"
-    When administration marks her enrolment as paused for this period
-    Then her enrolment reads "paused" and she keeps her place in the recorrido
-    And when a definitive withdrawal is recorded instead it reads "withdrawn" with its reason
+  Scenario: A course-offering pause differs from withdrawal and preserves its history
+    Given Sofia has an active "Guitarra I" course-offering enrollment in "2027-I" with recorded grades
+    When administration pauses that course-offering enrollment
+    Then it reads "paused" rather than "withdrawn" and preserves her place in the recorrido
+    When administration records her definitive withdrawal from the offering with a reason
+    Then that course-offering enrollment reads "withdrawn" and keeps the reason
+    And its earlier grades remain in Sofia's history
+    And Sofia's institutional enrollment for "2027-I" remains a separate record
 
-  Scenario: Re-entry after withdrawal keeps the earlier history
-    Given Sofia withdrew from "Guitarra I" two periods ago with her history preserved
-    When she re-enrols in "Guitarra I"
-    Then a new enrolment is created for Sofia
-    And her earlier withdrawn enrolment and its grades remain in her history
+  Scenario: Re-entry within the same period reactivates institutional enrollment
+    Given Sofia's institutional enrollment in period "2027-I" was withdrawn with a reason
+    And her separate "Guitarra I" course-offering enrollment was withdrawn with its grades preserved
+    When administration records Sofia's re-entry in "2027-I"
+    Then her institutional enrollment for "2027-I" is reactivated, not duplicated
+    And the withdrawal and re-entry remain visible in her institutional history
+    And her withdrawn course-offering enrollment and grades stay in her history without prescribing reuse
+
+  Scenario: Re-entry in a later period creates another institutional enrollment and keeps history
+    Given Sofia's institutional enrollment in period "2027-I" was withdrawn
+    And her "Guitarra I" course-offering enrollment and grades from "2027-I" remain in her history
+    When administration records Sofia's re-entry in period "2027-II"
+    Then a new institutional enrollment for "2027-II" is created without reactivating "2027-I"
+    And her withdrawn institutional enrollment and earlier course-offering grades remain in her history
+    And any "Guitarra I" enrollment in "2027-II" is a separate course-offering enrollment
