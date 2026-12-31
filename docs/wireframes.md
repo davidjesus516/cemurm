@@ -3,13 +3,13 @@
 > **Status:** Active
 > **Created:** 2026-09-12
 > **Complements:** design-system.md (visual identity) and ux-spec.md (behavior) — this doc covers **layout/disposition**: where items go and how they are arranged. Color and typography belong to design-system.md; interaction, copy, and component behavior belong to ux-spec.md. Both are referenced here by section, never re-specified.
-> **Scope:** reflects the current **Hito 1** implementation — every screen maps to a real route in `src/App.jsx` and uses only components that exist in `src/components/`. Screens planned for later hitos (Stage Mode, onboarding, notifications, collections, profiles) are out of scope until implemented. Thin stubs are called out as such.
+> **Scope:** reflects the current **Hito 1** implementation — every screen maps to a real route in `src/app/router.jsx` (the post-relocation tree; the entrypoint is `index.html` → `src/app/main.jsx`, and `src/App.jsx` / `src/pages/` no longer exist) and uses only components that exist in `src/features/<feature>/components/` or the primitive library `src/components/ui/`. Screens planned for later hitos (Stage Mode, onboarding, notifications, collections, profiles) are out of scope until implemented. Thin stubs are called out as such.
 
 ---
 
 ## 1. Conventions
 
-- **One screen per route.** The route table in `src/App.jsx` is the source of truth: `/`, `/songs`, `/songs/:id`, `/songs/:id/practice`, `/setlists`, `/setlists/:id`, `/auth`, `*`.
+- **One screen per route.** The route table in `src/app/router.jsx` is the source of truth: `/`, `/songs`, `/songs/:id`, `/songs/:id/practice`, `/setlists`, `/setlists/:id`, `/auth`, `*`.
 - **Wireframe level.** Regions, order, alignment, and a spacing scale — not pixel-perfect grids.
 - **Spacing scale (Tailwind 4/6/8):**
 
@@ -495,7 +495,7 @@ Deliberately open — wireframe level only, and anything that belongs to the oth
 - **Auth sign-up name grid**: fixed 2-col today; stacking below a narrow breakpoint is a candidate, not a decision.
 - **EmptyState component extraction**: all empty/loading states are specified by copy (ux-spec §2) and anatomy (design-system §7) but implemented as plain text today; their final zones move with the component.
 - **Animation/transitions** — owned by ux-spec.md; this doc only fixes the resting layout.
-- **Future-routes layout** (dashboard components on `/`, Stage Mode, onboarding, collections, profiles) — out of scope until those routes exist in `src/App.jsx`.
+- **Future-routes layout** (dashboard components on `/`, Stage Mode, onboarding, collections, profiles) — out of scope until those routes exist in `src/app/router.jsx`.
 
 ---
 
@@ -505,7 +505,7 @@ Deliberately open — wireframe level only, and anything that belongs to the oth
 >
 > **Change:** `openspec/changes/ampliar-alcance-institucional` · **Data model:** `docs/archive/database-schema-ampliacion-F0-F8.md`
 >
-> **Two corrections to this document's own header, because they are load-bearing here.** §1 names `src/App.jsx` as the source of truth for routes; that file **no longer exists** (post-relocation, the router is `src/app/router.jsx`, `AGENTS.md`). And §3 specifies **8 screens against 26 live routes** — this section does not fix that gap, and neither does pretending §6 is current. What §6 does is add the routes the amplification needs on top of both.
+> **Two corrections to this document's own header, because they are load-bearing here.** §1 named `src/App.jsx` as the source of truth for routes; that file **no longer exists** (post-relocation, the router is `src/app/router.jsx`, `AGENTS.md`) — the header and §6 were repointed to it on 2026-12-04. And §3 specifies **8 screens against 26 live routes** — this section does not fix that gap, and neither does pretending §6 is current. What §6 does is add the routes the amplification needs on top of both.
 
 **Conventions carried from §4 unchanged:** one container per screen, never a nested card grid; primary CTA top-right of the header row in `bg-cem-amber`; destructive actions `text-cem-rose` and always rightmost; rows `px-4 py-3` with `divide-y divide-cem-elevated`.
 
