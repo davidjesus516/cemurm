@@ -115,10 +115,10 @@ re-verified 2026-11-04 after #430 merged `0046`):
 | **CI on `main`** | `install --frozen-lockfile → lint → deno check 'supabase/functions/**/*.ts' → typecheck → check-test-integrity.sh → test → test:gherkin → build → check-migrations-unique.sh → check-visual-contract.sh` (both gates run last on purpose: a gate that precedes `test`/`build` exits 1 under `set -euo pipefail` and marks them SKIPPED) |
 | **E2E on `main`** | **present** — `.github/workflows/e2e.yml`, 3 chained jobs (`e2e-chromium` → `e2e-firefox` → `e2e-webkit`, each gating the next through `needs`) |
 | `src/` layout on `main` | post-relocation: `app/`, `data/`, `domain/`, `features/`, `hooks/`, `integrations/`, `lib/` (incl. `lib/storage.js`), `offline/`, `test/`, `ui/`. No `store/` and no `components/` — there is no Zustand |
-| Feature files | **53**, 845 scenarios — was 50 / 806 before the Voces Que Se Unen levantamiento, 49 / 789 before `module-activation` landed, 47 / 747 before the internal operations console, 46 / 734 before the feedback-triage feature, 42 / 656 at `8b66394` |
-| Migrations on `main` | **56 files in this tree**, numbered `0001`–`0060`, with `0022` a deliberate free gap and `0048` absent because open PR #460 claims it — this branch adds `0060_education_enrollment_rpcs.sql` after `0055_organization_modules.sql` (module activation, #624) and `0054_public_arrangement_lineage.sql` (#613). Was 44 through `0046` at the 2026-11-11 pass, 43 through `0045` at the 2026-11-01 pass, 38 through `0040` at the 2026-10-12 pass, and 27 with a gap at `0021` before that |
+| Feature files | **53**, 846 scenarios — was 50 / 806 before the Voces Que Se Unen levantamiento, 49 / 789 before `module-activation` landed, 47 / 747 before the internal operations console, 46 / 734 before the feedback-triage feature, 42 / 656 at `8b66394` |
+| Migrations on `main` | **58 files in this tree**, numbered `0001`–`0060` plus `0062_period_education_gate.sql` and `0063_enrollment_education_gate.sql`, with `0022` a deliberate free gap and `0048` absent because open PR #460 claims it — this branch adds `0060_education_enrollment_rpcs.sql` after `0055_organization_modules.sql` (module activation, #624) and `0054_public_arrangement_lineage.sql` (#613). Was 44 through `0046` at the 2026-11-11 pass, 43 through `0045` at the 2026-11-01 pass, 38 through `0040` at the 2026-10-12 pass, and 27 with a gap at `0021` before that |
 | Next free migration number | **`0048`** in this tree, but claimed, not available: open PR #460 carries `0048_setlist_collaborator_read.sql` — which is why the audience view took `0049`. `0021` is taken (#523), `0022` remains deliberately free; every slot from `0036` to `0060` is taken or claimed, with `0052` claimed by open PR #544 and `0053` by the `feat/home-nextgig-catalog` and `feat/home-quick-actions-2` branches (`0036_guardian_approve_public_sharing.sql`, `0037_offline_tie_break.sql`, `0038_offboarding_cascade.sql`, `0039_leave_handoff_guard.sql`, `0040_fix_migration_chain_rls.sql`, `0041_gig_shared_read.sql`, `0042_account_export.sql`, `0043_account_erasure.sql`, `0044_account_import.sql`, `0045_respond_member_guard.sql`, `0046_feedback_triage_and_github_link.sql`, `0049_audience_view.sql`). Next append candidate across branches: `0061` (the H9 stack reserves `0056`–`0060`); re-check all branches and open PRs before claiming it |
-| Smoke scripts on `main` | **32** in this tree, `scripts/smoke/` from `0021-identity-account-lifecycle.sql` / `0021-plan-freeze.sql` to `0060-education-enrollment.sql`. Not in CI and not wired to any pnpm script — manual, and a smoke filename is not a migration number |
+| Smoke scripts on `main` | **33** in this tree, `scripts/smoke/` from `0021-identity-account-lifecycle.sql` / `0021-plan-freeze.sql` to `0060-education-enrollment.sql`, plus `h7-closure-evidence.sql`. `0056-academic-periods.sql` and `0060-education-enrollment.sql` run in `.github/workflows/education-gates.yml` on a fresh migrated and seeded disposable database; both roll back. Others remain manual; none is wired to a pnpm script, and a smoke filename is not a migration number |
 | Hito 5 | **complete and merged.** Migrations up to `0035` all on `main`; plan-freeze and projection landed as `0034_plan_freeze.sql` / `0035_projection.sql` (renumbered in `07522a0`); #360 added `0036_guardian_approve_public_sharing.sql` |
 | Hito 6 | **privacy slice shipped, four features unstarted** — `offboarding-cascade` (`0038`/`0039`, recorded in `odd/tasks/offboarding-cascade.md`) and `account-data-export-and-erasure` (`0042`–`0044`, all slices closed in `odd/tasks/account-data-export-and-erasure.md`) are on `main`; `export-and-sharing`, `user-onboarding`, `analytics-and-insights` and `cross-organization-event-collaboration` have no implementation |
 | `// @ts-check` opt-ins | **48** files (`git grep -l '@ts-check' origin/main -- 'src/**/*.js'`); `tsc --listFiles` reached **62** `src/` files at `c14e977` and has not been re-measured since |
@@ -562,6 +562,15 @@ Sequence by dependency, not by scenario count: `offboarding-cascade` and
 `account-data-export-and-erasure` are privacy obligations and are the natural first slice
 regardless of size. `export-and-sharing` extends work Hito 5 already landed. `cross-org` goes
 last — it depends on four other surfaces being stable.
+
+### Education gate upgrades on existing development databases
+
+`0062_period_education_gate.sql` and `0063_enrollment_education_gate.sql` upgrade the period
+and enrollment education-module write gates without removing authorized history. Apply with
+`supabase migration up --local`; only on disposable local development databases, add
+`--include-all` when earlier migration versions arrive after later versions were applied.
+This is not a hosted/production upgrade procedure. The `0056` and `0060` smokes roll back
+and do not require resetting the user's stack.
 
 ## 5. Doc rot — status as of 2026-09-30
 

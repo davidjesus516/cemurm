@@ -215,9 +215,9 @@ TypeScript is **6.0.3** (downgraded from 7.0.2 for typescript-eslint compatibili
 - `catch` variables infer `unknown`, so `e.message` needs a `/** @type {Error} */ (e)` cast.
 - In JSDoc, an em-dash after an optional param (`@param {boolean} [name] —`) is a parse error (TS1127).
 
-## SQL smoke tests (manual only)
+## SQL smoke tests (education CI; others manual)
 
-`scripts/smoke/*.sql` — **32 files**, from `0021-identity-account-lifecycle.sql` and `0021-plan-freeze.sql` through `0060-education-enrollment.sql`.
+`scripts/smoke/*.sql` — **33 files**, from `0021-identity-account-lifecycle.sql` and `0021-plan-freeze.sql` through `0060-education-enrollment.sql`, plus `h7-closure-evidence.sql`.
 (earlier versions of this line said "6 files, `0023`–`0028`", then "16 files … through `0039`";
 re-count rather than trusting it).
 **The smoke filenames do not track the migration numbers.** `0021-plan-freeze.sql` covers
@@ -228,16 +228,19 @@ that those migration slots are taken.
 
 What has a smoke: `0021` (both `0021-identity-account-lifecycle.sql` and `0021-plan-freeze.sql`), `0023`–`0033`, `0034`/`0035` (through the `0021`/`0022` files above),
 `0037`–`0039`, `0041`–`0046`, `0049`, `0050`, `0051` and `0054`–`0058` and `0060`. What does not: `0001`–`0020`,
-`0036_guardian_approve_public_sharing.sql` and `0040_fix_migration_chain_rls.sql`. They are **not**
-in CI and **not** wired to any pnpm script. The invocation
-exists in exactly one place in the repo, `odd/tasks/hito5-substitutions-and-coverage.md`:
+`0036_guardian_approve_public_sharing.sql` and `0040_fix_migration_chain_rls.sql`.
+`.github/workflows/education-gates.yml` runs `0056-academic-periods.sql` and
+`0060-education-enrollment.sql` against a fresh migrated and seeded disposable database.
+The other smokes remain manual; none is wired to a pnpm script. The legacy manual invocation
+is recorded in `odd/tasks/hito5-substitutions-and-coverage.md`:
 
 ```bash
 supabase db reset   # REQUIRED first — see below
 docker exec -i supabase_db_cemurm psql -U postgres -d postgres -X -f - < scripts/smoke/0028-import-integrations.sql
 ```
 
-- **Exception: `0054-public-arrangement-lineage.sql` is transaction-only and always rolls back; run against a migrated seeded database without resetting the user's stack.**
+- **Exceptions: `0054-public-arrangement-lineage.sql`, `0056-academic-periods.sql` and `0060-education-enrollment.sql` are transaction-only and always roll back; run against a migrated seeded database without resetting the user's stack.**
+- Existing development databases need `0062_period_education_gate.sql` and `0063_enrollment_education_gate.sql` to upgrade period and enrollment education-module write gates while preserving authorized history. Only on disposable local development databases, use `supabase migration up --local --include-all` when earlier migration versions arrive after later versions were applied; otherwise use `supabase migration up --local`. This is not a hosted/production upgrade procedure.
 - **Other smokes: fresh `supabase db reset` before every run. Single run only — not idempotent.** There is no transaction wrapper, so scripts commit their writes. Re-running without a reset produces false PASS/FAIL.
 - Pass `-v ON_ERROR_STOP=1` or a failure mid-file won't halt.
 - `supabase db query` cannot run these (single-statement only). The container name `supabase_db_cemurm` comes from `project_id = "cemurm"` in `supabase/config.toml`.
@@ -249,7 +252,7 @@ docker exec -i supabase_db_cemurm psql -U postgres -d postgres -X -f - < scripts
 
 **Development uses local Supabase.** See [local development](docs/local-dev.md) for the stack and [deployment](docs/deployment.md) for the Vercel frontend, hosted Supabase and pending production work.
 
-Migrations: **56 files on this branch**, numbered `0001`–`0060`, with **`0022` a
+Migrations: **58 files on this branch**, numbered `0001`–`0060` plus `0062_period_education_gate.sql` and `0063_enrollment_education_gate.sql`, with **`0022` a
 deliberate free gap** and **`0048` absent because open PR #460 claims it** (`0047` landed on `main`). After `0054_public_arrangement_lineage.sql` (#613) and
 `0055_organization_modules.sql`, this tree adds `0060_education_enrollment_rpcs.sql`. `0052` is claimed by open PR #544 and
 `0053` by the `feat/home-nextgig-catalog` and `feat/home-quick-actions-2` branches. The `0020`–`0022` window closed when
@@ -346,7 +349,7 @@ Four layers run in this repo. They are not interchangeable — putting an artifa
 
 | Layer | Owns | Home |
 |---|---|---|
-| **BDD** | Product truth. 53 `.feature` files, 845 scenarios. The source of what to build | `features/*.feature` |
+| **BDD** | Product truth. 53 `.feature` files, 846 scenarios. The source of what to build | `features/*.feature` |
 | **Milestones** | Temporal sequencing. Hitos 1–6, and the verified slice plan | `docs/master-plan.md`, `docs/mvp-scope.md` |
 | **SDD (OpenSpec)** | **Capabilities and delta specs.** One spec per capability, archived when the change closes | `openspec/specs/`, `openspec/changes/` |
 | **ODD** | **Execution records.** One file per work unit, with commit SHAs and verification evidence | `odd/tasks/*.md` |
