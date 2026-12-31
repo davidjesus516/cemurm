@@ -82,6 +82,12 @@ test('Academia has its own responsive navigation and calendar dashboard outside 
   await expect(orgName).toBeVisible()
   expect(membershipReads, 'music → academic shell → music').toEqual(Array(3).fill('eq.fixture-user'))
   await music.locator('.nav-user-strip').getByRole('button', { name: 'Log Out' }).click()
+  // The account-scoped module provider remounts the shell with the menu closed.
+  await expect(menu).toHaveAttribute('aria-expanded', 'false')
+  await expect(music.locator('.card-nav-cta-slot').getByRole('link', { name: 'Sign In' })).toBeVisible()
+  await expect(orgName).toHaveCount(0)
+  await expect(academia).toHaveCount(0)
+  await menu.click()
   await expect(music.getByText('Signed out', { exact: true })).toBeVisible()
   await expect(orgName).toHaveCount(0)
   await expect(academia).toHaveCount(0)
