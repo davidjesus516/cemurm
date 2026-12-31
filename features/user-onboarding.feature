@@ -102,7 +102,7 @@ Feature: User Onboarding
     | 1 | Repertoire badge | "Your song library is here" |
     | 2 | Setlist card | "Create your first setlist" |
     | 3 | Bandmates tab | "Invite your collaborators" |
-    | 4 | Performance mode | "Prepare for your next gig" |
+    | 4 | Library card | "Discover songs from other musicians" |
     And each step highlights the element with a pulsing ring
     When I complete all 4 steps or tap "Skip Tour"
     Then the guided tour is marked as complete
