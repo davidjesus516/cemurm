@@ -17,6 +17,7 @@ const GENERATED_PATHS = [
   /^docs\/uml\/[^/]+\.html$/,
   /^docs\/uml\/[^/]+\.svg$/,
   /^docs\/er-diagram\.html$/,
+  /^docs\/handbook\.html$/,
   /^pnpm-lock\.yaml$/,
   /^dist\//,
   /^stack-diagram-output\//,
