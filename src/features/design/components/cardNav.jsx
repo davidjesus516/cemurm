@@ -250,8 +250,17 @@ export function CardNav({
     // edge: the open panel is symmetric, and the page behind shows through
     // above and below rather than only above. 16px stays the floor for a
     // viewport where the bar is pushed far down.
+    //
+    // AND THE HOME INDICATOR. The installed app draws edge to edge, so the
+    // screen's own bottom inset is part of the air the panel must leave. The
+    // token is declared on :root; `env()` resolves inside a custom property,
+    // so this reads "34px" on a notched phone and 0 on a desktop.
+    const safeBottom =
+      parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue('--cem-safe-bottom'),
+      ) || 0
     const barTop = navEl.getBoundingClientRect().top
-    const bottomMargin = Math.max(PADDING, barTop)
+    const bottomMargin = Math.max(PADDING, barTop) + safeBottom
     const ceiling = window.innerHeight - barTop - bottomMargin
 
     return Math.max(TOP_BAR * 2, Math.min(natural, ceiling))
