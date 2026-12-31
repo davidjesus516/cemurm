@@ -1,5 +1,5 @@
 -- H9 enrollment smoke for a migrated local DB; all fixtures roll back.
--- expects 29 PASS / 0 FAIL
+-- expects 50 PASS / 0 FAIL
 \set ON_ERROR_STOP on
 set client_min_messages to notice;
 begin;
@@ -20,19 +20,20 @@ begin
 end $$;
 
 -- Compare every enrollment row, including the exact count, outside RLS.
-create function pg_temp.tmp_deny(label text, actor uuid, stmt text, expected text default '42501')
+create function pg_temp.tmp_deny(label text, actor uuid, stmt text, expected text default '42501', expected_message text default null)
 returns void language plpgsql as $$
-declare before_rows jsonb; actual text := 'no error';
+declare before_rows jsonb; actual text := 'no error'; actual_message text;
 begin
   select jsonb_agg(e order by id) into before_rows from public.education_enrollments e;
   begin
     if actor is not null then perform pg_temp.tmp_actor(actor); end if;
     execute stmt;
-  exception when others then actual := sqlstate;
+  exception when others then actual := sqlstate; actual_message := sqlerrm;
   end;
   reset role;
   perform pg_temp.tmp_assert(format('%s (expected %s, got %s; rows unchanged)', label, expected, actual),
-    actual = expected and before_rows is not distinct from (select jsonb_agg(e order by id) from public.education_enrollments e));
+    actual = expected and (expected_message is null or actual_message = expected_message)
+    and before_rows is not distinct from (select jsonb_agg(e order by id) from public.education_enrollments e));
 end $$;
 
 create function pg_temp.tmp_enroll(label text, actor uuid, offering uuid, target uuid, offering_role text)
@@ -73,6 +74,7 @@ declare
   assigned uuid := pg_temp.fixture(724);
   enroll_sql constant text := 'select public.enroll_student(%L, %L, %L)';
   first_id uuid; next_id uuid; original jsonb; withdrawn jsonb; tenant_read boolean;
+  history jsonb; active_episode jsonb; reader uuid; visible_history jsonb; expected_history jsonb;
 begin
   insert into auth.users (id, aud, role, email, email_confirmed_at)
     select pg_temp.fixture(n), 'authenticated', 'authenticated', 'enrollment-' || n || '@example.test', now()
@@ -150,6 +152,62 @@ begin
   perform pg_temp.tmp_assert('new episode leaves the entire withdrawn row intact', first_id <> next_id
     and withdrawn = (select to_jsonb(e) from public.education_enrollments e where id = first_id)
     and (select count(*) = 2 from public.education_enrollments where offering_id = offer_a1 and user_id = student));
+  -- Functional deactivation gates writes, never historical SELECT authorization.
+  select jsonb_agg(e order by id) into history from public.education_enrollments e;
+  select to_jsonb(e) into active_episode from public.education_enrollments e where id = next_id;
+  perform pg_temp.tmp_actor(owner_a);
+  perform public.toggle_org_module(org_a, 'education', false);
+  reset role;
+  perform pg_temp.tmp_assert('deactivation preserves every complete enrollment record',
+    history = (select jsonb_agg(e order by id) from public.education_enrollments e));
+  perform pg_temp.tmp_deny('disabled education denies owner enrollment', owner_a,
+    format(enroll_sql, offer_a1, site_admin, 'student'), 'P0001', 'module disabled');
+  perform pg_temp.tmp_deny('disabled education denies branch admin enrollment', site_admin,
+    format(enroll_sql, offer_a1, site_admin, 'student'), 'P0001', 'module disabled');
+  perform pg_temp.tmp_deny('disabled education denies owner withdrawal', owner_a,
+    format('select public.withdraw_student(%L)', next_id), 'P0001', 'module disabled');
+  perform pg_temp.tmp_deny('disabled education denies branch admin withdrawal', site_admin,
+    format('select public.withdraw_student(%L)', next_id), 'P0001', 'module disabled');
+  perform pg_temp.tmp_deny('disabled enrollment still authorizes before module check: instructor', teacher,
+    format(enroll_sql, offer_a1, site_admin, 'student'), '42501', 'Enrollment administration not permitted');
+  perform pg_temp.tmp_deny('disabled enrollment still authorizes before module check: other tenant', admin_b,
+    format(enroll_sql, offer_a1, site_admin, 'student'), '42501', 'Enrollment administration not permitted');
+  perform pg_temp.tmp_deny('disabled withdrawal still authorizes before module check: instructor', teacher,
+    format('select public.withdraw_student(%L)', next_id), '42501', 'Enrollment administration not permitted');
+  perform pg_temp.tmp_deny('disabled withdrawal still authorizes before module check: other tenant', admin_b,
+    format('select public.withdraw_student(%L)', next_id), '42501', 'Enrollment administration not permitted');
+
+  foreach reader in array array[owner_a, site_admin, teacher, student, admin_b, outsider, former] loop
+    -- Compare whole historical episodes against explicit authorized fixture rows, not a count alone.
+    select jsonb_agg(e order by id) into expected_history from public.education_enrollments e
+    where (reader in (owner_a, site_admin, teacher) and offering_id = offer_a1)
+      or (reader = student and user_id = student)
+      or (reader in (admin_b, outsider) and offering_id = offer_b);
+    perform pg_temp.tmp_actor(reader);
+    select jsonb_agg(e order by id) into visible_history from public.education_enrollments e;
+    reset role;
+    perform pg_temp.tmp_assert(format('disabled history keeps exact authorized rows for %s', reader),
+      visible_history is not distinct from expected_history);
+  end loop;
+
+  perform pg_temp.tmp_actor(owner_a);
+  perform public.toggle_org_module(org_a, 'education', true);
+  reset role;
+  perform pg_temp.tmp_assert('reactivation preserves original history without a rewrite',
+    history = (select jsonb_agg(e order by id) from public.education_enrollments e));
+  perform pg_temp.tmp_actor(site_admin);
+  perform public.withdraw_student(next_id);
+  reset role;
+  perform pg_temp.tmp_assert('reactivation restores authorized withdrawal of the same episode',
+    (select status = 'withdrawn' and withdrawn_at between now() and clock_timestamp()
+      and updated_at = withdrawn_at
+      and to_jsonb(e) - array['status', 'withdrawn_at', 'updated_at']
+        = active_episode - array['status', 'withdrawn_at', 'updated_at']
+    from public.education_enrollments e where id = next_id));
+  perform pg_temp.tmp_enroll('reactivation restores authorized enrollment', owner_a, offer_a1, student, 'student');
+  perform pg_temp.tmp_assert('recovered writes leave the original withdrawn historical record identical',
+    withdrawn = (select to_jsonb(e) from public.education_enrollments e where id = first_id));
+
   perform pg_temp.tmp_assert('table has no anon access, dangerous grants or client write policies',
     not has_table_privilege('anon', 'public.education_enrollments', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
     and not has_table_privilege('authenticated', 'public.education_enrollments', 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
@@ -159,6 +217,10 @@ begin
     (select count(*) = 2 and bool_and(prosecdef and coalesce('search_path=""' = any(proconfig), false)
       and prorettype = (case proname when 'enroll_student' then 'uuid' else 'void' end)::regtype)
     from pg_proc where oid in ('public.enroll_student(uuid,uuid,text)'::regprocedure, 'public.withdraw_student(uuid)'::regprocedure)));
+
+  update public.guardian_consents set expires_at = clock_timestamp() - interval '1 second' where user_id = minor;
+  perform pg_temp.tmp_deny('reactivation does not restore expired guardian consent', owner_a,
+    format(enroll_sql, offer_a2, minor, 'student'), '42501', 'Current educational guardian consent required');
 
   -- Leave the initial check time to run; the trigger waits for this exact deadline.
   update public.guardian_consents set expires_at = clock_timestamp() + interval '3 seconds' where user_id = minor;
@@ -172,8 +234,8 @@ do $$
 declare passed int; failed int;
 begin
   select count(*) filter (where ok is true), count(*) filter (where ok is not true) into passed, failed from tmp_smoke_asserts;
-  if passed <> 29 or failed <> 0 then
-    raise exception 'smoke 0060: expected 29 PASS / 0 FAIL; got % PASS / % FAIL', passed, failed;
+  if passed <> 50 or failed <> 0 then
+    raise exception 'smoke 0060: expected 50 PASS / 0 FAIL; got % PASS / % FAIL', passed, failed;
   end if;
   raise notice 'smoke 0060: % PASS / % FAIL', passed, failed;
 end $$;
