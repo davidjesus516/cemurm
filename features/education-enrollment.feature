@@ -119,11 +119,15 @@ Feature: Education Course Enrollment
     Then "Guitar Fundamentals" is not on it
     And she cannot open it
 
-  Scenario: Enrolling again revives the one record instead of creating a second
-    Given Lucia was withdrawn from "Guitar Fundamentals"
-    When the org admin enrols Lucia in "Guitar Fundamentals" again
-    Then she is enrolled in "Guitar Fundamentals" once
-    And the course holds a single record of her, not two
+  # Course-offering re-enrolment creates a new episode; institutional re-entry
+  # follows the separate rules in S14.
+  Scenario: Enrolling again in the same offering creates a new active episode
+    Given Lucia has a withdrawn enrollment in a course offering of "Guitar Fundamentals"
+    And she has no active enrollment in that offering
+    When the org admin enrols Lucia in that same course offering again
+    Then a new active enrollment episode is created for the same user, Lucia, in that offering
+    And her previous withdrawn enrollment record remains unchanged
+    And she has exactly one active enrollment in that offering
 
   Scenario: Nobody but the organization can withdraw a student
     Given Lucia is enrolled in "Guitar Fundamentals"
@@ -158,8 +162,127 @@ Feature: Education Course Enrollment
   REPEATED ENROLMENT
   ──────────────────────────────────────────────
 
-  Scenario: Enrolling the same student twice leaves one enrolment
-    Given Lucia is enrolled in "Guitar Fundamentals"
-    When the org admin enrols Lucia in "Guitar Fundamentals" again
-    Then there is still exactly one enrolment for Lucia in that course
-    And the repeated request does not fail the operation that carried it
+  Scenario: Enrolling a student already active in the same offering is refused
+    Given Lucia has an active enrollment in a course offering of "Guitar Fundamentals"
+    When the org admin tries to enrol Lucia in that same course offering again
+    Then the duplicate active enrollment request is refused
+    And her existing enrollment record remains unchanged
+    And the total and active enrollment counts for that offering remain unchanged
+    And Lucia still has exactly one active enrollment in that offering
+
+  ──────────────────────────────────────────────
+  PENSUM PAIRING, AGE BANDS, PLACEMENT (levantamiento Voces Que Se Unen, S4-S6)
+  ──────────────────────────────────────────────
+
+  Scenario: Enrolling in a specialty suggests its general chair but does not block
+    Given the course "Piano I" belongs to "Academia Musical"
+    And its paired general chair for level I is "Lenguaje Musical I"
+    When the org admin enrols Lucia in "Piano I" without "Lenguaje Musical I"
+    Then Lucia is enrolled in "Piano I"
+    And the enrolment carries a visible missing-pairing notice for "Lenguaje Musical I"
+
+  Scenario: A second specialty of the same level does not duplicate the general chair
+    Given Lucia is enrolled in "Piano I" and in "Lenguaje Musical I"
+    And the course "Bateria I" belongs to "Academia Musical"
+    When the org admin enrols Lucia in "Bateria I"
+    Then Lucia is enrolled in "Bateria I"
+    And she still has exactly one enrolment in "Lenguaje Musical I"
+
+  Scenario: A child cannot enrol in a group for ages 12 and up
+    Given Lucia is 9 years old
+    And the group "Canto General" of "Academia Musical" admits ages 12 and up
+    When the org admin tries to enrol Lucia in "Canto General"
+    Then the request is refused and Lucia is not enrolled
+
+  Scenario: A placement result enrols the student already at the assigned level
+    Given Marco has three years of guitar experience
+    And instructor "Pedro" recorded a placement for Marco at level II of "Guitarra"
+    When the org admin enrols Marco following that placement
+    Then Marco is enrolled in "Guitarra II"
+    And the placement record shows its level, evaluator and date
+
+  Scenario: Formalization at the branch belongs to institutional enrollment, not a course offering
+    Given Lucia completed orientation and selection for "Academia Musical"
+    And her institutional enrollment for this academic period is pending formalization
+    And she has a separate course-offering enrollment in "Piano I"
+    When her representative signs the paper commitment act at the branch
+    And administration uploads the scanned act to her institutional enrollment
+    Then the institutional enrollment shows formalization as registered with its evidence attached
+    And before the upload its formalization showed as pending
+    And the "Piano I" course-offering enrollment remains a separate record
+
+  Scenario: A section has no capacity limit by default
+    Given no capacity has been configured for the "Piano I" section at "Academia Musical"
+    When the org admin enrols 30 students in "Piano I"
+    Then every enrolment is accepted in that section
+    And no capacity limit refuses any of them
+
+  Scenario: A full configured section proposes a new one instead of blocking the enrolment
+    Given the section of "Piano I" hosted by "Academia Musical" configures a capacity of 2
+    And Lucia and Tomas already fill that section
+    When the org admin enrols Sofia in "Piano I"
+    Then the system proposes opening a new section without ending Sofia's enrolment process
+    And Sofia's enrolment can be completed in the new section once it is opened
+
+  ──────────────────────────────────────────────
+  TRANSFERS, PAUSES, WITHDRAWALS, RE-ENTRY (S14)
+  ──────────────────────────────────────────────
+
+  Scenario: Changing teacher is a transfer, and the origin stays in the history
+    Given Lucia is enrolled in "Piano I" with instructor "Pedro" in the morning group
+    When administration transfers her to instructor "Ana" for schedule reasons
+    Then the "Piano I" morning enrolment is closed with reason "schedule"
+    And a new enrolment under "Ana" is created
+    And her history still shows the closed morning enrolment
+
+  Scenario: Changing specialty closes one chair and opens another without erasing either
+    Given Lucia is enrolled in "Piano I"
+    When administration moves her from "Piano I" to "Canto I"
+    Then the "Piano I" enrolment is closed with reason "specialty change"
+    And she is enrolled in "Canto I"
+    And her Piano history remains consultable
+
+  Scenario: A course-offering pause differs from withdrawal and preserves its history
+    Given Sofia has an active "Guitarra I" course-offering enrollment in "2027-I" with recorded grades
+    When administration pauses that course-offering enrollment
+    Then it reads "paused" rather than "withdrawn" and preserves her place in the recorrido
+    When administration records her definitive withdrawal from the offering with a reason
+    Then that course-offering enrollment reads "withdrawn" and keeps the reason
+    And its earlier grades remain in Sofia's history
+    And Sofia's institutional enrollment for "2027-I" remains a separate record
+
+  Scenario Outline: Re-entry within the same period reactivates institutional enrollment
+    Given Sofia's institutional enrollment in period "2027-I" was withdrawn with a reason
+    And that institutional enrollment belongs to branch "Sede Bogota" of "Academia Musical"
+    And her separate "Guitarra I" course-offering enrollment was withdrawn with its grades preserved
+    When <actor> records Sofia's re-entry in "2027-I"
+    Then her institutional enrollment for "2027-I" is reactivated, not duplicated
+    And the withdrawal and re-entry remain visible in her institutional history
+    And her withdrawn course-offering enrollment and grades stay in her history without prescribing reuse
+    And only the org owner or org admin of the same organization, or the branch admin within their own branch, may record institutional re-entry
+    And re-entry requests by an instructor, student, representative, ordinary member, owner or org admin of another organization, or branch admin outside their own branch are refused
+    And refused requests leave institutional enrollments, enrollment counts, course-offering records, grades and history unchanged
+
+    Examples:
+      | actor                                                      |
+      | the org owner of "Academia Musical"                         |
+      | the org admin of "Academia Musical"                         |
+      | the branch admin of "Sede Bogota" within "Academia Musical" |
+
+  Scenario Outline: Re-entry in a later period creates another institutional enrollment and keeps history
+    Given Sofia's institutional enrollment in period "2027-I" was withdrawn
+    And her institutional re-entry is for branch "Sede Bogota" of "Academia Musical"
+    And her "Guitarra I" course-offering enrollment and grades from "2027-I" remain in her history
+    When <actor> records Sofia's re-entry in period "2027-II"
+    Then a new institutional enrollment for "2027-II" is created without reactivating "2027-I"
+    And her withdrawn institutional enrollment and earlier course-offering grades remain in her history
+    And any "Guitarra I" enrollment in "2027-II" is a separate course-offering enrollment
+    And only the org owner or org admin of the same organization, or the branch admin within their own branch, may record institutional re-entry
+    And re-entry requests by an instructor, student, representative, ordinary member, owner or org admin of another organization, or branch admin outside their own branch are refused
+    And refused requests leave institutional enrollments, enrollment counts, course-offering records, grades and history unchanged
+
+    Examples:
+      | actor                                                      |
+      | the org owner of "Academia Musical"                         |
+      | the org admin of "Academia Musical"                         |
+      | the branch admin of "Sede Bogota" within "Academia Musical" |
