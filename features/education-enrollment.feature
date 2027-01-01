@@ -251,18 +251,38 @@ Feature: Education Course Enrollment
     And its earlier grades remain in Sofia's history
     And Sofia's institutional enrollment for "2027-I" remains a separate record
 
-  Scenario: Re-entry within the same period reactivates institutional enrollment
+  Scenario Outline: Re-entry within the same period reactivates institutional enrollment
     Given Sofia's institutional enrollment in period "2027-I" was withdrawn with a reason
+    And that institutional enrollment belongs to branch "Sede Bogota" of "Academia Musical"
     And her separate "Guitarra I" course-offering enrollment was withdrawn with its grades preserved
-    When administration records Sofia's re-entry in "2027-I"
+    When <actor> records Sofia's re-entry in "2027-I"
     Then her institutional enrollment for "2027-I" is reactivated, not duplicated
     And the withdrawal and re-entry remain visible in her institutional history
     And her withdrawn course-offering enrollment and grades stay in her history without prescribing reuse
+    And only the org owner or org admin of the same organization, or the branch admin within their own branch, may record institutional re-entry
+    And re-entry requests by an instructor, student, representative, ordinary member, owner or org admin of another organization, or branch admin outside their own branch are refused
+    And refused requests leave institutional enrollments, enrollment counts, course-offering records, grades and history unchanged
 
-  Scenario: Re-entry in a later period creates another institutional enrollment and keeps history
+    Examples:
+      | actor                                                      |
+      | the org owner of "Academia Musical"                         |
+      | the org admin of "Academia Musical"                         |
+      | the branch admin of "Sede Bogota" within "Academia Musical" |
+
+  Scenario Outline: Re-entry in a later period creates another institutional enrollment and keeps history
     Given Sofia's institutional enrollment in period "2027-I" was withdrawn
+    And her institutional re-entry is for branch "Sede Bogota" of "Academia Musical"
     And her "Guitarra I" course-offering enrollment and grades from "2027-I" remain in her history
-    When administration records Sofia's re-entry in period "2027-II"
+    When <actor> records Sofia's re-entry in period "2027-II"
     Then a new institutional enrollment for "2027-II" is created without reactivating "2027-I"
     And her withdrawn institutional enrollment and earlier course-offering grades remain in her history
     And any "Guitarra I" enrollment in "2027-II" is a separate course-offering enrollment
+    And only the org owner or org admin of the same organization, or the branch admin within their own branch, may record institutional re-entry
+    And re-entry requests by an instructor, student, representative, ordinary member, owner or org admin of another organization, or branch admin outside their own branch are refused
+    And refused requests leave institutional enrollments, enrollment counts, course-offering records, grades and history unchanged
+
+    Examples:
+      | actor                                                      |
+      | the org owner of "Academia Musical"                         |
+      | the org admin of "Academia Musical"                         |
+      | the branch admin of "Sede Bogota" within "Academia Musical" |

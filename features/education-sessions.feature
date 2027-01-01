@@ -55,17 +55,21 @@ Feature: Education Sessions, Attendance and Make-Up Classes
   Scenario Outline: The session teacher or academic direction records an absence justification
     Given Tomas was absent from Pedro's Friday session of "Lenguaje Musical I"
     And Tomas's linked representative sees that the absence is unjustified
-    When <actor> stores the family's medical report as separate restricted evidence and marks the absence justified with the non-clinical administrative reason "documentation received"
-    Then the absence reads justified and its academic justification records the non-clinical reason, author and date
+    When <actor> marks the absence justified <attachment> with the non-clinical administrative reason "family explanation received"
+    Then the absence reads justified and its academic justification requires and records the non-clinical administrative reason, author and date
+    And omitting any of those required fields is refused without changing the absence or its justification record
+    And a medical report is optional and, when attached, is stored as separate restricted evidence
     And its snapshot retains the justified state and non-clinical reason, never the medical report, diagnosis or clinical details
-    And the family's separate report can be opened only by Pedro and the academic administrator responsible for the session
+    And any attached family report can be opened only by Pedro and the academic administrator responsible for the session
     And Tomas's representative sees only the justified state, cannot open the report and cannot mark the absence justified or attach evidence
     And no sanction or block follows automatically from either state
 
     Examples:
-      | actor                                                  |
-      | Pedro, the session teacher                             |
-      | the academic administrator responsible for the session |
+      | actor                                                  | attachment               |
+      | Pedro, the session teacher                             | with a medical report    |
+      | Pedro, the session teacher                             | without a medical report |
+      | the academic administrator responsible for the session | with a medical report    |
+      | the academic administrator responsible for the session | without a medical report |
 
   ──────────────────────────────────────────────
   SUSPENDED SESSIONS AND MAKE-UPS (S13)
